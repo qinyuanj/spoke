@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: aad921d226e441a499366b08ccce06fd
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Docs/Core/01_QuickStart.md
+  uploadId: 788420

@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 6667c9a59a5b04d4e9cde8ad82ca041f
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Runtime/Heap.cs
+  uploadId: 788420

@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 58bf18e5470371f49ac88ddb4efb1e8b
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Examples/02_State/State_Example.cs
+  uploadId: 788420

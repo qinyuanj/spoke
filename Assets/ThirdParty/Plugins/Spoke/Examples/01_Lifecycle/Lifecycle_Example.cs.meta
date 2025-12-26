@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 6947373134eeb56408f3005c43b57fdf
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Examples/01_Lifecycle/Lifecycle_Example.cs
+  uploadId: 788420

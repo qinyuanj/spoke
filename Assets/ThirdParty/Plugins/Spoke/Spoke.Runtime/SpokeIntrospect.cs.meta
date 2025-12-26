@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 7e2a8552a8b409946b5a9037a2874730
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Runtime/SpokeIntrospect.cs
+  uploadId: 788420

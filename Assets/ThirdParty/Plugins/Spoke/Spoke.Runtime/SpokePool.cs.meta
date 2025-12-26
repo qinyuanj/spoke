@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 948a0b52bad14ca4783909238fd4781e
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Runtime/SpokePool.cs
+  uploadId: 788420

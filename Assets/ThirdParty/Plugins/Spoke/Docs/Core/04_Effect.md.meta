@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 94ab349e4a949cb438cc9c902aa5df40
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Docs/Core/04_Effect.md
+  uploadId: 788420

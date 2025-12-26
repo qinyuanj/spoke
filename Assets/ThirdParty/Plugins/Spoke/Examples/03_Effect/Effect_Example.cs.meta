@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 64348a075e594ba4582c69725b8265ce
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Examples/03_Effect/Effect_Example.cs
+  uploadId: 788420

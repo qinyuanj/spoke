@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: f94e0812b11ca7b4c9cc579e1b7c5bdf
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Docs/Core/02_Trigger.md
+  uploadId: 788420

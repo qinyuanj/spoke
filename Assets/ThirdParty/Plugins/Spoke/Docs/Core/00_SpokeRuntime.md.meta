@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 54272db72fbe40447a5bd38e5daeac23
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Docs/Core/00_SpokeRuntime.md
+  uploadId: 788420

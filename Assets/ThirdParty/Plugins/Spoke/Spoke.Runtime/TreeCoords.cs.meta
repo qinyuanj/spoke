@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 57a0232d92fadf0499f02d47800877d6
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Runtime/TreeCoords.cs
+  uploadId: 788420

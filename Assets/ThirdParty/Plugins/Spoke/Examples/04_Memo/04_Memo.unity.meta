@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: e4d5f254e0d20fa439319c6ae511c4f4
+DefaultImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Examples/04_Memo/04_Memo.unity
+  uploadId: 788420

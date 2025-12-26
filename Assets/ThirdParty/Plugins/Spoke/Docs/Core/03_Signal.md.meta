@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 2a2bab2988d2cd344991871b7fb7bb3e
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Docs/Core/03_Signal.md
+  uploadId: 788420

@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 087b9e6d8f031064183be547c445d8b8
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Runtime/SpokeHandle.cs
+  uploadId: 788420

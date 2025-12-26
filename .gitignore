@@ -1,0 +1,43 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE / tooling
+.idea/
+.vscode/
+.vs/
+*.sln.iml
+
+# Unity generated
+Library/
+Temp/
+Obj/
+Obj.meta
+Logs/
+UserSettings/
+MemoryCaptures/
+Recordings/
+Build/
+Builds/
+
+# Auto-generated solution/project files
+*.csproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+sysinfo.txt
+
+# Cache / crash / misc
+/_UpgradeReport_Files/
+/_ReSharper*/
+/*.resharper
+*.StackDump

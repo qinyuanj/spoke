@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: b9e15b96b4af2dd4392bb9ada0db2f77
+DefaultImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 331456
+  packageName: Spoke
+  packageVersion: 1.2.1
+  assetPath: Assets/ThirdParty/Plugins/Spoke/Examples/02_State/02_State.unity
+  uploadId: 788420
