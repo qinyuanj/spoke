@@ -1,8 +1,24 @@
 ﻿<Solution>
-  <Project Path="AssetInventory.Editor.csproj" />
+  <Project Path="Unity.Timeline.csproj" />
+  <Project Path="Unity.Timeline.Editor.csproj" />
+  <Project Path="UnityEngine.UI.csproj" />
+  <Project Path="Unity.InputSystem.csproj" />
+  <Project Path="UnityEditor.UI.csproj" />
+  <Project Path="UnityEngine.TestRunner.csproj" />
+  <Project Path="UnityEditor.TestRunner.csproj" />
+  <Project Path="Unity.VisualStudio.Editor.csproj" />
+  <Project Path="Unity.TextMeshPro.Editor.csproj" />
+  <Project Path="Unity.TestTools.CodeCoverage.Editor.OpenCover.Model.csproj" />
+  <Project Path="Unity.Rider.Editor.csproj" />
+  <Project Path="Unity.InternalAPIEngineBridge.004.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
-  <Project Path="AssetInventory.JD.EditorAudioUtils.Editor.csproj" />
-  <Project Path="CodeStage.Package2Folder.csproj" />
-  <Project Path="AssetInventory.Examples.Editor.csproj" />
-  <Project Path="AssetInventory.Examples.csproj" />
+  <Project Path="Unity.TestTools.CodeCoverage.Editor.csproj" />
+  <Project Path="Unity.TextMeshPro.csproj" />
+  <Project Path="Unity.Performance.Profile-Analyzer.Editor.csproj" />
+  <Project Path="Unity.InputSystem.TestFramework.csproj" />
+  <Project Path="Unity.TestTools.CodeCoverage.Editor.OpenCover.Mono.Reflection.csproj" />
+  <Project Path="Unity.Settings.Editor.csproj" />
+  <Project Path="Unity.InputSystem.DocCodeSamples.csproj" />
+  <Project Path="Unity.InputSystem.ForUI.csproj" />
+  <Project Path="Unity.EditorCoroutines.Editor.csproj" />
 </Solution>

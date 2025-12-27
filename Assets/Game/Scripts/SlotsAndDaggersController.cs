@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.UI;
 using Spoke;
 
 namespace Game.SlotsAndDaggers {
