@@ -216,11 +216,8 @@ namespace Game.SlotsAndDaggers {
         }
 
         int CalculatePlayerDamage(int symbolCount, SlotSymbol type, List<PowerUp> powerUps, List<Modifier> modifiers) {
-            // 基础伤害
-            float baseDamage = symbolCount * GetSymbolBaseDamage(type);
-            
-            // 升级加成
-            baseDamage += meta.DamageLevel * Config.DamageUpgradeBonus;
+            // 基础伤害 (每个符号的基础伤害 + 升级加成)
+            float baseDamage = symbolCount * (GetSymbolBaseDamage(type) + meta.DamageLevel * Config.DamageUpgradeBonus);
             
             // Power-up 加成
             float damageMultiplier = 1f;
@@ -316,7 +313,11 @@ namespace Game.SlotsAndDaggers {
             }
             
             if (multipliers > 0) {
-                PushLog($"倍率符号 x{multipliers}（增强相邻符号）。");
+                PushLog($"倍率符号 x{multipliers}（增强相邻符号，未实现）。");
+            }
+            
+            if (wilds > 0) {
+                PushLog($"万能符号 x{wilds}（可替代任意符号，未实现）。");
             }
 
             // 攻击类符号处理
