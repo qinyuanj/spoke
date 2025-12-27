@@ -51,7 +51,7 @@ namespace Game.SlotsAndDaggers {
             s.Effect(s => {
                 hud.PlayerText.text = $"玩家 HP {s.D(model.PlayerHp)}/{s.D(model.PlayerMaxHp)}  盾牌 {s.D(model.ShieldStacks)}";
                 hud.EnemyText.text = $"敌人 {s.D(model.EnemyName)}  HP {s.D(model.EnemyHp)}/{s.D(model.EnemyMaxHp)}";
-                hud.GoldText.text = $"本局金币: {s.D(model.RunGold)}";
+                hud.GoldText.text = $"本局金币: {s.D(model.RunGold)}  回合: {s.D(model.TurnCount)}";
                 hud.EssenceText.text = $"精华: {s.D(model.MetaEssence)}";
                 hud.InfoText.text = s.D(model.StatusText);
                 hud.SpinButton.interactable = !s.D(model.Spinning) && !s.D(model.QteActive) && !s.D(model.RunEnded);
@@ -113,11 +113,26 @@ namespace Game.SlotsAndDaggers {
 
         Color SymbolColor(SlotSymbol sym) {
             switch (sym) {
+                // 攻击类
                 case SlotSymbol.Dagger: return new Color(0.9f, 0.2f, 0.2f, 0.85f);
+                case SlotSymbol.Sword: return new Color(0.8f, 0.1f, 0.1f, 0.85f);
+                case SlotSymbol.Fire: return new Color(1f, 0.5f, 0f, 0.85f);
+                case SlotSymbol.Poison: return new Color(0.4f, 0.8f, 0.2f, 0.85f);
+                
+                // 防御类
                 case SlotSymbol.Shield: return new Color(0.2f, 0.6f, 1f, 0.85f);
+                case SlotSymbol.Armor: return new Color(0.5f, 0.5f, 0.7f, 0.85f);
+                
+                // 资源类
                 case SlotSymbol.Coin: return new Color(0.9f, 0.8f, 0.2f, 0.85f);
                 case SlotSymbol.Heal: return new Color(0.3f, 0.9f, 0.3f, 0.85f);
+                
+                // 特殊类
                 case SlotSymbol.SkillCheck: return new Color(0.9f, 0.4f, 0.9f, 0.85f);
+                case SlotSymbol.Respin: return new Color(0.6f, 0.8f, 0.9f, 0.85f);
+                case SlotSymbol.Multiplier: return new Color(1f, 0.9f, 0.4f, 0.85f);
+                case SlotSymbol.Wild: return new Color(0.8f, 0.4f, 1f, 0.85f);
+                
                 default: return new Color(0.2f, 0.2f, 0.2f, 0.6f);
             }
         }
