@@ -201,7 +201,8 @@ namespace Game.SlotsAndDaggers {
 
         float CalculateDifficultyModifier() {
             int totalLevels = meta.HpLevel + meta.DamageLevel + meta.HealLevel + meta.QteLevel;
-            return 1f + (totalLevels / 5) * 0.02f;
+            var scaling = Config.DamageScaling;
+            return 1f + (totalLevels / scaling.DifficultyLevelDivisor) * scaling.DifficultyScalingRate;
         }
 
         int GetSymbolBaseDamage(SlotSymbol type) {
@@ -219,7 +220,7 @@ namespace Game.SlotsAndDaggers {
             float baseDamage = symbolCount * GetSymbolBaseDamage(type);
             
             // 升级加成
-            baseDamage += meta.DamageLevel * 1;
+            baseDamage += meta.DamageLevel * Config.DamageUpgradeBonus;
             
             // Power-up 加成
             float damageMultiplier = 1f;

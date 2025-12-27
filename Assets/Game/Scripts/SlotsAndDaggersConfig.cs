@@ -94,6 +94,8 @@ namespace Game.SlotsAndDaggers {
         public float EnemyIndexScaling = 0.08f;     // 每个敌人阶段 +8%
         public float MaxDamageMultiplier = 3.5f;    // 伤害上限倍率
         public int TurnCapForGrowth = 30;           // 回合增长上限
+        public int DifficultyLevelDivisor = 5;      // 难度等级除数
+        public float DifficultyScalingRate = 0.02f; // 每难度等级增长率 2%
     }
 
     [Serializable]
@@ -122,24 +124,24 @@ namespace Game.SlotsAndDaggers {
             return new SlotWeights {
                 Entries = new List<Entry> {
                     // 攻击类
-                    new Entry { Symbol = SlotSymbol.Dagger, Weight = 28 },
-                    new Entry { Symbol = SlotSymbol.Sword, Weight = 18 },
-                    new Entry { Symbol = SlotSymbol.Fire, Weight = 15 },
-                    new Entry { Symbol = SlotSymbol.Poison, Weight = 12 },
+                    new Entry { Symbol = SlotSymbol.Dagger, Weight = 30 },
+                    new Entry { Symbol = SlotSymbol.Sword, Weight = 20 },
+                    new Entry { Symbol = SlotSymbol.Fire, Weight = 16 },
+                    new Entry { Symbol = SlotSymbol.Poison, Weight = 14 },
                     
                     // 防御类
-                    new Entry { Symbol = SlotSymbol.Shield, Weight = 20 },
-                    new Entry { Symbol = SlotSymbol.Armor, Weight = 10 },
+                    new Entry { Symbol = SlotSymbol.Shield, Weight = 22 },
+                    new Entry { Symbol = SlotSymbol.Armor, Weight = 12 },
                     
                     // 资源类
-                    new Entry { Symbol = SlotSymbol.Coin, Weight = 18 },
-                    new Entry { Symbol = SlotSymbol.Heal, Weight = 12 },
+                    new Entry { Symbol = SlotSymbol.Coin, Weight = 20 },
+                    new Entry { Symbol = SlotSymbol.Heal, Weight = 14 },
                     
                     // 特殊类
-                    new Entry { Symbol = SlotSymbol.SkillCheck, Weight = 10 },
-                    new Entry { Symbol = SlotSymbol.Respin, Weight = 5 },
-                    new Entry { Symbol = SlotSymbol.Multiplier, Weight = 8 },
-                    new Entry { Symbol = SlotSymbol.Wild, Weight = 6 },
+                    new Entry { Symbol = SlotSymbol.SkillCheck, Weight = 12 },
+                    new Entry { Symbol = SlotSymbol.Respin, Weight = 2 },       // 降低未实现功能的权重
+                    new Entry { Symbol = SlotSymbol.Multiplier, Weight = 3 },   // 降低未实现功能的权重
+                    new Entry { Symbol = SlotSymbol.Wild, Weight = 2 },         // 降低未实现功能的权重
                     
                     new Entry { Symbol = SlotSymbol.Blank, Weight = 8 },
                 }
@@ -155,6 +157,7 @@ namespace Game.SlotsAndDaggers {
         public int BasePlayerHp = 24;
         public int BaseDaggerDamage = 2;
         public int BaseHealAmount = 3;
+        public int DamageUpgradeBonus = 1;
         public SlotWeights Weights = SlotWeights.Default();
         public List<EnemyData> Chapter1 = new List<EnemyData>();
         public DamageScalingConfig DamageScaling = new DamageScalingConfig();
