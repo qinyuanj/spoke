@@ -1,8 +1,0 @@
-﻿<Solution>
-  <Project Path="AssetInventory.Editor.csproj" />
-  <Project Path="Assembly-CSharp.csproj" />
-  <Project Path="AssetInventory.JD.EditorAudioUtils.Editor.csproj" />
-  <Project Path="CodeStage.Package2Folder.csproj" />
-  <Project Path="AssetInventory.Examples.Editor.csproj" />
-  <Project Path="AssetInventory.Examples.csproj" />
-</Solution>
