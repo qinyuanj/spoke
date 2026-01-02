@@ -1,14 +1,7 @@
 fileFormatVersion: 2
-guid: a5083fbc8f52a244cb67d96a04da3377
+guid: db525f19dd3397c4fb5ba5d30f244751
 TextScriptImporter:
   externalObjects: {}
   userData: 
   assetBundleName: 
   assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Docs/Core/07_SpokeTree.md
-  uploadId: 788420

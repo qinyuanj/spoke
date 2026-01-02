@@ -1,18 +1,2 @@
 fileFormatVersion: 2
-guid: 02d2dbb1e1969ca4a9ca454886018427
-MonoImporter:
-  externalObjects: {}
-  serializedVersion: 2
-  defaultReferences: []
-  executionOrder: 0
-  icon: {instanceID: 0}
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Runtime/SpokeTree.cs
-  uploadId: 788420
+guid: 845e958b2d2f07741aaf870c66d3520c

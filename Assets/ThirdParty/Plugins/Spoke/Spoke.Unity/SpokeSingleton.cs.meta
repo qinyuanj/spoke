@@ -1,18 +1,2 @@
 fileFormatVersion: 2
-guid: b946ca72adffcc941bc0ca9fa5757ccf
-MonoImporter:
-  externalObjects: {}
-  serializedVersion: 2
-  defaultReferences: []
-  executionOrder: 0
-  icon: {instanceID: 0}
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Unity/SpokeSingleton.cs
-  uploadId: 788420
+guid: 3247470b257bffd48abaf1f613c7f389

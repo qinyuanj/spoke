@@ -1,14 +1,7 @@
 fileFormatVersion: 2
-guid: 30f9b9f6e43a91c43868bfbcf84b5239
+guid: 2ab8935b081c4cd42902c9b9c700034d
 TextScriptImporter:
   externalObjects: {}
   userData: 
   assetBundleName: 
   assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Docs/Core/06_Dock.md
-  uploadId: 788420

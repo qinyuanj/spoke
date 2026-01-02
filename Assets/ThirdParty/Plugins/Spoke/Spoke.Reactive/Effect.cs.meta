@@ -1,18 +1,2 @@
 fileFormatVersion: 2
-guid: a044db29dd74ec041b9a91a97dfb8f75
-MonoImporter:
-  externalObjects: {}
-  serializedVersion: 2
-  defaultReferences: []
-  executionOrder: 0
-  icon: {instanceID: 0}
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Reactive/Effect.cs
-  uploadId: 788420
+guid: a0d842cc4347a894b890742d5e5cfb2e

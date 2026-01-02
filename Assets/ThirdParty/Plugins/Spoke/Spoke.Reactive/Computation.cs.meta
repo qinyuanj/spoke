@@ -1,18 +1,2 @@
 fileFormatVersion: 2
-guid: 0210239aba500704685e246c95b6f2ce
-MonoImporter:
-  externalObjects: {}
-  serializedVersion: 2
-  defaultReferences: []
-  executionOrder: 0
-  icon: {instanceID: 0}
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Reactive/Computation.cs
-  uploadId: 788420
+guid: 45b6bae1c9d6ae9468a66ac7eda6fc4f

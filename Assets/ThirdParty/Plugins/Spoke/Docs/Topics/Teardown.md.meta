@@ -1,14 +1,7 @@
 fileFormatVersion: 2
-guid: be25c0ea5a0c9c04f85fa1ad53fe9646
+guid: a23c428493b4f6448b275f3b296a49a0
 TextScriptImporter:
   externalObjects: {}
   userData: 
   assetBundleName: 
   assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Docs/Topics/Teardown.md
-  uploadId: 788420

@@ -1,14 +1,7 @@
 fileFormatVersion: 2
-guid: 267464dc2d6f14946bbf7bf4ca58456c
+guid: 611b90e7f95b0994a9578455268f4d53
 TextScriptImporter:
   externalObjects: {}
   userData: 
   assetBundleName: 
   assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Docs/Topics/Performance.md
-  uploadId: 788420

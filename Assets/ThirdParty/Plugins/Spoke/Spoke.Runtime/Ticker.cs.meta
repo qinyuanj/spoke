@@ -1,18 +1,2 @@
 fileFormatVersion: 2
-guid: 26b76a0cf818cde47999a58b9f9c0d36
-MonoImporter:
-  externalObjects: {}
-  serializedVersion: 2
-  defaultReferences: []
-  executionOrder: 0
-  icon: {instanceID: 0}
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Runtime/Ticker.cs
-  uploadId: 788420
+guid: 2001752acf9e0bd4eae116da050794f6

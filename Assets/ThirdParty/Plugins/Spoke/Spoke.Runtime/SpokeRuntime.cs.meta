@@ -1,18 +1,2 @@
 fileFormatVersion: 2
-guid: 523e11fbcddc4dd41ba5bf02bdbe6bf8
-MonoImporter:
-  externalObjects: {}
-  serializedVersion: 2
-  defaultReferences: []
-  executionOrder: 0
-  icon: {instanceID: 0}
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Runtime/SpokeRuntime.cs
-  uploadId: 788420
+guid: c18c2f25316aaa04fbf1e034f6407973

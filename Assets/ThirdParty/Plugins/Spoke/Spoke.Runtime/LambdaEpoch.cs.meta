@@ -1,18 +1,2 @@
 fileFormatVersion: 2
-guid: 1d2df2f2a6864ce48ada72fa3990e741
-MonoImporter:
-  externalObjects: {}
-  serializedVersion: 2
-  defaultReferences: []
-  executionOrder: 0
-  icon: {instanceID: 0}
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Spoke.Runtime/LambdaEpoch.cs
-  uploadId: 788420
+guid: 408acb4924c960c40a773c61aab5f3db

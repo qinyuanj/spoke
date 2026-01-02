@@ -1,14 +1,7 @@
 fileFormatVersion: 2
-guid: f86524f51f1025d47a0a74d1b0888663
+guid: 8488ee80fec93a445bb971da341f4a4a
 TextScriptImporter:
   externalObjects: {}
   userData: 
   assetBundleName: 
   assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 331456
-  packageName: Spoke
-  packageVersion: 1.2.1
-  assetPath: Assets/ThirdParty/Plugins/Spoke/Docs/Core/05_Memo.md
-  uploadId: 788420
