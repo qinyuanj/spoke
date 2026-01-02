@@ -4,16 +4,15 @@
 local LambdaEpoch = {}
 LambdaEpoch.__index = LambdaEpoch
 
+local Epoch = require("Epoch")
+setmetatable(LambdaEpoch, { __index = Epoch })
+
 function LambdaEpoch.new(name, block)
-    local Epoch = require("Epoch")
-    local self = setmetatable({}, LambdaEpoch)
-    setmetatable(LambdaEpoch, {__index = Epoch})
+    local self = Epoch.new()
+    setmetatable(self, LambdaEpoch)
     
     self.Name = name or "LambdaEpoch"
     self.block = block
-    
-    -- Initialize base Epoch
-    Epoch.init(self)
     
     return self
 end

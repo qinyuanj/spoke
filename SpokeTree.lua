@@ -27,6 +27,7 @@ function SpokeTree.new(name, main, flushMode, flushLayer, services)
     self.TimeStamp = -1
     self.isLayerBoosted = false
     self.IsTree = true
+    self._internalTick = false
     
     if self.FlushMode == FlushMode.Manual then
         self:SetToManual()
@@ -134,26 +135,30 @@ function SpokeTree:Flush()
     if self.FlushMode ~= FlushMode.Manual then
         error("Only trees with Manual flush policy can be explicitly flushed")
     end
-    if self:GetControlHandle():IsAlive() then
+    if self:IsTicking() then
         error("Re-entrant flush detected")
     end
-    
+
     self.command = "Flush"
-    SpokeRuntime.Local:TickTree(self)
-    self.command = "None"
+    self._internalTick = true
+    SpokeRuntime.Local:Schedule(self)
 end
 
 function SpokeTree:Tick()
-    if self.FlushMode ~= FlushMode.Manual then
-        error("Only trees with Manual flush policy can be explicitly ticked")
+    -- When called externally on a manual tree, schedule a single tick
+    if self.FlushMode == FlushMode.Manual and not self._internalTick then
+        if self:IsTicking() then
+            error("Re-entrant flush detected")
+        end
+        self.command = "Tick"
+        self._internalTick = true
+        SpokeRuntime.Local:Schedule(self)
+        return
     end
-    if self:GetControlHandle():IsAlive() then
-        error("Re-entrant flush detected")
-    end
-    
-    self.command = "Tick"
-    SpokeRuntime.Local:TickTree(self)
-    self.command = "None"
+
+    -- Internal tick path (called by SpokeRuntime)
+    self._internalTick = false
+    self:TickEpoch()
 end
 
 function SpokeTree:Dispose()
