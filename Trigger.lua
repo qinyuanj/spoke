@@ -28,6 +28,9 @@ function Trigger.new()
 end
 
 function Trigger:Subscribe(action)
+    if type(action) ~= "function" then
+        error("Subscribe requires a function, got " .. type(action))
+    end
     local sub = {
         Id = self.idCount,
         Action = action
@@ -43,6 +46,12 @@ function Trigger:Invoke(param)
 end
 
 function Trigger:Unsubscribe(action)
+    if action == nil then
+        return
+    end
+    if type(action) ~= "function" then
+        error("Unsubscribe requires a function, got " .. type(action))
+    end
     local toRemove = {}
     for i, sub in ipairs(self.subs) do
         if sub.Action == action then
@@ -71,7 +80,7 @@ function Trigger:Flush()
         
         for _, sub in ipairs(subList) do
             local success, err = pcall(function()
-                if type(sub.Action) == "function" then
+                if sub and sub.Action and type(sub.Action) == "function" then
                     if evt == false then  -- Our sentinel for nil
                         sub.Action()
                     else

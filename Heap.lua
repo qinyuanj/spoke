@@ -5,6 +5,9 @@ local Heap = {}
 Heap.__index = Heap
 
 function Heap.new(comparison)
+    if type(comparison) ~= "function" then
+        error("Heap requires a comparison function")
+    end
     local self = setmetatable({}, Heap)
     self.heap = {}
     self.comparison = comparison
@@ -16,13 +19,16 @@ function Heap:Count()
 end
 
 function Heap:Insert(value)
+    if value == nil then
+        error("Cannot insert nil value into heap")
+    end
     table.insert(self.heap, value)
     self:HeapifyUp(#self.heap)
 end
 
 function Heap:RemoveMin()
     if #self.heap == 0 then
-        error("Heap is empty")
+        error("Cannot remove from empty heap")
     end
     local min = self.heap[1]
     self:RemoveAt(1)
@@ -31,12 +37,15 @@ end
 
 function Heap:PeekMin()
     if #self.heap == 0 then
-        error("Heap is empty")
+        error("Cannot peek into empty heap")
     end
     return self.heap[1]
 end
 
 function Heap:RemoveAt(index)
+    if index < 1 or index > #self.heap then
+        error("Index out of bounds: " .. tostring(index))
+    end
     local lastIndex = #self.heap
     if index ~= lastIndex then
         self:Swap(index, lastIndex)

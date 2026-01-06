@@ -16,6 +16,12 @@ function TreeCoords:Tail()
 end
 
 function TreeCoords:Extend(idx)
+    if idx == nil then
+        error("Cannot extend with nil index")
+    end
+    if type(idx) ~= "number" then
+        error("Index must be a number, got " .. type(idx))
+    end
     local next = TreeCoords.new()
     for i = 1, #self.coords do
         table.insert(next.coords, self.coords[i])
@@ -25,6 +31,12 @@ function TreeCoords:Extend(idx)
 end
 
 function TreeCoords:CompareTo(other)
+    if other == nil then
+        error("Cannot compare with nil")
+    end
+    if not other.coords then
+        error("Cannot compare with invalid TreeCoords object")
+    end
     local myDepth = #self.coords
     local otherDepth = #other.coords
     local minDepth = math.min(myDepth, otherDepth)

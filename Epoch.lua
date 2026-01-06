@@ -87,6 +87,9 @@ end
 
 function EpochMutations:Call(epoch)
     self:NoMischief()
+    if epoch == nil then
+        error("Cannot attach nil epoch")
+    end
     if epoch.parent then
         error("Tried to attach an epoch which was already attached")
     end
@@ -140,6 +143,12 @@ end
 
 function EpochMutations:OnCleanup(fn)
     self:NoMischief()
+    if fn == nil then
+        return
+    end
+    if type(fn) ~= "function" then
+        error("OnCleanup requires a function, got " .. type(fn))
+    end
     table.insert(self.owner.attachEvents, AttachRecord.new(AttachRecordKind.Cleanup, fn))
 end
 
@@ -224,6 +233,9 @@ function Epoch:Detach()
 end
 
 function Epoch:Attach(parent, coords, ticker, services)
+    if coords == nil then
+        error("Cannot attach with nil coords")
+    end
     self.parent = parent
     self.attachIndex = parent and #parent.attachEvents - 1 or -1
     self.Coords = coords

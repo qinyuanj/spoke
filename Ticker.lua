@@ -85,6 +85,12 @@ function Ticker:TickNext()
 end
 
 function Ticker:Schedule(epoch)
+    if epoch == nil then
+        error("Cannot schedule nil epoch")
+    end
+    if epoch.IsDetached then
+        return  -- Silently ignore detached epochs
+    end
     local prevHasPending = self:HasPending()
     self.pending:Insert(epoch)
     if not self:IsTicking() and not prevHasPending and self:HasPending() and not self.isPaused then
