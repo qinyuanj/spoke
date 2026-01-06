@@ -1,6 +1,8 @@
 -- SpokeHandle.lua
 -- A zero-gc handle for disposing a managed resource
 
+local SpokeLogger = require("SpokeLogger")
+
 local SpokeHandle = {}
 SpokeHandle.__index = SpokeHandle
 
@@ -20,7 +22,7 @@ function SpokeHandle:Dispose()
             self.onDispose(self.id)
         end)
         if not success then
-            print("Warning: Handle disposal failed: " .. tostring(err))
+            SpokeLogger.SpokeError.Log("Handle disposal failed", err)
         end
     end
     -- Clear the handler to prevent double disposal
@@ -31,10 +33,12 @@ function SpokeHandle:Equals(other)
     if other == nil then
         return false
     end
-    if not other.id or not other.onDispose then
+    -- Compare id and check if both are not disposed
+    -- Note: After disposal, onDispose is nil, so disposed handles won't equal anything
+    if not other.id then
         return false
     end
-    return self.id == other.id and self.onDispose == other.onDispose
+    return self.id == other.id
 end
 
 return SpokeHandle

@@ -1,6 +1,8 @@
 -- SpokePool.lua
 -- A pool of reusable objects for avoiding GC
 
+local SpokeLogger = require("SpokeLogger")
+
 local SpokePool = {}
 SpokePool.__index = SpokePool
 
@@ -42,7 +44,7 @@ function SpokePool:Return(obj)
         end)
         if not success then
             -- Log but don't fail - reset is best-effort
-            print("Warning: Pool reset function failed: " .. tostring(err))
+            SpokeLogger.SpokeError.Log("Pool reset function failed", err)
         end
     end
     table.insert(self.pool, obj)
