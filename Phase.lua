@@ -1,7 +1,7 @@
 -- Phase.lua
 -- A specialized Effect which only runs its block when mountWhen is true
 
-local BaseEffect = require("BaseEffect").BaseEffect
+local BaseEffect = require("Spoke.BaseEffect").BaseEffect
 
 local Phase = {}
 Phase.__index = Phase

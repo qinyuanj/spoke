@@ -4,7 +4,7 @@
 local LambdaEpoch = {}
 LambdaEpoch.__index = LambdaEpoch
 
-local Epoch = require("Epoch")
+local Epoch = require("Spoke.Epoch")
 setmetatable(LambdaEpoch, { __index = Epoch })
 
 function LambdaEpoch.new(name, block)

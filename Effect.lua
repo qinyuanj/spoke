@@ -1,9 +1,9 @@
 -- Effect.lua
 -- An Effect runs an EffectBlock, and re-runs whenever any of its triggers fire
 
-local BaseEffect = require("BaseEffect").BaseEffect
-local State = require("State")
-local LambdaEpoch = require("LambdaEpoch")
+local BaseEffect = require("Spoke.BaseEffect").BaseEffect
+local State = require("Spoke.State")
+local LambdaEpoch = require("Spoke.LambdaEpoch")
 
 local Effect = {}
 Effect.__index = Effect

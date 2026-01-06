@@ -1,7 +1,7 @@
 -- BaseEffect.lua
 -- Abstract base class for Effect, Phase and Reaction
 
-local Computation = require("Computation")
+local Computation = require("Spoke.Computation")
 
 local BaseEffect = {}
 BaseEffect.__index = BaseEffect
@@ -64,7 +64,7 @@ function EffectBuilder:Memo(name, selector, triggers)
         selector = name
         name = "Memo"
     end
-    local Memo = require("Memo")
+    local Memo = require("Spoke.Memo")
     return self:Call(Memo.new(name, selector, triggers))
 end
 
@@ -74,7 +74,7 @@ function EffectBuilder:Effect(name, block, triggers)
         block = name
         name = "Effect"
     end
-    local Effect = require("Effect")
+    local Effect = require("Spoke.Effect")
     return self:Call(Effect.new(name, block, triggers))
 end
 
@@ -84,7 +84,7 @@ function EffectBuilder:Reaction(name, block, triggers)
         block = name
         name = "Reaction"
     end
-    local Reaction = require("Reaction")
+    local Reaction = require("Spoke.Reaction")
     return self:Call(Reaction.new(name, block, triggers))
 end
 
@@ -95,12 +95,12 @@ function EffectBuilder:Phase(name, mountWhen, block, triggers)
         mountWhen = name
         name = "Phase"
     end
-    local Phase = require("Phase")
+    local Phase = require("Spoke.Phase")
     return self:Call(Phase.new(name, mountWhen, block, triggers))
 end
 
 function EffectBuilder:Dock(name)
-    local Dock = require("Dock")
+    local Dock = require("Spoke.Dock")
     return self:Call(Dock.new(name))
 end
 

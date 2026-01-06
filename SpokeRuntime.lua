@@ -1,10 +1,10 @@
 -- SpokeRuntime.lua
 -- The Spoke runtime providing VM-like capabilities
 
-local Heap = require("Heap")
-local SpokePool = require("SpokePool")
-local ReadOnlyList = require("ReadOnlyList")
-local SpokeLogger = require("SpokeLogger")
+local Heap = require("Spoke.Heap")
+local SpokePool = require("Spoke.SpokePool")
+local ReadOnlyList = require("Spoke.ReadOnlyList")
+local SpokeLogger = require("Spoke.SpokeLogger")
 
 local SpokeRuntime = {}
 SpokeRuntime.__index = SpokeRuntime

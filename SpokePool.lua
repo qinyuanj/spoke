@@ -1,7 +1,7 @@
 -- SpokePool.lua
 -- A pool of reusable objects for avoiding GC
 
-local SpokeLogger = require("SpokeLogger")
+local SpokeLogger = require("Spoke.SpokeLogger")
 
 local SpokePool = {}
 SpokePool.__index = SpokePool

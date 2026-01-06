@@ -1,7 +1,7 @@
 -- Reaction.lua
 -- An Effect that skips its first invocation
 
-local BaseEffect = require("BaseEffect").BaseEffect
+local BaseEffect = require("Spoke.BaseEffect").BaseEffect
 
 local Reaction = {}
 Reaction.__index = Reaction
