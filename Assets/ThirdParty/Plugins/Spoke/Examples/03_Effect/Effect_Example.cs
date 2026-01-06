@@ -57,7 +57,7 @@ namespace Spoke.Examples {
             s.Reaction(FlashSphere("Reaction", reactionSphere), flashCommand);
         }
 
-        // EffectBlock is a core Spoke abstraction — it's just:
+        // EffectBlock is a core Spoke abstraction ï¿½ it's just:
         //     public delegate void EffectBlock(EffectBuilder s);
         //
         // You can return them like functions, allowing modular, parameterized logic.
@@ -69,9 +69,9 @@ namespace Spoke.Examples {
             s.OnCleanup(() => sphere.label.text = origLabel);
 
             IEnumerator blinkRoutine() {
-                sphere.renderer.sharedMaterial.color = Color.green;
+                sphere.renderer.material.color = Color.green;
                 yield return new WaitForSeconds(0.5f);
-                sphere.renderer.sharedMaterial.color = Color.blue;
+                sphere.renderer.material.color = Color.blue;
             }
 
             var routineInstance = StartCoroutine(blinkRoutine());
@@ -79,7 +79,7 @@ namespace Spoke.Examples {
             // Stop the flash if this scope is cleaned up early
             s.OnCleanup(() => {
                 StopCoroutine(routineInstance);
-                sphere.renderer.sharedMaterial.color = Color.red;
+                sphere.renderer.material.color = Color.red;
             });
         };
 
