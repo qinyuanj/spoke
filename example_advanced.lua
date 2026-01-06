@@ -40,6 +40,7 @@ end, {clickCount})
 -- Create a main epoch that contains everything
 local mainEpoch = LambdaEpoch.new("MainEpoch", function(s)
     -- Call our reactive components
+    s:Call(fullName)
     s:Call(nameLogger)
     s:Call(clickReaction)
     
@@ -114,6 +115,7 @@ Button clicked 2 times!
 Button clicked 3 times!
 
 --- Updating both names ---
+Full name changed to: Bob Smith
 Full name changed to: Bob Johnson
 
 === Manual Tree Mode ===
