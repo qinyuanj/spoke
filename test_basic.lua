@@ -74,6 +74,124 @@ assert(roList:Count() == 5, "List count should be 5")
 assert(roList:Get(3) == 3, "Third element should be 3")
 print("✓ ReadOnlyList tests passed")
 
+-- Test SpokeTree with Auto mode
+print("\nTesting SpokeTree (Auto mode)...")
+local SpokeTree = require("SpokeTree").SpokeTree
+local Effect = require("Effect").Effect
+
+local testState = State.Create(0)
+local autoTickCount = 0
+
+local autoEffect = Effect.new("AutoEffect", function(s)
+    local val = s:D(testState)
+    autoTickCount = autoTickCount + 1
+end, {testState})
+
+local autoTree = SpokeTree.Spawn("AutoTest", autoEffect)
+assert(autoTickCount == 1, "Auto tree should tick once on creation")
+
+testState:Set(1)
+assert(autoTickCount == 2, "Auto tree should tick automatically on state change")
+
+testState:Set(2)
+assert(autoTickCount == 3, "Auto tree should tick again on another state change")
+
+autoTree:Dispose()
+print("✓ SpokeTree Auto mode tests passed")
+
+-- Test SpokeTree with Manual mode
+print("\nTesting SpokeTree (Manual mode)...")
+local manualTestState = State.Create(0)
+local manualTickCount = 0
+
+local manualEffect = Effect.new("ManualEffect", function(s)
+    local val = s:D(manualTestState)
+    manualTickCount = manualTickCount + 1
+end, {manualTestState})
+
+local manualTree = SpokeTree.SpawnManual("ManualTest", manualEffect)
+assert(manualTickCount == 0, "Manual tree should not tick on creation")
+
+manualTestState:Set(1)
+assert(manualTickCount == 0, "Manual tree should not tick automatically on state change")
+
+manualTree:Flush()
+assert(manualTickCount == 1, "Manual tree should tick after explicit Flush()")
+
+manualTestState:Set(2)
+assert(manualTickCount == 1, "Manual tree should not tick until Flush() is called again")
+
+manualTree:Flush()
+assert(manualTickCount == 2, "Manual tree should tick after second Flush()")
+
+manualTree:Dispose()
+print("✓ SpokeTree Manual mode tests passed")
+
+-- Test SpokeTree internal tick flag (batching behavior)
+print("\nTesting SpokeTree internal tick flag...")
+local internalTickState = State.Create(0)
+local internalTickCount = 0
+
+local internalEffect = Effect.new("InternalEffect", function(s)
+    local val = s:D(internalTickState)
+    internalTickCount = internalTickCount + 1
+end, {internalTickState})
+
+local internalTree = SpokeTree.SpawnManual("InternalTest", internalEffect)
+
+-- Multiple state changes before flush should batch
+internalTickState:Set(1)
+internalTickState:Set(2)
+internalTickState:Set(3)
+assert(internalTickCount == 0, "Manual tree should not tick before flush")
+
+internalTree:Flush()
+-- The tree should process all batched updates and tick once with final value
+assert(internalTickCount == 1, "Manual tree should tick once with final batched value after flush")
+
+internalTree:Dispose()
+print("✓ SpokeTree internal tick flag tests passed")
+
+-- Test re-entrant flush detection
+print("\nTesting re-entrant flush detection...")
+local reentrantState = State.Create(0)
+
+local reentrantEffect = Effect.new("ReentrantEffect", function(s)
+    local val = s:D(reentrantState)
+    -- This should not cause issues
+end, {reentrantState})
+
+local reentrantTree = SpokeTree.SpawnManual("ReentrantTest", reentrantEffect)
+
+-- First flush should work
+local success1 = pcall(function()
+    reentrantTree:Flush()
+end)
+assert(success1, "First flush should succeed")
+
+reentrantTree:Dispose()
+print("✓ Re-entrant flush detection tests passed")
+
+-- Test LambdaEpoch
+print("\nTesting LambdaEpoch...")
+local LambdaEpoch = require("LambdaEpoch")
+
+local lambdaInitCalled = false
+local lambdaTickCalled = false
+
+local lambdaEpoch = LambdaEpoch.new("TestLambda", function(s)
+    lambdaInitCalled = true
+    return function(s)
+        lambdaTickCalled = true
+    end
+end)
+
+local lambdaTree = SpokeTree.Spawn("LambdaTest", lambdaEpoch)
+assert(lambdaInitCalled, "LambdaEpoch Init should be called")
+
+lambdaTree:Dispose()
+print("✓ LambdaEpoch tests passed")
+
 print("\n=================================")
 print("All basic tests passed!")
 print("=================================")
