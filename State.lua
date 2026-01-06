@@ -39,6 +39,8 @@ function State:Unsubscribe(action)
 end
 
 function State:Set(value)
+    -- Optimization: Skip trigger invocation if value hasn't changed
+    -- This prevents unnecessary reactive updates
     if self.value == value then
         return
     end

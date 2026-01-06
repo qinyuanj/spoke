@@ -30,6 +30,9 @@ end
 
 -- Main Memo class
 function Memo.new(name, selector, triggers)
+    if type(selector) ~= "function" then
+        error("Memo requires a selector function, got " .. type(selector))
+    end
     local self = Computation.new(name, triggers or {})
     setmetatable(self, Memo)
     

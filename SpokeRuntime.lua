@@ -221,10 +221,16 @@ function SpokeRuntime:TryScopedLayerBoost(tree, onPopped)
 end
 
 function SpokeRuntime:HasPending()
-    while self.scheduledTrees:Count() > 0 and self.scheduledTrees:PeekMin().IsDetached do
-        self.scheduledTrees:RemoveMin()
+    local trees = self.scheduledTrees
+    -- Clean up detached trees efficiently
+    while trees:Count() > 0 do
+        local top = trees:PeekMin()
+        if not top.IsDetached then
+            return true
+        end
+        trees:RemoveMin()
     end
-    return self.scheduledTrees:Count() > 0
+    return false
 end
 
 return {

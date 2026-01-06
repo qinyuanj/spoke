@@ -10,6 +10,9 @@ Effect.__index = Effect
 setmetatable(Effect, {__index = BaseEffect})
 
 function Effect.new(name, block, triggers)
+    if type(block) ~= "function" then
+        error("Effect requires a block function, got " .. type(block))
+    end
     local self = BaseEffect.new(name, triggers or {})
     setmetatable(self, Effect)
     

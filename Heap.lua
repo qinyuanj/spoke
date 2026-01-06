@@ -57,32 +57,42 @@ function Heap:RemoveAt(index)
 end
 
 function Heap:HeapifyUp(index)
-    local item = self.heap[index]
+    local heap = self.heap
+    local item = heap[index]
+    local comparison = self.comparison
     local parent = math.floor((index - 1) / 2) + 1  -- Lua is 1-indexed
-    while index > 1 and self.comparison(item, self.heap[parent]) < 0 do
-        self.heap[index] = self.heap[parent]
+    
+    while index > 1 and comparison(item, heap[parent]) < 0 do
+        heap[index] = heap[parent]
         index = parent
         parent = math.floor((index - 1) / 2) + 1
     end
-    self.heap[index] = item
+    heap[index] = item
 end
 
 function Heap:HeapifyDown(index)
+    local heap = self.heap
+    local heapSize = #heap
+    local comparison = self.comparison
+    
     while true do
         local leftChild = 2 * index
         local rightChild = 2 * index + 1
         local smallest = index
         
-        if leftChild <= #self.heap and self.comparison(self.heap[leftChild], self.heap[smallest]) < 0 then
+        if leftChild <= heapSize and comparison(heap[leftChild], heap[smallest]) < 0 then
             smallest = leftChild
         end
-        if rightChild <= #self.heap and self.comparison(self.heap[rightChild], self.heap[smallest]) < 0 then
+        if rightChild <= heapSize and comparison(heap[rightChild], heap[smallest]) < 0 then
             smallest = rightChild
         end
         if smallest == index then
             break
         end
-        self:Swap(index, smallest)
+        -- Inline swap for better performance
+        local tmp = heap[index]
+        heap[index] = heap[smallest]
+        heap[smallest] = tmp
         index = smallest
     end
 end
