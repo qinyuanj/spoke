@@ -42,7 +42,7 @@ function State:Set(value)
     -- Optimization: Skip trigger invocation if value hasn't changed
     -- This prevents unnecessary reactive updates
     -- Note: Uses Lua's == operator which performs shallow comparison
-    -- For deep equality of tables, use a custom comparator
+    -- For deep equality of tables, override this method or wrap with custom logic
     if self.value == value then
         return
     end

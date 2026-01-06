@@ -25,7 +25,7 @@ function SpokeHandle:Dispose()
             SpokeLogger.SpokeError.Log("Handle disposal failed", err)
         end
     end
-    -- Clear the handler to prevent double disposal
+    -- Clear the onDispose handler to prevent double disposal
     self.onDispose = nil
 end
 
