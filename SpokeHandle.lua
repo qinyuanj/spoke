@@ -30,11 +30,11 @@ function SpokeHandle:Dispose()
 end
 
 function SpokeHandle:Equals(other)
-    if other == nil then
+    if other == nil or type(other) ~= "table" then
         return false
     end
-    -- Compare id and check if both are not disposed
-    -- Note: After disposal, onDispose is nil, so disposed handles won't equal anything
+    -- Compare id only - after disposal, handles with same id are still considered equal
+    -- This allows tracking of handle identity even after disposal
     if not other.id then
         return false
     end

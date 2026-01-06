@@ -89,10 +89,7 @@ function Heap:HeapifyDown(index)
         if smallest == index then
             break
         end
-        -- Inline swap for better performance
-        local tmp = heap[index]
-        heap[index] = heap[smallest]
-        heap[smallest] = tmp
+        self:Swap(index, smallest)
         index = smallest
     end
 end
