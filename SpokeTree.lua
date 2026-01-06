@@ -15,6 +15,13 @@ SpokeTree.__index = SpokeTree
 setmetatable(SpokeTree, {__index = Ticker})
 
 function SpokeTree.new(name, main, flushMode, flushLayer, services)
+    if name == nil or name == "" then
+        name = "SpokeTree"
+    end
+    if main == nil then
+        error("SpokeTree requires a main epoch")
+    end
+    
     local self = Ticker.new()
     setmetatable(self, SpokeTree)
     
@@ -133,10 +140,13 @@ end
 
 function SpokeTree:Flush()
     if self.FlushMode ~= FlushMode.Manual then
-        error("Only trees with Manual flush policy can be explicitly flushed")
+        error("Only trees with Manual flush mode can be explicitly flushed. Current mode: " .. tostring(self.FlushMode))
     end
     if self:IsTicking() then
-        error("Re-entrant flush detected")
+        error("Re-entrant flush detected - cannot flush while already flushing")
+    end
+    if self.IsDetached then
+        error("Cannot flush detached tree")
     end
 
     self.command = "Flush"
@@ -148,7 +158,10 @@ function SpokeTree:Tick()
     -- When called externally on a manual tree, schedule a single tick
     if self.FlushMode == FlushMode.Manual and not self._internalTick then
         if self:IsTicking() then
-            error("Re-entrant flush detected")
+            error("Re-entrant flush detected - cannot tick while already ticking")
+        end
+        if self.IsDetached then
+            return  -- Silently ignore ticks on detached trees
         end
         self.command = "Tick"
         self._internalTick = true

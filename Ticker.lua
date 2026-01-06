@@ -85,6 +85,12 @@ function Ticker:TickNext()
 end
 
 function Ticker:Schedule(epoch)
+    if epoch == nil then
+        error("Cannot schedule nil epoch")
+    end
+    if epoch.IsDetached then
+        return  -- Silently ignore detached epochs
+    end
     local prevHasPending = self:HasPending()
     self.pending:Insert(epoch)
     if not self:IsTicking() and not prevHasPending and self:HasPending() and not self.isPaused then
@@ -111,10 +117,16 @@ function Ticker:SetToManual()
 end
 
 function Ticker:HasPending()
-    while self.pending:Count() > 0 and self.pending:PeekMin().IsDetached do
-        self.pending:RemoveMin()
+    local pending = self.pending
+    -- Clean up detached epochs efficiently
+    while pending:Count() > 0 do
+        local top = pending:PeekMin()
+        if not top.IsDetached then
+            return true
+        end
+        pending:RemoveMin()
     end
-    return self.pending:Count() > 0
+    return false
 end
 
 function Ticker:Pause()

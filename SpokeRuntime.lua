@@ -93,6 +93,9 @@ function SpokeRuntime:GetFrames()
 end
 
 function SpokeRuntime.Batch(fn)
+    if type(fn) ~= "function" then
+        error("Batch requires a function, got " .. type(fn))
+    end
     SpokeRuntime.Local:Hold()
     local success, err = pcall(fn)
     SpokeRuntime.Local:Release()
@@ -102,6 +105,9 @@ function SpokeRuntime.Batch(fn)
 end
 
 function SpokeRuntime:Push(frame)
+    if frame == nil then
+        error("Cannot push nil frame")
+    end
     table.insert(self.frames, frame)
     table.insert(self.versions, self.TimeStamp)
     self.TimeStamp = self.TimeStamp + 1
@@ -110,6 +116,9 @@ function SpokeRuntime:Push(frame)
 end
 
 function SpokeRuntime:Pop()
+    if #self.frames == 0 then
+        error("Cannot pop from empty stack")
+    end
     local lastIndex = #self.frames
     table.remove(self.frames, lastIndex)
     table.remove(self.versions, lastIndex)
@@ -132,6 +141,9 @@ function SpokeRuntime:Hold()
 end
 
 function SpokeRuntime:Release()
+    if self.holdCount <= 0 then
+        error("Release called without matching Hold")
+    end
     self.holdCount = self.holdCount - 1
     if self.holdCount == 0 then
         self:TryFlush()
@@ -139,6 +151,9 @@ function SpokeRuntime:Release()
 end
 
 function SpokeRuntime:Schedule(tree)
+    if tree == nil then
+        error("Cannot schedule nil tree")
+    end
     self.scheduledTrees:Insert(tree)
     self:TryFlush()
 end
@@ -206,10 +221,16 @@ function SpokeRuntime:TryScopedLayerBoost(tree, onPopped)
 end
 
 function SpokeRuntime:HasPending()
-    while self.scheduledTrees:Count() > 0 and self.scheduledTrees:PeekMin().IsDetached do
-        self.scheduledTrees:RemoveMin()
+    local trees = self.scheduledTrees
+    -- Clean up detached trees efficiently
+    while trees:Count() > 0 do
+        local top = trees:PeekMin()
+        if not top.IsDetached then
+            return true
+        end
+        trees:RemoveMin()
     end
-    return self.scheduledTrees:Count() > 0
+    return false
 end
 
 return {

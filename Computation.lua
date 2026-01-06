@@ -12,6 +12,9 @@ local DependencyTracker = {}
 DependencyTracker.__index = DependencyTracker
 
 function DependencyTracker.new(schedule)
+    if type(schedule) ~= "function" then
+        error("DependencyTracker requires a schedule function, got " .. type(schedule))
+    end
     local self = setmetatable({}, DependencyTracker)
     self.schedule = schedule
     self.seen = {}
@@ -22,6 +25,9 @@ function DependencyTracker.new(schedule)
 end
 
 function DependencyTracker:AddStatic(trigger)
+    if trigger == nil then
+        error("Cannot add nil trigger")
+    end
     if self.seen[trigger] then
         return
     end
@@ -39,6 +45,9 @@ function DependencyTracker:BeginDynamic()
 end
 
 function DependencyTracker:AddDynamic(trigger)
+    if trigger == nil then
+        error("Cannot add nil trigger")
+    end
     if self.seen[trigger] then
         return
     end

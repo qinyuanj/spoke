@@ -22,14 +22,27 @@ function State:Now()
 end
 
 function State:Subscribe(action)
+    if type(action) ~= "function" then
+        error("Subscribe requires a function, got " .. type(action))
+    end
     return self.trigger:Subscribe(action)
 end
 
 function State:Unsubscribe(action)
+    if action == nil then
+        return
+    end
+    if type(action) ~= "function" then
+        error("Unsubscribe requires a function, got " .. type(action))
+    end
     self.trigger:Unsubscribe(action)
 end
 
 function State:Set(value)
+    -- Optimization: Skip trigger invocation if value hasn't changed
+    -- This prevents unnecessary reactive updates
+    -- Note: Uses Lua's == operator which performs shallow comparison
+    -- For deep equality of tables, override this method or wrap with custom logic
     if self.value == value then
         return
     end
@@ -38,8 +51,11 @@ function State:Set(value)
 end
 
 function State:Update(setter)
-    if not setter then
+    if setter == nil then
         return
+    end
+    if type(setter) ~= "function" then
+        error("Update requires a function, got " .. type(setter))
     end
     self:Set(setter(self:Now()))
 end

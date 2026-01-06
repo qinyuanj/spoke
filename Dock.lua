@@ -21,6 +21,12 @@ function Dock.new(name)
 end
 
 function Dock:Call(key, epoch)
+    if key == nil then
+        error("Cannot Call with nil key")
+    end
+    if epoch == nil then
+        error("Cannot Call with nil epoch")
+    end
     if self.isDetaching then
         error("Cannot Call while detaching")
     end
