@@ -75,6 +75,13 @@ Migrated from SpokeLua branch on $(date +%Y-%m-%d)"
 
 echo ""
 echo -e "${GREEN}Step 6: Removing old main branch...${NC}"
+# Verify we're on new-main before deleting main
+current_branch=$(git branch --show-current)
+if [ "$current_branch" != "new-main" ]; then
+    echo -e "${RED}Error: Not on new-main branch. Current branch: $current_branch${NC}"
+    exit 1
+fi
+
 if git show-ref --verify --quiet refs/heads/main; then
     git branch -D main
     echo "Old main branch deleted"

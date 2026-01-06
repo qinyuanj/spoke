@@ -70,7 +70,7 @@ fatal: Authentication failed for 'https://github.com/...'
 
 **Symptoms:**
 ```
-ERROR: Permission to TLOBillyQ/Spoke.git denied
+error: Permission to TLOBillyQ/Spoke.git denied
 ```
 
 **Solutions:**
