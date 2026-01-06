@@ -17,9 +17,9 @@ As a repository owner with force-push privileges, execute these commands:
 git clone https://github.com/TLOBillyQ/Spoke.git
 cd Spoke
 
-# Checkout the branch with SpokeLua content (if not already on it)
-# The current branch copilot/set-spokelua-as-main-again has all the content
-git checkout copilot/set-spokelua-as-main-again
+# Checkout the branch with SpokeLua content (replace with your actual branch name)
+# Note: This PR is on the branch 'copilot/set-spokelua-as-main-again' which contains all the content
+git checkout <your-spokelua-branch-name>
 
 # Create a new orphan branch with clean history
 git checkout --orphan new-main
@@ -48,18 +48,18 @@ git push -f origin main
 ### Option 2: Using GitHub UI
 
 1. **Create the clean history branch**:
-   - Merge this PR `copilot/set-spokelua-as-main-again` 
+   - Merge this PR (from the SpokeLua content branch)
    - Or use the branch as-is
 
 2. **Set as default branch**:
    - Go to Repository Settings → Branches
-   - Change the default branch to `copilot/set-spokelua-as-main-again` or `main`
+   - Change the default branch to your SpokeLua branch or main
    - Confirm the change
 
 3. **Create new main from this branch** (if you want to keep the name 'main'):
-   - After setting default, create a new branch called `main` from `copilot/set-spokelua-as-main-again`
+   - After setting default, create a new branch called main from your SpokeLua branch
    - Make it the default branch
-   - Delete the old `copilot/set-spokelua-as-main-again` branch
+   - Delete the old SpokeLua branch if no longer needed
 
 4. **Optional - Rewrite history**:
    - Follow Option 1 commands with force-push to clean up the history
@@ -70,7 +70,7 @@ git push -f origin main
 If you want a completely fresh start:
 
 1. Create a new repository on GitHub
-2. Clone this branch locally: `git clone -b copilot/set-spokelua-as-main-again https://github.com/TLOBillyQ/Spoke.git spoke-new`
+2. Clone this branch locally: `git clone -b <your-branch-name> https://github.com/TLOBillyQ/Spoke.git spoke-new`
 3. Follow the orphan branch steps from Option 1 to create clean history
 4. Push to the new repository
 

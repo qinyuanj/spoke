@@ -1,7 +1,5 @@
 # Spoke Framework
 
-Spoke Slots && Daggers
-
 A reactive framework for Unity with Lua integration.
 
 ## About
