@@ -9,6 +9,9 @@ local SpokeRuntime = require("Spoke.SpokeRuntime")
 local Trigger = {}
 Trigger.__index = Trigger
 
+local NIL = {}
+local REBUILD_THRESHOLD = 1000
+
 function Trigger.Create()
     return Trigger.new()
 end
@@ -17,6 +20,7 @@ function Trigger.new()
     local self = setmetatable({}, Trigger)
     self.subs = {}
     self.events = {}
+    self.eventHead = 1
     self.idCount = 0
     self.isFlushing = false
     self.subListPool = SpokePool.Create(function(l) for k in pairs(l) do l[k] = nil end end)
@@ -41,7 +45,11 @@ function Trigger:Subscribe(action)
 end
 
 function Trigger:Invoke(param)
-    table.insert(self.events, param or false)  -- false as sentinel for nil
+    if param == nil then
+        table.insert(self.events, NIL)
+    else
+        table.insert(self.events, param)
+    end
     SpokeRuntime.SpokeRuntime.Batch(self._flush)
 end
 
@@ -69,8 +77,9 @@ function Trigger:Flush()
     end
     
     self.isFlushing = true
-    while #self.events > 0 do
-        local evt = table.remove(self.events, 1)
+    while self.eventHead <= #self.events do
+        local evt = self.events[self.eventHead]
+        self.eventHead = self.eventHead + 1
         
         -- Copy subscribers
         local subList = self.subListPool:Get()
@@ -81,7 +90,7 @@ function Trigger:Flush()
         for _, sub in ipairs(subList) do
             local success, err = pcall(function()
                 if sub and sub.Action and type(sub.Action) == "function" then
-                    if evt == false then  -- Our sentinel for nil
+                    if evt == NIL then
                         sub.Action()
                     else
                         sub.Action(evt)
@@ -94,6 +103,18 @@ function Trigger:Flush()
         end
         
         self.subListPool:Return(subList)
+    end
+
+    if self.eventHead > #self.events then
+        self.events = {}
+        self.eventHead = 1
+    elseif self.eventHead > REBUILD_THRESHOLD then
+        local newEvents = {}
+        for i = self.eventHead, #self.events do
+            newEvents[#newEvents + 1] = self.events[i]
+        end
+        self.events = newEvents
+        self.eventHead = 1
     end
     self.isFlushing = false
 end
