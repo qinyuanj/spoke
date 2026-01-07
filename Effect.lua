@@ -27,6 +27,9 @@ EffectT.__index = EffectT
 setmetatable(EffectT, {__index = BaseEffect})
 
 function EffectT.new(name, block, triggers)
+    if block ~= nil and type(block) ~= "function" then
+        error("EffectT.new: parameter 2 (block) must be function or nil, got " .. type(block))
+    end
     local self = BaseEffect.new(name, triggers or {})
     setmetatable(self, EffectT)
     
