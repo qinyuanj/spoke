@@ -11,6 +11,17 @@ setmetatable(Computation, {__index = Epoch})
 local DependencyTracker = {}
 DependencyTracker.__index = DependencyTracker
 
+local function validateTrigger(trigger, source)
+    local triggerType = type(trigger)
+    if triggerType ~= "table" and triggerType ~= "userdata" then
+        error("Invalid trigger type (" .. triggerType .. ") at " .. source)
+    end
+    local subscribe = trigger.Subscribe
+    if type(subscribe) ~= "function" then
+        error("Invalid trigger type (" .. triggerType .. ") missing Subscribe at " .. source)
+    end
+end
+
 function DependencyTracker.new(schedule)
     if type(schedule) ~= "function" then
         error("DependencyTracker requires a schedule function, got " .. type(schedule))
@@ -25,9 +36,7 @@ function DependencyTracker.new(schedule)
 end
 
 function DependencyTracker:AddStatic(trigger)
-    if trigger == nil then
-        error("Cannot add nil trigger")
-    end
+    validateTrigger(trigger, "DependencyTracker:AddStatic")
     if self.seen[trigger] then
         return
     end
@@ -45,9 +54,7 @@ function DependencyTracker:BeginDynamic()
 end
 
 function DependencyTracker:AddDynamic(trigger)
-    if trigger == nil then
-        error("Cannot add nil trigger")
-    end
+    validateTrigger(trigger, "DependencyTracker:AddDynamic")
     if self.seen[trigger] then
         return
     end
@@ -112,6 +119,10 @@ function Computation:Init(builder)
         self.tracker:Dispose()
     end)
     
+    for index, trigger in ipairs(self.triggers) do
+        validateTrigger(trigger, ("Computation.Init triggers[%d]"):format(index))
+    end
+
     for _, trigger in ipairs(self.triggers) do
         self.tracker:AddStatic(trigger)
     end
