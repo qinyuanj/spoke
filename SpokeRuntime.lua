@@ -4,6 +4,7 @@
 local Heap = require("Spoke.Heap")
 local SpokePool = require("Spoke.SpokePool")
 local ReadOnlyList = require("Spoke.ReadOnlyList")
+local SpokeException = require("Spoke.SpokeException")
 local SpokeLogger = require("Spoke.SpokeLogger")
 
 local SpokeRuntime = {}
@@ -100,7 +101,9 @@ function SpokeRuntime.Batch(fn)
     local success, err = pcall(fn)
     SpokeRuntime.Local:Release()
     if not success then
-        error(err)
+        local exception = SpokeException.new("Uncaught Exception in Batch", err, SpokeRuntime.Local:GetFrames())
+        SpokeLogger.SpokeError.Log("Uncaught Spoke error", exception)
+        error(exception)
     end
 end
 
