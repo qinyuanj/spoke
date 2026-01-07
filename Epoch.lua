@@ -5,6 +5,7 @@ local TreeCoords = require("Spoke.TreeCoords")
 local SpokeException = require("Spoke.SpokeException")
 local SpokeRuntime = require("Spoke.SpokeRuntime").SpokeRuntime
 local SpokeHandle = require("Spoke.SpokeHandle")
+local SpokeLogger = require("Spoke.SpokeLogger")
 
 local Epoch = {}
 Epoch.__index = Epoch
@@ -36,23 +37,39 @@ function AttachRecord.new(recordType, asObj)
     return self
 end
 
+local function wrapDetachException(msg, err)
+    if type(err) == "table" and err.ToString then
+        return err
+    end
+    return SpokeException.new(msg, err, SpokeRuntime.Local:GetFrames())
+end
+
+local function handleDetachFailure(epoch, operation, err)
+    local message = string.format("Detach failed in '%s' during %s", tostring(epoch), operation)
+    local wrapped = wrapDetachException(message, err)
+    SpokeLogger.SpokeError.Log(message, wrapped)
+    if SpokeRuntime.StrictCleanup then
+        error(wrapped)
+    end
+end
+
 function AttachRecord:Detach(epoch)
     if self.Type == AttachRecordKind.Cleanup then
         local success, err = pcall(function() self.AsObj() end)
         if not success then
-            print(string.format("Cleanup failed in '%s': %s", tostring(epoch), tostring(err)))
+            handleDetachFailure(epoch, "Cleanup", err)
         end
     elseif self.Type == AttachRecordKind.Handle then
         self.Handle:Dispose()
     elseif self.Type == AttachRecordKind.Use then
         local success, err = pcall(function() self.AsObj:Dispose() end)
         if not success then
-            print(string.format("Dispose failed in '%s': %s", tostring(epoch), tostring(err)))
+            handleDetachFailure(epoch, "Use", err)
         end
     elseif self.Type == AttachRecordKind.Call then
         local success, err = pcall(function() self.AsObj:Detach() end)
         if not success then
-            print(string.format("Failed to cleanup child of '%s': %s", tostring(epoch), tostring(err)))
+            handleDetachFailure(epoch, "Call", err)
         end
     end
 end

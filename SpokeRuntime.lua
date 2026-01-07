@@ -9,6 +9,15 @@ local SpokeLogger = require("Spoke.SpokeLogger")
 
 local SpokeRuntime = {}
 SpokeRuntime.__index = SpokeRuntime
+SpokeRuntime.StrictCleanup = false
+
+do
+    local strictEnv = os.getenv("SPOKE_STRICT_CLEANUP")
+    if strictEnv then
+        strictEnv = strictEnv:lower()
+        SpokeRuntime.StrictCleanup = strictEnv == "1" or strictEnv == "true" or strictEnv == "yes"
+    end
+end
 
 -- Frame kinds enum
 SpokeRuntime.FrameKind = {
