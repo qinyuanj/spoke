@@ -201,7 +201,7 @@ print("\nTesting Ticker robustness...")
 
 -- Test Ticker schedule with nil
 testError("Ticker schedule nil", function()
-    local Ticker = require("Ticker")
+    local Ticker = require("spoke.ticker")
     local ticker = Ticker.new()
     ticker:Schedule(nil)
 end, "nil epoch")

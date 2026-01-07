@@ -47,12 +47,12 @@ function SpokeTree.new(name, main, flushMode, flushLayer, services)
     end
     
     -- Push bootstrap frame
-    local Frame = require("SpokeRuntime").Frame
+    local Frame = require("spoke.spokeruntime").Frame
     SpokeRuntime.Local:Push(Frame.new(SpokeRuntime.FrameKind.Bootstrap, self))
     self.TimeStamp = SpokeRuntime.Local.TimeStamp
     
     local success, err = pcall(function()
-        self:Attach(nil, require("TreeCoords").new(), nil, services)
+        self:Attach(nil, require("spoke.treecoords").new(), nil, services)
     end)
     
     if not success then
