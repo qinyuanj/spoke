@@ -1,7 +1,7 @@
 -- SpokeHandle.lua
 -- A zero-gc handle for disposing a managed resource
 
-local SpokeLogger = require("SpokeLogger")
+local SpokeLogger = require("spoke.spokelogger")
 
 local SpokeHandle = {}
 SpokeHandle.__index = SpokeHandle

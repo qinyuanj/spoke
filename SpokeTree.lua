@@ -1,9 +1,9 @@
 -- SpokeTree.lua
 -- Root ticker for a Spoke tree
 
-local Ticker = require("Ticker")
-local SpokeRuntime = require("SpokeRuntime").SpokeRuntime
-local SpokeLogger = require("SpokeLogger")
+local Ticker = require("spoke.ticker")
+local SpokeRuntime = require("spoke.spokeruntime").SpokeRuntime
+local SpokeLogger = require("spoke.spokelogger")
 
 local FlushMode = {
     Auto = 1,

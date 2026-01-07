@@ -1,8 +1,8 @@
 -- Memo.lua
 -- A computed reactive value which updates when any of its triggers fire
 
-local Computation = require("Computation")
-local State = require("State")
+local Computation = require("spoke.computation")
+local State = require("spoke.state")
 
 local Memo = {}
 Memo.__index = Memo

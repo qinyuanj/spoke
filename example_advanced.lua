@@ -4,12 +4,12 @@
 -- This example demonstrates a complete reactive application
 -- with state management, effects, and tree lifecycle
 
-local SpokeTree = require("SpokeTree").SpokeTree
-local State = require("State")
-local Effect = require("Effect").Effect
-local Memo = require("Memo")
-local Reaction = require("Reaction")
-local LambdaEpoch = require("LambdaEpoch")
+local SpokeTree = require("spoke.spoketree").SpokeTree
+local State = require("spoke.state")
+local Effect = require("spoke.effect").Effect
+local Memo = require("spoke.memo")
+local Reaction = require("spoke.reaction")
+local LambdaEpoch = require("spoke.lambdaepoch")
 
 print("=== Spoke Lua Advanced Example ===\n")
 

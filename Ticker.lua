@@ -1,9 +1,9 @@
 -- Ticker.lua
 -- Tickers are epochs that act as execution gateways
 
-local Epoch = require("Epoch")
-local Heap = require("Heap")
-local SpokeRuntime = require("SpokeRuntime").SpokeRuntime
+local Epoch = require("spoke.epoch")
+local Heap = require("spoke.heap")
+local SpokeRuntime = require("spoke.spokeruntime").SpokeRuntime
 
 local Ticker = {}
 Ticker.__index = Ticker

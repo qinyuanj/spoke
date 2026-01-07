@@ -3,7 +3,7 @@
 
 -- Test Heap
 print("Testing Heap...")
-local Heap = require("Heap")
+local Heap = require("spoke.heap")
 local heap = Heap.new(function(a, b) return a - b end)
 heap:Insert(5)
 heap:Insert(3)
@@ -16,7 +16,7 @@ print("✓ Heap tests passed")
 
 -- Test State
 print("\nTesting State...")
-local State = require("State")
+local State = require("spoke.state")
 local state = State.Create(10)
 assert(state:Now() == 10, "Initial state value should be 10")
 state:Set(20)
@@ -32,7 +32,7 @@ print("✓ State tests passed")
 
 -- Test TreeCoords
 print("\nTesting TreeCoords...")
-local TreeCoords = require("TreeCoords")
+local TreeCoords = require("spoke.treecoords")
 local coord1 = TreeCoords.new()
 local coord2 = coord1:Extend(0)
 local coord3 = coord1:Extend(1)
@@ -42,7 +42,7 @@ print("✓ TreeCoords tests passed")
 
 -- Test SpokeHandle
 print("\nTesting SpokeHandle...")
-local SpokeHandle = require("SpokeHandle")
+local SpokeHandle = require("spoke.spokehandle")
 local disposed = false
 local handle = SpokeHandle.Of(123, function(id)
     disposed = true
@@ -54,7 +54,7 @@ print("✓ SpokeHandle tests passed")
 
 -- Test SpokePool
 print("\nTesting SpokePool...")
-local SpokePool = require("SpokePool")
+local SpokePool = require("spoke.spokepool")
 local pool = SpokePool.Create(function(obj)
     obj.value = 0
 end)
@@ -67,7 +67,7 @@ print("✓ SpokePool tests passed")
 
 -- Test ReadOnlyList
 print("\nTesting ReadOnlyList...")
-local ReadOnlyList = require("ReadOnlyList")
+local ReadOnlyList = require("spoke.readonlylist")
 local list = {1, 2, 3, 4, 5}
 local roList = ReadOnlyList.new(list)
 assert(roList:Count() == 5, "List count should be 5")
@@ -76,8 +76,8 @@ print("✓ ReadOnlyList tests passed")
 
 -- Test SpokeTree with Auto mode
 print("\nTesting SpokeTree (Auto mode)...")
-local SpokeTree = require("SpokeTree").SpokeTree
-local Effect = require("Effect").Effect
+local SpokeTree = require("spoke.spoketree").SpokeTree
+local Effect = require("spoke.effect").Effect
 
 local testState = State.Create(0)
 local autoTickCount = 0
@@ -174,7 +174,7 @@ print("✓ Re-entrant flush detection tests passed")
 
 -- Test LambdaEpoch
 print("\nTesting LambdaEpoch...")
-local LambdaEpoch = require("LambdaEpoch")
+local LambdaEpoch = require("spoke.lambdaepoch")
 
 local lambdaInitCalled = false
 local lambdaTickCalled = false

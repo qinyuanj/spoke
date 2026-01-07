@@ -1,7 +1,7 @@
 -- State.lua
 -- A read-write reactive value with event subscriptions
 
-local Trigger = require("Trigger")
+local Trigger = require("spoke.trigger")
 
 local State = {}
 State.__index = State

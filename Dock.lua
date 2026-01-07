@@ -1,8 +1,8 @@
 -- Dock.lua
 -- An Epoch that has a dynamic collection of keyed attachments
 
-local Epoch = require("Epoch")
-local SpokeRuntime = require("SpokeRuntime")
+local Epoch = require("spoke.epoch")
+local SpokeRuntime = require("spoke.spokeruntime")
 
 local Dock = {}
 Dock.__index = Dock
