@@ -1,9 +1,9 @@
 -- SpokeTree.lua
 -- Root ticker for a Spoke tree
 
-local Ticker = require("Spoke.Ticker")
-local SpokeRuntime = require("Spoke.SpokeRuntime").SpokeRuntime
-local SpokeLogger = require("Spoke.SpokeLogger")
+local Ticker = require("Ticker")
+local SpokeRuntime = require("SpokeRuntime").SpokeRuntime
+local SpokeLogger = require("SpokeLogger")
 
 local FlushMode = {
     Auto = 1,
@@ -47,12 +47,12 @@ function SpokeTree.new(name, main, flushMode, flushLayer, services)
     end
     
     -- Push bootstrap frame
-    local Frame = require("Spoke.SpokeRuntime").Frame
+    local Frame = require("SpokeRuntime").Frame
     SpokeRuntime.Local:Push(Frame.new(SpokeRuntime.FrameKind.Bootstrap, self))
     self.TimeStamp = SpokeRuntime.Local.TimeStamp
     
     local success, err = pcall(function()
-        self:Attach(nil, require("Spoke.TreeCoords").new(), nil, services)
+        self:Attach(nil, require("TreeCoords").new(), nil, services)
     end)
     
     if not success then

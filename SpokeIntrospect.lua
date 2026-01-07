@@ -3,7 +3,7 @@
 
 local SpokeIntrospect = {}
 
-local SpokePool = require("Spoke.SpokePool")
+local SpokePool = require("SpokePool")
 local elPool = SpokePool.Create(function(l) 
     for k in pairs(l) do l[k] = nil end
 end)

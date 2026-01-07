@@ -1,7 +1,7 @@
 -- Computation.lua
 -- Abstract base class for all reactive objects
 
-local Epoch = require("Spoke.Epoch")
+local Epoch = require("Epoch")
 
 local Computation = {}
 Computation.__index = Computation

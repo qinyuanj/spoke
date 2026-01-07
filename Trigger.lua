@@ -1,10 +1,10 @@
 -- Trigger.lua
 -- A simple event emitter integrated into Spoke's reactive system
 
-local SpokeHandle = require("Spoke.SpokeHandle")
-local SpokePool = require("Spoke.SpokePool")
-local SpokeLogger = require("Spoke.SpokeLogger")
-local SpokeRuntime = require("Spoke.SpokeRuntime")
+local SpokeHandle = require("SpokeHandle")
+local SpokePool = require("SpokePool")
+local SpokeLogger = require("SpokeLogger")
+local SpokeRuntime = require("SpokeRuntime")
 
 local Trigger = {}
 Trigger.__index = Trigger

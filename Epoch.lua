@@ -1,11 +1,11 @@
 -- Epoch.lua
 -- The most primitive object in Spoke
 
-local TreeCoords = require("Spoke.TreeCoords")
-local SpokeException = require("Spoke.SpokeException")
-local SpokeRuntime = require("Spoke.SpokeRuntime").SpokeRuntime
-local SpokeHandle = require("Spoke.SpokeHandle")
-local SpokeLogger = require("Spoke.SpokeLogger")
+local TreeCoords = require("TreeCoords")
+local SpokeException = require("SpokeException")
+local SpokeRuntime = require("SpokeRuntime").SpokeRuntime
+local SpokeHandle = require("SpokeHandle")
+local SpokeLogger = require("SpokeLogger")
 
 local Epoch = {}
 Epoch.__index = Epoch
@@ -191,10 +191,10 @@ function EpochBuilder:Import(t) return self.s:Import(t) end
 function EpochBuilder:OnCleanup(fn) self.s:OnCleanup(fn) end
 
 function EpochBuilder:Log(msg)
-    self:Call(require("Spoke.LambdaEpoch").new("Log: " .. msg, function(s)
+    self:Call(require("LambdaEpoch").new("Log: " .. msg, function(s)
         local found, logger = s:TryImport("ISpokeLogger")
         if not found then
-            logger = require("Spoke.SpokeLogger").SpokeError.DefaultLogger
+            logger = require("SpokeLogger").SpokeError.DefaultLogger
         end
         if logger then
             logger:Log(msg)
@@ -276,7 +276,7 @@ function Epoch:Attach(parent, coords, ticker, services)
 end
 
 function Epoch:InitEpoch(services)
-    self.controlHandle = SpokeRuntime.Local:Push(require("Spoke.SpokeRuntime").Frame.new(SpokeRuntime.FrameKind.Init, self))
+    self.controlHandle = SpokeRuntime.Local:Push(require("SpokeRuntime").Frame.new(SpokeRuntime.FrameKind.Init, self))
     
     local success, result = pcall(function()
         -- Pre-export services
@@ -325,7 +325,7 @@ function Epoch:TickEpoch()
     end
     
     self.isPending = false
-    self.controlHandle = SpokeRuntime.Local:Push(require("Spoke.SpokeRuntime").Frame.new(SpokeRuntime.FrameKind.Tick, self))
+    self.controlHandle = SpokeRuntime.Local:Push(require("SpokeRuntime").Frame.new(SpokeRuntime.FrameKind.Tick, self))
     self:DetachFrom(self.tickCursor:Tail() or 0)
     
     local success, result = pcall(function()
