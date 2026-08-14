@@ -1,0 +1,230 @@
+local lu = require("luaunit")
+local Epoch = require("src.spoke.runtime.epoch")
+local SpokeError = require("src.spoke.runtime.spoke_error")
+local SpokeException = require("src.spoke.runtime.spoke_exception")
+local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
+local SpokeTree = require("src.spoke.runtime.spoke_tree")
+
+TestSpokeTree = {}
+
+function TestSpokeTree.test_manual_tick_steps_once_and_flush_drains()
+  local ports
+  local ticks = 0
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      ports = s:ports()
+      return function()
+        ticks = ticks + 1
+        if ticks < 3 then
+          ports:request_tick()
+        end
+      end
+    end,
+  })
+
+  local tree = SpokeTree.spawn_manual(Root.new())
+  tree:tick()
+  lu.assertEquals(ticks, 1)
+  lu.assertTrue(tree:has_pending())
+
+  tree:flush()
+  lu.assertEquals(ticks, 3)
+  lu.assertFalse(tree:has_pending())
+end
+
+function TestSpokeTree.test_auto_tree_flushes_inline_and_batch_defers_until_release()
+  local ports
+  local ticks = 0
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      ports = s:ports()
+      return function()
+        ticks = ticks + 1
+      end
+    end,
+  })
+
+  local tree = SpokeTree.spawn(Root.new())
+  lu.assertEquals(ticks, 1)
+
+  SpokeRuntime.batch(function()
+    ports:request_tick()
+    lu.assertEquals(ticks, 1)
+  end)
+  lu.assertEquals(ticks, 2)
+  lu.assertFalse(tree:has_pending())
+end
+
+function TestSpokeTree.test_auto_fault_is_recorded_without_escaping_to_host()
+  local Root = Epoch.extend("Root", {
+    init = function()
+      return function()
+        error("tick-boom")
+      end
+    end,
+  })
+
+  local tree = SpokeTree.spawn(Root.new())
+  lu.assertTrue(SpokeException.is(tree.fault))
+  lu.assertStrContains(tree.fault.cause, "tick-boom")
+end
+
+function TestSpokeTree.test_runtime_frame_is_visible_during_tick_and_captured_on_fault()
+  local observed_type
+  local Root = Epoch.extend("Root", {
+    init = function()
+      return function()
+        observed_type = SpokeRuntime.frames[#SpokeRuntime.frames].type
+        error("frame-boom")
+      end
+    end,
+  })
+
+  local tree = SpokeTree.spawn(Root.new())
+  lu.assertEquals(observed_type, "Tick")
+  lu.assertEquals(tree.fault.stack_snapshot[#tree.fault.stack_snapshot].type, "Tick")
+end
+
+function TestSpokeTree.test_manual_drive_rejects_reentrancy()
+  local tree
+  local Root = Epoch.extend("Root", {
+    init = function()
+      return function()
+        lu.assertError(function()
+          tree:flush()
+        end)
+      end
+    end,
+  })
+
+  tree = SpokeTree.spawn_manual(Root.new())
+  tree:tick()
+end
+
+function TestSpokeTree.test_auto_and_manual_drive_methods_are_separate()
+  local auto = SpokeTree.spawn(Epoch.new())
+  lu.assertError(function()
+    auto:flush()
+  end)
+  lu.assertError(function()
+    auto:tick()
+  end)
+
+  local manual = SpokeTree.spawn_manual(Epoch.new())
+  lu.assertNil(manual.fault)
+end
+
+function TestSpokeTree.test_tree_guard_stops_a_ping_ponging_manual_tree()
+  local first_ports
+  local second_ports
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      s:call(Epoch.extend("First", {
+        init = function(_, child_s)
+          first_ports = child_s:ports()
+          return function()
+            second_ports:request_tick()
+          end
+        end,
+      }).new())
+      s:call(Epoch.extend("Second", {
+        init = function(_, child_s)
+          second_ports = child_s:ports()
+          return function()
+            first_ports:request_tick()
+          end
+        end,
+      }).new())
+    end,
+  })
+
+  local tree = SpokeTree.spawn_manual(Root.new())
+  tree:flush()
+
+  lu.assertNotNil(tree.fault)
+  lu.assertFalse(tree:has_pending())
+end
+
+function TestSpokeTree.test_nested_auto_tree_flushes_inside_creator_frame()
+  local log = {}
+  local inner
+  local outer = SpokeTree.spawn(Epoch.extend("Outer", {
+    init = function()
+      return function()
+        log[#log + 1] = "before"
+        inner = SpokeTree.spawn(Epoch.extend("Inner", {
+          init = function()
+            return function()
+              log[#log + 1] = "inner"
+            end
+          end,
+        }).new())
+        log[#log + 1] = "after"
+      end
+    end,
+  }).new())
+
+  lu.assertEquals(log, { "before", "inner", "after" })
+  lu.assertNil(outer.fault)
+  lu.assertNil(inner.fault)
+end
+
+function TestSpokeTree.test_runtime_guard_stops_cross_tree_ping_pong()
+  local first_ports
+  local second_ports
+  local armed = false
+  local messages = {}
+  local previous_log = SpokeError.log
+  SpokeError.log = function(message)
+    messages[#messages + 1] = tostring(message)
+  end
+
+  local first = SpokeTree.spawn(Epoch.extend("FirstTree", {
+    init = function(_, s)
+      first_ports = s:ports()
+      return function()
+        if armed then
+          second_ports:request_tick()
+        end
+      end
+    end,
+  }).new())
+  local second = SpokeTree.spawn(Epoch.extend("SecondTree", {
+    init = function(_, s)
+      second_ports = s:ports()
+      return function()
+        if armed then
+          first_ports:request_tick()
+        end
+      end
+    end,
+  }).new())
+  armed = true
+  first_ports:request_tick()
+  SpokeError.log = previous_log
+
+  lu.assertNotNil(first)
+  lu.assertNotNil(second)
+  lu.assertTrue(table.concat(messages, "\n"):find("oscillation limit", 1, true) ~= nil)
+end
+
+function TestSpokeTree.test_dispose_during_tick_is_deferred_until_tick_returns()
+  local log = {}
+  local tree
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      s:on_cleanup(function()
+        log[#log + 1] = "cleanup"
+      end)
+      return function()
+        log[#log + 1] = "before"
+        tree:dispose()
+        log[#log + 1] = "after"
+      end
+    end,
+  })
+
+  tree = SpokeTree.spawn_manual(Root.new())
+  tree:flush()
+  lu.assertEquals(log, { "before", "after", "cleanup" })
+end
