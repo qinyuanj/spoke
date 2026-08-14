@@ -91,6 +91,28 @@ function TestTicker.test_on_tick_is_sealed_after_bootstrap()
   end)
 end
 
+function TestTicker.test_ticker_builder_cannot_mutate_during_child_init()
+  local add_on_tick
+  local mutation_allowed
+  local Guarded = Ticker.extend("Guarded", {
+    bootstrap = function(_, s)
+      add_on_tick = function()
+        s:on_tick(function() end)
+      end
+      s:call(Epoch.extend("Child", {
+        init = function()
+          mutation_allowed = pcall(add_on_tick)
+        end,
+      }).new())
+      return Epoch.new()
+    end,
+  })
+
+  SpokeTree.spawn_manual(Guarded.new())
+
+  lu.assertFalse(mutation_allowed)
+end
+
 function TestTicker.test_custom_ticker_can_contain_a_child_fault()
   local ticks = 0
   local ports

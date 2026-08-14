@@ -179,6 +179,9 @@ function SpokeRuntime._has_pending()
     if tree.is_detached or tree.fault then
       queue:remove_min()
       tree._runtime_pending = false
+      if type(tree._discard_pending) == "function" then
+        tree:_discard_pending()
+      end
     else
       return true
     end
@@ -262,6 +265,9 @@ function SpokeRuntime.try_flush()
       while SpokeRuntime._scheduled_trees:count() > 0 do
         local pending = SpokeRuntime._scheduled_trees:remove_min()
         pending._runtime_pending = false
+        if type(pending._discard_pending) == "function" then
+          pending:_discard_pending()
+        end
       end
       SpokeRuntime._flush_depth = SpokeRuntime._flush_depth - 1
       return
@@ -284,6 +290,9 @@ function SpokeRuntime._reset_for_tests()
   while SpokeRuntime._scheduled_trees:count() > 0 do
     local tree = SpokeRuntime._scheduled_trees:remove_min()
     tree._runtime_pending = false
+    if type(tree._discard_pending) == "function" then
+      tree:_discard_pending()
+    end
   end
   SpokeRuntime._boosted_trees = {}
   SpokeRuntime._hold_count = 0

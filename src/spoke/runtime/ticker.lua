@@ -106,10 +106,18 @@ function Ticker:_request_upstream()
   if self._is_manual then
     return
   end
-  if self._is_tree then
-    SpokeRuntime.schedule(self)
-  elseif self._request_tick then
-    self._request_tick()
+  local request = function()
+    if self._is_tree then
+      SpokeRuntime.schedule(self)
+    elseif self._request_tick then
+      self._request_tick()
+    end
+  end
+  local frame = self._frame_handle
+  if frame and frame:is_alive() then
+    frame:on_pop_self(request)
+  else
+    request()
   end
 end
 
@@ -176,14 +184,28 @@ function Ticker:resume()
   end
 end
 
-function Ticker:_clear_pending()
-  if self._pending then
-    self._pending:clear()
+function Ticker:_discard_pending()
+  if not self._pending then
+    return
+  end
+  while self._pending:count() > 0 do
+    local epoch = self._pending:remove_min()
+    epoch._is_pending = false
+    if type(epoch._discard_pending) == "function" then
+      epoch:_discard_pending()
+    end
   end
 end
 
+function Ticker:_clear_pending()
+  self:_discard_pending()
+end
+
 function TickerBuilder:_assert_bootstrap()
-  if not self._ticker._bootstrap_active then
+  local frame = self._ticker._frame_handle
+  if not self._ticker._bootstrap_active
+    or not frame
+    or not frame:is_top() then
     error("Cannot mutate a Ticker outside its bootstrap block", 3)
   end
 end

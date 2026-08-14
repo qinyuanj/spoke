@@ -301,6 +301,57 @@ function TestEpoch.test_captured_ports_request_ticks_and_coalesces_until_tick()
   lu.assertEquals(scheduler.calls, 2)
 end
 
+function TestEpoch.test_request_tick_is_deferred_until_the_owner_frame_pops()
+  local scheduler = { calls = 0 }
+  function scheduler:_schedule()
+    self.calls = self.calls + 1
+  end
+  local ports
+  local calls_during_init
+  local calls_during_tick
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      ports = s:ports()
+      ports:request_tick()
+      calls_during_init = scheduler.calls
+      return function()
+        ports:request_tick()
+        calls_during_tick = scheduler.calls
+      end
+    end,
+  })
+
+  local root = attach_root(Root.new(), nil, scheduler)
+  lu.assertEquals(calls_during_init, 0)
+  lu.assertEquals(scheduler.calls, 1)
+
+  root:_tick()
+  lu.assertEquals(calls_during_tick, 1)
+  lu.assertEquals(scheduler.calls, 2)
+end
+
+function TestEpoch.test_parent_builder_cannot_mutate_while_child_init_is_on_top()
+  local parent_builder
+  local mutation_allowed
+  local Child = Epoch.extend("Child", {
+    init = function()
+      mutation_allowed = pcall(function()
+        parent_builder:on_cleanup(function() end)
+      end)
+    end,
+  })
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      parent_builder = s
+      s:call(Child.new())
+    end,
+  })
+
+  attach_root(Root.new())
+
+  lu.assertFalse(mutation_allowed)
+end
+
 function TestEpoch.test_attachment_slots_generate_execution_coordinates()
   local first_child = nil
   local second_child = nil
@@ -459,6 +510,36 @@ function TestEpoch.test_detach_requested_during_tick_waits_until_tick_finishes()
 
   lu.assertTrue(root.is_detached)
   lu.assertEquals(log, { "tick", "tick-cleanup", "cleanup" })
+end
+
+function TestEpoch.test_child_detach_errors_are_logged_and_do_not_stop_parent_teardown()
+  local cleaned = false
+  local logged = 0
+  local previous_logger = Epoch._log_error
+  Epoch._log_error = function()
+    logged = logged + 1
+  end
+  local child
+  local Child = Epoch.extend("Child", {})
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      child = s:call(Child.new())
+      s:on_cleanup(function()
+        cleaned = true
+      end)
+    end,
+  })
+
+  local root = attach_root(Root.new())
+  child.detach = function()
+    error("child-detach-boom")
+  end
+  root:detach()
+  Epoch._log_error = previous_logger
+
+  lu.assertTrue(root.is_detached)
+  lu.assertTrue(cleaned)
+  lu.assertEquals(logged, 1)
 end
 
 function TestEpoch.test_faulted_epoch_stops_future_tick_requests()

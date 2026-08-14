@@ -38,8 +38,11 @@ local function create(name, root, mode, layer, services)
   local ok, error_value = xpcall(function()
     tree:_attach(nil, 0, nil, services, tree)
   end, identity)
-  SpokeRuntime.pop()
   tree._bootstrapping = false
+  if ok and mode == "Auto" then
+    SpokeRuntime.try_flush()
+  end
+  SpokeRuntime.pop()
   if not ok then
     tree:_log_error("[SpokeTree] uncaught error in bootstrap", error_value)
   end

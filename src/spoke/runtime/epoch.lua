@@ -45,7 +45,9 @@ local function wrap_fault(epoch, phase, error_value)
 end
 
 local function assert_active(builder)
-  if not builder._active then
+  if not builder._active
+    or not builder._frame_handle
+    or not builder._frame_handle:is_top() then
     error("Tried to mutate an Epoch that's been sealed for further changes.", 3)
   end
 end
@@ -148,10 +150,11 @@ function Epoch:__tostring()
   return self.name or "Epoch"
 end
 
-function Builder:_new(owner)
+function Builder:_new(owner, frame_handle)
   return setmetatable({
     _owner = owner,
     _active = true,
+    _frame_handle = frame_handle,
     _ports = nil,
   }, self)
 end
@@ -225,7 +228,13 @@ function Builder:log(message)
 end
 
 function Ports:request_tick()
-  self._owner:_request_tick()
+  local owner = self._owner
+  local frame = owner._frame_handle
+  if frame and frame:is_alive() then
+    frame:on_pop_self(owner._request_tick)
+  else
+    owner:_request_tick()
+  end
 end
 
 local function assert_export_key(key)
@@ -287,7 +296,11 @@ function Epoch:_attach(parent, index, ticker, services, tree)
   self.is_detached = false
   self._is_pending = false
   self._request_tick = function()
-    if self.is_detached or self._detaching or self.fault or self._is_pending then
+    if self.is_detached
+      or self._detaching
+      or self._detach_requested
+      or self.fault
+      or self._is_pending then
       return
     end
     self._is_pending = true
@@ -297,7 +310,6 @@ function Epoch:_attach(parent, index, ticker, services, tree)
     end
   end
 
-  local builder = Builder:_new(self)
   local service_keys = {}
   self._frame_depth = self._frame_depth + 1
   local frame = SpokeRuntime.push({
@@ -306,6 +318,7 @@ function Epoch:_attach(parent, index, ticker, services, tree)
     phase = "Init",
   })
   self._frame_handle = frame
+  local builder = Builder:_new(self, frame)
   local ok, result = xpcall(function()
     if services then
       for key in pairs(services) do
@@ -329,7 +342,9 @@ function Epoch:_attach(parent, index, ticker, services, tree)
     self.fault = wrap_fault(self, "Init", result)
     if self._detach_requested then
       self._detach_requested = false
-      self:_perform_detach()
+      frame:on_pop_self(function()
+        self:_perform_detach()
+      end)
     end
     SpokeRuntime.pop()
     error(self.fault, 0)
@@ -339,7 +354,9 @@ function Epoch:_attach(parent, index, ticker, services, tree)
   self._tick_cursor = self._coords:extend(self._tick_index)
   if self._detach_requested then
     self._detach_requested = false
-    self:_perform_detach()
+    frame:on_pop_self(function()
+      self:_perform_detach()
+    end)
   elseif self._auto_arm_tick_after_init then
     frame:on_pop_self(function()
       self:_request_tick()
@@ -358,7 +375,15 @@ function Epoch:_detach_from(index)
         log_cleanup_error(self, "Cleanup failed in '" .. tostring(self) .. "'", error_value)
       end
     elseif record.kind == "call" then
-      record.value:detach()
+      local ok, error_value = pcall(function()
+        record.value:detach()
+      end)
+      if not ok then
+        log_cleanup_error(
+          self,
+          "Failed to cleanup child of '" .. tostring(self) .. "'",
+          error_value)
+      end
     elseif record.kind == "use" or record.kind == "handle" then
       local ok, error_value
       if type(record.value) == "function" then
@@ -381,6 +406,9 @@ function Epoch:_perform_detach()
   end
   self._detaching = true
   self:_detach_from(0)
+  if type(self._discard_pending) == "function" then
+    self:_discard_pending()
+  end
   self.is_detached = true
   self._is_pending = false
   self._detaching = false
@@ -398,7 +426,7 @@ function Epoch:_tick()
     phase = "Tick",
   })
   self._frame_handle = frame
-  local builder = Builder:_new(self)
+  local builder = Builder:_new(self, frame)
   local ok, result = xpcall(function()
     self:_detach_from(self._tick_index)
     if self._tick_block then
@@ -411,14 +439,18 @@ function Epoch:_tick()
     self.fault = wrap_fault(self, "Tick", result)
     if self._detach_requested then
       self._detach_requested = false
-      self:_perform_detach()
+      frame:on_pop_self(function()
+        self:_perform_detach()
+      end)
     end
     SpokeRuntime.pop()
     error(self.fault, 0)
   end
   if self._detach_requested then
     self._detach_requested = false
-    self:_perform_detach()
+    frame:on_pop_self(function()
+      self:_perform_detach()
+    end)
   end
   SpokeRuntime.pop()
 end
