@@ -12,11 +12,11 @@ Requires a Lua 5.4 interpreter (`brew install lua@5.4`; the script finds it on
 PATH or in brew's keg). [LuaUnit](https://github.com/bluebird75/luaunit) is
 vendored at `tests/vendor/luaunit.lua` — no other environment dependencies.
 
-Test files live in `tests/test_*.lua` and are discovered automatically by
-`tests/run.lua`.
+Test files mirror the source tree (`tests/runtime/epoch_test.lua`) and are
+discovered automatically by `tests/run.lua` (`tests/**/*_test.lua`).
 
 ### require paths
 
-Library modules resolve repo-root-relative (`require("spoke.runtime.epoch")`
-→ `./spoke/runtime/epoch.lua`). In the 蛋仔 host, put the directory holding
+Library modules resolve repo-root-relative (`require("src.spoke.runtime.epoch")`
+→ `./src/spoke/runtime/epoch.lua`). In the 蛋仔 host, put the directory holding
 the library files on `package.path` and use the same module paths.

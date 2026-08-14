@@ -3,7 +3,7 @@
 --
 -- package.path strategy (same scheme in tests and in the 蛋仔 host):
 --   library modules resolve repo-root-relative, e.g.
---     require("spoke.runtime.epoch") -> ./spoke/runtime/epoch.lua
+--     require("src.spoke.runtime.epoch") -> ./src/spoke/runtime/epoch.lua
 --   In the host, the directory holding these files must be on package.path
 --   (or the files loaded by the host's equivalent mechanism). LuaUnit itself
 --   is vendored under tests/vendor so the toolchain has zero env dependencies.
@@ -15,9 +15,10 @@ package.path = table.concat({
   package.path,
 }, ";")
 
--- Discover tests/test_*.lua, sorted for deterministic order.
+-- Discover tests/**/*_test.lua (tests mirror the source tree, #2 decision),
+-- sorted for deterministic order.
 local files = {}
-local pipe = io.popen("ls tests/test_*.lua 2>/dev/null")
+local pipe = io.popen("find tests -name '*_test.lua' 2>/dev/null")
 for line in pipe:lines() do
   files[#files + 1] = line
 end
@@ -25,7 +26,7 @@ pipe:close()
 table.sort(files)
 
 if #files == 0 then
-  io.stderr:write("no test files found (tests/test_*.lua)\n")
+  io.stderr:write("no test files found (tests/**/*_test.lua)\n")
   os.exit(1)
 end
 
