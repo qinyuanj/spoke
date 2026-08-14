@@ -19,7 +19,7 @@ Glossary of the domain language for this project. Implementation details do not 
 - **FlushLayer** — SpokeRuntime's priority mechanism for scheduling multiple trees.
 - **Dock** — an Epoch that can dynamically Call/Drop keyed child epochs outside the Init/Tick windows.
 - **LambdaEpoch** — an Epoch declared by composing functions, no subclassing.
-- **Tree coordinates** — an epoch's position in its tree, used to sort execution order within an epoch. Upstream: `PackedTreeCoords128` (128-bit, 16 levels × 256 wide). In spoke-lua: a packed form simulated with Lua 5.4 integer bit operations.
+- **Tree coordinates** — an epoch's position in its tree, used to sort execution order within an epoch. Upstream: `PackedTreeCoords128` (128-bit, 16 levels × 256 wide). In spoke-lua: the same 128-bit form simulated as an immutable `{hi, lo, depth}` value object compared with `math.ult` — capacity unchanged (ADR 0001).
 
 ## Reactive layer
 
