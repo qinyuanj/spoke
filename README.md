@@ -1,3 +1,22 @@
 # spoke-lua
 
-spoke-lua
+Port of the [Spoke](https://github.com/luzh/Spoke) C# reactive runtime to Lua 5.4 for the 蛋仔 (Eggy Party) UGC platform.
+
+## Running tests
+
+```sh
+./run-tests.sh
+```
+
+Requires a Lua 5.4 interpreter (`brew install lua@5.4`; the script finds it on
+PATH or in brew's keg). [LuaUnit](https://github.com/bluebird75/luaunit) is
+vendored at `tests/vendor/luaunit.lua` — no other environment dependencies.
+
+Test files live in `tests/test_*.lua` and are discovered automatically by
+`tests/run.lua`.
+
+### require paths
+
+Library modules resolve repo-root-relative (`require("spoke.runtime.epoch")`
+→ `./spoke/runtime/epoch.lua`). In the 蛋仔 host, put the directory holding
+the library files on `package.path` and use the same module paths.
