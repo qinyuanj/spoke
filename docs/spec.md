@@ -645,15 +645,22 @@ The following scenarios are normative:
 | Signal Effect generic | `Effect<T>` separate from `Effect` | One `Effect` table with optional signal-producing result | Lua does not need a generic type split |
 | Manifest | No requirement in upstream Spoke | No `mutate4lua-manifest` block | Explicit map decision; repository tooling does not require it |
 
-The host's frame cadence is userland composition, not a core semantic change:
+The default host integration is an Auto tree per panel / entity / manager: host event
+callbacks mutate states and the runtime flushes synchronously before the callback returns,
+matching upstream practice (ADR 0004). Manual trees with a host-driven frame cadence are a
+userland recipe reserved for high-frequency write coalescing, spread-out heavy computation,
+and step debugging:
 
 ```lua
 local tree = SpokeTree.spawn_manual(root)
--- In an Eggy timer callback:
+tree:flush()  -- Manual trees need one initial flush to finish mounting
+-- In an Eggy EVENT.REPEAT_TIMEOUT callback:
 tree:flush()
 ```
 
-The core must not register `EVENT.REPEAT_TIMEOUT`, call `SetTimeOut`, or read host globals.
+See `examples/` (runnable locally via `./examples/run.sh`) and
+`docs/integration-best-practices.md` for the full patterns. The core must not register
+`EVENT.REPEAT_TIMEOUT`, call `SetTimeOut`, or read host globals.
 
 ## 8. Acceptance and Test Mapping
 
@@ -695,5 +702,6 @@ The primary behavior sources are the upstream files under
 - `CONTEXT.md` for domain vocabulary;
 - `docs/adr/0001-tree-coords-128bit-simulation.md` for coordinate representation;
 - `docs/adr/0002-auto-mode-synchronous-flush.md` for host-independent Auto mode;
+- `docs/adr/0004-auto-first-integration-paradigm.md` for the host integration paradigm;
 - `docs/research/packed-tree-coords-facts.md` for extracted coordinate/runtime invariants;
 - the Wayfinder map and its closed decision tickets for scope and API choices.

@@ -20,3 +20,9 @@ discovered automatically by `tests/run.lua` (`tests/**/*_test.lua`).
 Library modules resolve repo-root-relative (`require("src.spoke.runtime.epoch")`
 → `./src/spoke/runtime/epoch.lua`). In the 蛋仔 host, put the directory holding
 the library files on `package.path` and use the same module paths.
+
+## Host integration examples
+
+`./examples/run.sh` runs the Eggy host integration examples locally (a mock host
+harness makes them work without the real host). See `examples/README.md`,
+`docs/integration-best-practices.md`, and `docs/adr/0004-auto-first-integration-paradigm.md`.
