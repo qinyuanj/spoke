@@ -16,7 +16,10 @@ lua5.4 examples/eui_hud.lua        # 单独跑（repo 根目录下）
 不要搬进宿主**。真实宿主语义依据：`research/host-tick-facts` 分支的
 `docs/research/host-tick-facts.md`。
 
-## 三个场景
+## 四个示例
+
+`base_defence/` 是独立的 05_BaseDefence 移植目录（架构对照与运行方式见
+`examples/base_defence/README.md`），其余三个是宿主集成范式场景：
 
 - `eui_hud.lua` — **Auto-first**：EUI HUD。State→Effect 同步文本、
   Memo+Phase 低血量警告、Dock 动态 buff 图标、`SpokeRuntime.batch` 合并

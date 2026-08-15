@@ -225,6 +225,24 @@ function TestBaseDefenceHostMock.test_input_mouse_and_ui_state()
   lu.assertTrue(host.input.is_pointer_over_ui())
 end
 
+function TestBaseDefenceHostMock.test_reset_scene_clears_eui_entities_and_input()
+  host.eui.node("HUD/Mode")
+  host.entity.spawn("Enemy-1", { x = 1, y = 0, z = 1 })
+  host.input.key_down("escape")
+  host.input.click_left({ x = 2, y = 0, z = 2 })
+
+  host.reset_scene()
+
+  lu.assertEquals(next(host.eui.nodes), nil)
+  lu.assertEquals(#host.eui.order, 0)
+  lu.assertEquals(host.eui.write_count, 0)
+  lu.assertEquals(host.entity.next_id, 1)
+  lu.assertEquals(#host.entity.all(), 0)
+  lu.assertFalse(host.input.get_key_down("escape"))
+  lu.assertFalse(host.input.get_mouse_button_down(0))
+  lu.assertNil(host.input.get_mouse_world_point())
+end
+
 -- ═══ 与 Spoke 树集成：确保 host_mock 不破坏 runtime 加载 ═══
 
 function TestBaseDefenceHostMock.test_runtime_loads_alongside_host_mock()

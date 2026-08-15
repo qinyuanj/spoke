@@ -218,6 +218,35 @@ function TestResource:test_hover_info_shows_remaining_then_depleted()
   lu.assertFalse(info.description:find("remaining") ~= nil)
 end
 
+function TestResource:test_harvest_only_runs_while_playing()
+  local mode = State.new("Pregame")
+  local game_state = make_game_state()
+  game_state.mode = mode
+  local ctx = make_context(self, {
+    game_state = game_state,
+    start_resources = 4,
+    collect_time = 2,
+    step = 0.5,
+  })
+
+  -- Pregame：上游 Time.timeScale = 0 的等价物，不产钱也不扣资源。
+  ctx.game_tick:advance(2)
+  ctx.tree:flush()
+  lu.assertEquals(ctx.game_state.money:now(), 0)
+  lu.assertEquals(ctx.resource.remaining:now(), 4)
+  lu.assertAlmostEquals(ctx.game_state.collect_rate:now(), 0, 1e-9)
+
+  -- 进入 Playing 后恢复采掘。
+  mode:set("Playing")
+  ctx.tree:flush()
+  lu.assertAlmostEquals(ctx.game_state.collect_rate:now(), 0.5, 1e-9)
+
+  ctx.game_tick:advance(2)
+  ctx.tree:flush()
+  lu.assertEquals(ctx.game_state.money:now(), 1)
+  lu.assertEquals(ctx.resource.remaining:now(), 3)
+end
+
 function TestResource:test_ground_zone_footprint_registered()
   local zone = CollisionWorld.new()
   local ctx = make_context(self, {

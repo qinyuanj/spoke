@@ -355,4 +355,16 @@ function host.input.dump()
   end
 end
 
+-- 场景重载的 headless 等价物：清空本 mock 场景中的所有 EUI / 实体 / 输入状态。
+-- Session:restart() 在拆树后调用它；真机部署时由宿主场景重载取代。
+function host.reset_scene()
+  host.eui.nodes = {}
+  host.eui.order = {}
+  host.eui.write_count = 0
+  host.entity.next_id = 1
+  host.entity.by_id = {}
+  host.input.reset_frame()
+  host.input.set_mouse_world_point(nil)
+end
+
 return host

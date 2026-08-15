@@ -127,18 +127,29 @@ local Resource = Epoch.extend("Resource", {
       end)
     end))
 
-    -- 6. 采集：有电且非空袭时产出金钱、消耗资源。
+    -- 6. 采集：Playing 期间、有电且非空袭时产出金钱、消耗资源。
+    -- 上游靠 GameState 的 Time.timeScale = 0 冻结非 Playing 的模拟；本端口
+    -- 没有全局 timeScale，因此把同一个语义显式放进 can_harvest。
     s:call(Phase.new("Resource.harvest", has_resources, function(s2)
       local wave_signal = director and director.wave or nil
+      local mode_signal = game_state.mode
+      local can_harvest_deps = { power.has_power }
+      if wave_signal then
+        can_harvest_deps[#can_harvest_deps + 1] = wave_signal
+      end
+      if mode_signal then
+        can_harvest_deps[#can_harvest_deps + 1] = mode_signal
+      end
       local can_harvest = s2:memo("Resource.can_harvest", function(s3)
+        local playing = not mode_signal or s3:d(mode_signal) == "Playing"
         local has_power = s3:d(power.has_power)
         local assaulting = false
         if wave_signal then
           local wave = s3:d(wave_signal)
           assaulting = wave and wave.starts_in == 0
         end
-        return has_power and not assaulting
-      end, power.has_power, wave_signal)
+        return playing and has_power and not assaulting
+      end, can_harvest_deps)
 
       s2:call(Phase.new("Resource.can_harvest", can_harvest, function(s3)
         game_state.collect_rate:update(function(x)

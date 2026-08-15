@@ -71,6 +71,9 @@ local function make_assembly(self)
           dimensions = { x = 40, z = 40 },
         }))
         rself.game_state = game_state
+        -- 本测试不采掘资源；保留一个矿点计数，避免 GameState 在进入
+        -- Playing 时立即判定 Victory（allMined == 0）。
+        game_state.resources_remaining:set(1)
 
         local core_entity = rself.host.entity.spawn("Core", { x = 0, y = 0, z = 0 })
         local core = ss:call(Core.new({

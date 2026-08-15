@@ -1,9 +1,9 @@
--- 05_BaseDefence 垂直切片组合根。
+-- 05_BaseDefence 组合根。
 --
--- 职责：把 GameState、WaveDirector、StatusUI 挂载到同一棵 SpokeTree 下，并
--- 注入 spawn_enemy 把每个 Enemy 挂进树里。胜利接线也在这里：wave_defeated
--- 时若仍处于 Playing，则把模式设为 Victory（本切片简化，上游 #20 后续 ticket
--- 才实现资源采尽胜利）。
+-- 职责：把 GameState、Core、WaveDirector、Resource 矿点与 UI 挂载到同一棵
+-- SpokeTree 下，并注入 spawn_enemy 把每个 Enemy 挂进树里。胜负条件由
+-- GameState 统一判定：所有矿点采空 → Victory；Core 死亡 → GameOver。
+-- Restart（无场景重载的宿主等价物）见 examples/base_defence/session.lua。
 --
 -- 集成范式：Auto-first（ADR 0004）。本文件只提供组合根 Epoch；宿主/测试按
 -- 需要选择 SpokeTree.spawn（Auto）或 spawn_manual（Manual）。生产环境用 Auto：
@@ -16,12 +16,14 @@ local Effect = spoke.Effect
 local Dock = spoke.Dock
 
 local GameState = require("examples.base_defence.game_state")
+local Core = require("examples.base_defence.core")
 local WaveDirector = require("examples.base_defence.wave_director")
+local Resource = require("examples.base_defence.resource")
 local StatusUI = require("examples.base_defence.status_ui")
 local SideBar = require("examples.base_defence.sidebar")
 local Announcer = require("examples.base_defence.announcer")
 
--- 确保 s:coroutine 扩展已加载（WaveDirector 与 Enemy 都依赖它）。
+-- 确保 s:coroutine 扩展已加载（WaveDirector、Enemy、Core/Resource 电网都依赖它）。
 require("examples.base_defence.coroutine")
 
 -- Enemy 采用惰性 require，避免在加载本组合根时污染 package.loaded。
@@ -39,6 +41,16 @@ end
 
 local host_default = require("examples.base_defence.host_mock")
 
+-- 默认矿点：贴近 Core，使默认配置无需放置 relay 即可开始采掘。
+local function default_resources()
+  return {
+    { position = { x = -2.5, y = 0, z = 2.5 }, start_resources = 20 },
+    { position = { x = 2.5, y = 0, z = 2.5 }, start_resources = 20 },
+    { position = { x = -2.5, y = 0, z = -2.5 }, start_resources = 20 },
+    { position = { x = 2.5, y = 0, z = -2.5 }, start_resources = 20 },
+  }
+end
+
 local GameRoot = Epoch.extend("GameRoot", {
   constructor = function(self, config)
     config = config or {}
@@ -47,16 +59,27 @@ local GameRoot = Epoch.extend("GameRoot", {
 
     self.game_state_config = config.game_state or {}
     self.game_state_config.host = self.game_state_config.host or self.host
+    self.game_state_config.game_tick = self.game_state_config.game_tick or self.game_tick
+    -- 组合根始终使用完整 Core 组件（电网根），GameState 的内建 Core 只保留给
+    -- 单元测试与更小的自定义组合使用。
+    self.game_state_config.core = self.game_state_config.core or "external"
 
+    self.core_config = config.core or {}
     self.wave_director_config = config.wave_director or {}
     self.enemy_config = config.enemy or {}
+    self.resource_configs = config.resources
+    if self.resource_configs == nil then
+      self.resource_configs = default_resources()
+    end
 
     self.game_state = nil
+    self.core = nil
     self.wave_director = nil
     self.status_ui = nil
     self.side_bar = nil
     self.announcer = nil
     self.enemies = {}
+    self.resources = {}
   end,
 
   init = function(self, s)
@@ -65,6 +88,23 @@ local GameRoot = Epoch.extend("GameRoot", {
     s:call(Effect.new("GameRoot.Composition", function(ss)
       local game_state = ss:call(GameState.new(self.game_state_config))
       self.game_state = game_state
+
+      -- Core 必须在 wave/resource/UI 之前挂载：它是电网根，也是 GameState
+      -- 的失败条件与敌人目标。
+      local core_position = self.game_state_config.core_position or { x = 0, y = 0, z = 0 }
+      local core_entity = self.host.entity.spawn("Core", core_position)
+      local core = ss:call(Core.new({
+        host = self.host,
+        entity = core_entity,
+        max_hp = self.core_config.max_hp or self.game_state_config.core_max_hp or 50,
+        display_name = self.core_config.display_name or "Core",
+        provide_range = self.core_config.provide_range or 4,
+        power_zone = game_state.power_zone,
+        ground_zone = game_state.ground_zone,
+        game_tick = self.game_tick,
+      }))
+      game_state.core = core
+      self.core = core
 
       -- 上游每个 wave 用一个 Dock 持有该波敌人；本切片按波创建 Dock。
       -- Enemy 死亡时会自行销毁宿主实体（Enemy.Dead Phase），组合根在波次
@@ -111,6 +151,24 @@ local GameRoot = Epoch.extend("GameRoot", {
       }))
       self.wave_director = wave_director
 
+      -- 预置矿点：接真电网（Core 为根），非 Playing / 空袭 / 断电时暂停采掘。
+      for _, site in ipairs(self.resource_configs) do
+        local entity = self.host.entity.spawn("Resource", site.position)
+        local resource = ss:call(Resource.new({
+          host = self.host,
+          entity = entity,
+          game_state = game_state,
+          director = wave_director,
+          game_tick = self.game_tick,
+          radius = site.radius,
+          collect_time = site.collect_time,
+          start_resources = site.start_resources,
+          power_zone = game_state.power_zone,
+          ground_zone = game_state.ground_zone,
+        }))
+        self.resources[#self.resources + 1] = resource
+      end
+
       -- 最简文本 HUD（#20 切片遗留）与完整 SideBar/Announcer（#23）并存：
       -- 前者保持旧 e2e 的 hud/* 路径稳定，后者补齐四面板路由与事件播报。
       self.status_ui = ss:call(StatusUI.new({
@@ -138,14 +196,10 @@ local GameRoot = Epoch.extend("GameRoot", {
         waves_dock:call("wave_" .. w.number, current_wave_dock)
       end)
 
-      -- 胜利接线：wave_defeated 且仍处于 Playing 时进入 Victory；同时卸下
-      -- 本波敌人 Dock。
+      -- 波次清场：只卸下本波敌人 Dock；胜负判定在 GameState，不在此重复。
       ss:subscribe(wave_director.wave_defeated, function(w)
         waves_dock:drop("wave_" .. w.number)
         current_wave_dock = nil
-        if game_state.mode:now() == "Playing" then
-          game_state.mode:set("Victory")
-        end
       end)
     end))
   end,

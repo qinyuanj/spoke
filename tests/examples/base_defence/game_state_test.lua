@@ -84,6 +84,7 @@ end
 function TestGameState.test_mode_is_state_with_signal_interface()
   local gs = GameState.new({})
   local tree = SpokeTree.spawn_manual(gs)
+  gs.resources_remaining:set(1)
   local seen
   gs.mode:subscribe(function(v)
     seen = v
@@ -97,6 +98,7 @@ end
 function TestGameState.test_start_game_sets_mode_playing()
   local gs = GameState.new({})
   local tree = SpokeTree.spawn_manual(gs)
+  gs.resources_remaining:set(1)
   gs:start_game()
   tree:flush()
   lu.assertEquals(gs.mode:now(), "Playing")
@@ -107,6 +109,7 @@ function TestGameState.test_money_resets_to_start_money_on_entering_playing()
   local gs = GameState.new({ start_money = 250 })
   local tree = SpokeTree.spawn_manual(gs)
   lu.assertEquals(gs.money:now(), 0)
+  gs.resources_remaining:set(1)
   gs:start_game()
   tree:flush()
   lu.assertEquals(gs.money:now(), 250)
@@ -116,6 +119,7 @@ end
 function TestGameState.test_money_resets_each_time_playing_is_reentered()
   local gs = GameState.new({ start_money = 100 })
   local tree = SpokeTree.spawn_manual(gs)
+  gs.resources_remaining:set(1)
   gs:start_game()
   tree:flush()
   gs.money:set(0)
@@ -134,6 +138,7 @@ end
 function TestGameState.test_core_dead_while_playing_triggers_game_over()
   local gs = GameState.new({})
   local tree = SpokeTree.spawn_manual(gs)
+  gs.resources_remaining:set(1)
   gs:start_game()
   tree:flush()
   lu.assertEquals(gs.mode:now(), "Playing")
@@ -254,6 +259,39 @@ function TestGameState.test_resources_remaining_always_present()
   tree:dispose()
 end
 
+function TestGameState.test_resources_depleted_while_playing_triggers_victory()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+  gs.resources_remaining:set(2)
+  gs:start_game()
+  tree:flush()
+  lu.assertEquals(gs.mode:now(), "Playing")
+
+  gs.resources_remaining:set(0)
+  tree:flush()
+  lu.assertEquals(gs.mode:now(), "Victory")
+  tree:dispose()
+end
+
+function TestGameState.test_resources_depleted_before_playing_does_not_trigger_victory()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+  gs.resources_remaining:set(0)
+  tree:flush()
+  lu.assertEquals(gs.mode:now(), "Pregame")
+  tree:dispose()
+end
+
+function TestGameState.test_starting_with_no_resources_triggers_victory()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+  gs.resources_remaining:set(0)
+  gs:start_game()
+  tree:flush()
+  lu.assertEquals(gs.mode:now(), "Victory")
+  tree:dispose()
+end
+
 function TestGameState.test_external_core_mode_starts_nil_and_can_be_assigned()
   local tick = GameTick.new(0.05)
   local gs = GameState.new({ game_tick = tick, core = "external" })
@@ -267,6 +305,7 @@ function TestGameState.test_external_core_mode_starts_nil_and_can_be_assigned()
     health = { is_alive = require("src.spoke.reactive.state").new(true) },
   }
   gs.core = fake_core
+  gs.resources_remaining:set(1)
 
   gs:start_game()
   tree:flush()
@@ -287,6 +326,7 @@ function TestGameState.test_external_core_dead_in_playing_triggers_game_over()
     health = { is_alive = State.new(true) },
   }
   gs.core = fake_core
+  gs.resources_remaining:set(1)
 
   gs:start_game()
   tree:flush()

@@ -1,7 +1,7 @@
 -- 05_BaseDefence 垂直切片端到端测试
 --
 -- 验收路径：开局 Pregame → start_game 进入 Playing → 平静倒计时 →
--- 一波敌人来袭 → 清场后 Victory / 核心被毁后 GameOver。
+-- 一波敌人来袭 → 清场后进入下一波 / 矿点采空 Victory / 核心被毁 GameOver。
 -- 使用确定性配置与 Manual 树，保证无头步进可复现。
 
 local lu = require("luaunit")
@@ -34,6 +34,17 @@ function TestVerticalSlice:tearDown()
   self.host.entity.by_id = {}
 end
 
+-- 默认矿点：远离采空，让非胜利路径的测试始终有资源可采。
+local function default_resources(opts)
+  return opts.resources or {
+    {
+      position = { x = 2.5, y = 0, z = 0 },
+      start_resources = 1000,
+      collect_time = 100,
+    },
+  }
+end
+
 local function make_context(self, opts)
   opts = opts or {}
   local game_tick = GameTick.new(opts.step or 0.1)
@@ -61,6 +72,7 @@ local function make_context(self, opts)
       fire_rate = opts.enemy_fire_rate or 2,
       damage = opts.enemy_damage or 10,
     },
+    resources = default_resources(opts),
   })
   local tree = SpokeTree.spawn_manual(root)
   tree:flush()
@@ -129,7 +141,7 @@ function TestVerticalSlice:test_wave_starts_and_spawns_enemies()
   lu.assertEquals(ctx.root.enemies[2].entity.prefab, "enemy")
 end
 
-function TestVerticalSlice:test_victory_by_killing_all_enemies()
+function TestVerticalSlice:test_clearing_wave_advances_to_next_wave()
   local ctx = make_context(self)
   local defeated = {}
   ctx.wave_director.wave_defeated:subscribe(function(w) defeated[#defeated + 1] = w end)
@@ -143,7 +155,7 @@ function TestVerticalSlice:test_victory_by_killing_all_enemies()
   advance_and_flush(ctx, 1.5)
   lu.assertEquals(#ctx.root.enemies, 2)
 
-  -- 直接击杀所有已生成敌人
+  -- 清场只推进波次，不再直接判胜；胜利唯一条件是矿点采空。
   for _, enemy in ipairs(ctx.root.enemies) do
     enemy.health:damage(20)
   end
@@ -152,7 +164,36 @@ function TestVerticalSlice:test_victory_by_killing_all_enemies()
   lu.assertEquals(#defeated, 1)
   lu.assertEquals(defeated[1].number, 1)
   lu.assertEquals(defeated[1].front, "South")
+  lu.assertEquals(ctx.game_state.mode:now(), "Playing")
+  lu.assertEquals(ctx.wave_director.wave:now().number, 2)
+  lu.assertEquals(self.host.eui.nodes["hud/mode"].text, "Mode: Playing")
+end
+
+function TestVerticalSlice:test_victory_when_resources_are_mined_out()
+  local ctx = make_context(self, {
+    step = 0.05,
+    resources = {
+      {
+        position = { x = 2.5, y = 0, z = 0 },
+        start_resources = 1,
+        collect_time = 0.5,
+      },
+    },
+  })
+
+  ctx.game_state:start_game()
+  ctx.tree:flush()
+
+  for _ = 1, 40 do
+    advance_and_flush(ctx, 0.05)
+    if ctx.game_state.mode:now() == "Victory" then
+      break
+    end
+  end
+
   lu.assertEquals(ctx.game_state.mode:now(), "Victory")
+  lu.assertEquals(ctx.game_state.resources_remaining:now(), 0)
+  lu.assertEquals(ctx.game_state.money:now(), 101)
   lu.assertEquals(self.host.eui.nodes["hud/mode"].text, "Mode: Victory")
 end
 

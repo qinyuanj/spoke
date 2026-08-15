@@ -2,7 +2,7 @@
 --
 -- 职责：维护全局模式、金钱、采集速率、资源余量以及 Core（宿主实体 + Health）。
 -- 对应上游 GameState.cs 的 Init 语义：进入 Playing 时重置金钱；Playing 期间
--- Core 死亡则进入 GameOver。胜利判定由组合根负责，不放在本模块。
+-- 所有矿点采空则 Victory，Core 死亡则 GameOver。
 --
 -- 可选扩展（opt-in，不影响旧测试）：
 --   - config.game_tick：提供时创建六个碰撞区并在每 tick 刷新（对应上游
@@ -97,9 +97,18 @@ local GameState = Epoch.extend("GameState", {
       return ss:d(self.mode) == "Playing"
     end))
 
-    -- 仅在 Playing 阶段挂载：重置金钱并监听 Core 死亡
+    -- 仅在 Playing 阶段挂载：重置金钱并监听胜负条件（上游 GameState.cs）。
     s:call(Phase.new(is_playing, function(ss)
       self.money:set(start_money)
+
+      -- Victory：所有矿点采空（resources_remaining == 0）。
+      local all_mined = ss:memo(function(sss)
+        return sss:d(self.resources_remaining) == 0
+      end, self.resources_remaining)
+
+      ss:phase(all_mined, function()
+        self.mode:set("Victory")
+      end)
 
       -- coreLost memo：必须在 Phase(is_playing) 内，因为 external 模式下 core
       -- 由组合方在进入 Playing 前赋值，此处读取才安全。
