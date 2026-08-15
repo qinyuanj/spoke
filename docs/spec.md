@@ -440,7 +440,12 @@ or subscribers still run. They do not automatically fault a tree.
 `SpokeIntrospect` exposes `get_children(epoch, store)` and `get_parent(epoch)` for tooling.
 `ReadOnlyList` is a read-only view/snapshot helper. `SpokePool` is a resettable object pool.
 Their presence must not change observable behavior. Pooling is optional until a concrete
-performance requirement exists.
+performance requirement exists (ADR 0003). If pooling is ever revisited, the known hottest
+allocation points are: the per-tick `LambdaEpoch` subtree rebuilt when an Effect block returns
+a signal; `SpokeHandle` tables (one per subscribe/use); the per-tick builder tables
+(`EffectBuilder`/`MemoBuilder`/`Epoch.Builder`/`TickContext`); Epoch attachment records; and
+`Trigger`'s dispatch list. Core objects (Epoch, State, Trigger) should not be pooled — upstream
+does not pool them either.
 
 ## 5. Reactive Model
 
