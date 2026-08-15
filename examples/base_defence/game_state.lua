@@ -1,9 +1,12 @@
 -- 05_BaseDefence 游戏状态中心
 --
--- 职责：维护全局模式、金钱、采集速率以及 Core（宿主实体 + Health）。
+-- 职责：维护全局模式、金钱、采集速率、资源余量以及 Core（宿主实体 + Health）。
 -- 对应上游 GameState.cs 的 Init 语义：进入 Playing 时重置金钱；Playing 期间
 -- Core 死亡则进入 GameOver。胜利判定由组合根负责，不放在本模块。
--- 碰撞区、资源、相机等后续 ticket 的内容在此不实现。
+--
+-- 可选扩展（opt-in，不影响旧测试）：
+--   - config.game_tick：提供时创建四个碰撞区并在每 tick 刷新；
+--   - config.core == "external"：跳过本模块内建 Core 实体，由组合方后赋值。
 
 local spoke = require("src.spoke")
 local Epoch = spoke.Epoch
@@ -11,6 +14,7 @@ local State = spoke.State
 local Memo = spoke.Memo
 local Phase = spoke.Phase
 local Health = require("examples.base_defence.health")
+local CollisionWorld = require("examples.base_defence.collision")
 
 local host_default = require("examples.base_defence.host_mock")
 
@@ -30,14 +34,40 @@ local GameState = Epoch.extend("GameState", {
     self.mode = State.new("Pregame")
     self.money = State.new(0)
     self.collect_rate = State.new(0)
+    self.resources_remaining = State.new("GameState.resources_remaining", 0)
 
-    local core_entity = host.entity.spawn("Core", core_position)
-    local core_health = Health.attach(s, { max_hp = core_max_hp })
+    -- 碰撞区：只有传入 game_tick 时才创建，供 BoardInteractions / 敌人 / 炮塔使用。
+    local game_tick = config.game_tick
+    if game_tick then
+      self.ground_zone = CollisionWorld.new()
+      self.power_zone = CollisionWorld.new()
+      self.enemy_zone = CollisionWorld.new()
+      self.turret_zone = CollisionWorld.new()
 
-    self.core = {
-      entity = core_entity,
-      health = core_health,
-    }
+      local function tick_zones(dt)
+        self.ground_zone:tick()
+        self.power_zone:tick()
+        self.enemy_zone:tick()
+        self.turret_zone:tick()
+      end
+      local unlisten = game_tick:listen(tick_zones)
+      s:on_cleanup(function()
+        unlisten()
+      end)
+    end
+
+    -- Core：默认内建；external 模式由组合方后赋值，避免 GameRoot 重复创建实体。
+    if config.core == "external" then
+      self.core = nil
+    else
+      local core_entity = host.entity.spawn("Core", core_position)
+      local core_health = Health.attach(s, { max_hp = core_max_hp })
+
+      self.core = {
+        entity = core_entity,
+        health = core_health,
+      }
+    end
 
     local half_x = dimensions.x / 2
     local half_z = dimensions.z / 2
@@ -65,7 +95,8 @@ local GameState = Epoch.extend("GameState", {
     s:call(Phase.new(is_playing, function(ss)
       self.money:set(start_money)
 
-      -- coreLost memo：上游用 core.IsEnabled，本端口映射为 health.is_alive
+      -- coreLost memo：必须在 Phase(is_playing) 内，因为 external 模式下 core
+      -- 由组合方在进入 Playing 前赋值，此处读取才安全。
       local core_lost = ss:memo(function(sss)
         return not sss:d(self.core.health.is_alive)
       end)

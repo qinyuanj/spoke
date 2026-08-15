@@ -1,6 +1,8 @@
 -- game_state 状态机测试
 local lu = require("luaunit")
 local SpokeTree = require("src.spoke.runtime.spoke_tree")
+local GameTick = require("examples.base_defence.game_tick")
+local CollisionWorld = require("examples.base_defence.collision")
 
 -- health.lua 由并行的另一个 ticket 实现；本测试只依赖 Health.attach 的固定 seam，
 -- 因此先注入一个最小 stub，让 game_state 模块可以加载并运行。
@@ -195,5 +197,104 @@ function TestGameState.test_defaults_are_sensible()
   lu.assertEquals(p.y, 0)
   lu.assertEquals(p.z, 0)
   lu.assertEquals(gs.mode:now(), "Pregame")
+  tree:dispose()
+end
+
+function TestGameState.test_zones_created_and_ticked_with_game_tick()
+  local tick = GameTick.new(0.05)
+  local gs = GameState.new({ game_tick = tick })
+  local tree = SpokeTree.spawn_manual(gs)
+
+  lu.assertNotNil(gs.ground_zone)
+  lu.assertNotNil(gs.power_zone)
+  lu.assertNotNil(gs.enemy_zone)
+  lu.assertNotNil(gs.turret_zone)
+
+  local collider = gs.ground_zone:add_collider({ name = "mover" }, function()
+    return { center = { x = tick:time(), y = 0, z = 0 }, radius = 1 }
+  end)
+
+  tick:tick(0.05)
+  local p = collider.circle.center
+  lu.assertAlmostEquals(p.x, 0.05, 1e-9)
+
+  tree:dispose()
+end
+
+function TestGameState.test_zones_not_created_without_game_tick()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+
+  lu.assertNil(gs.ground_zone)
+  lu.assertNil(gs.power_zone)
+  lu.assertNil(gs.enemy_zone)
+  lu.assertNil(gs.turret_zone)
+
+  tree:dispose()
+end
+
+function TestGameState.test_resources_remaining_always_present()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+
+  lu.assertNotNil(gs.resources_remaining)
+  lu.assertEquals(gs.resources_remaining:now(), 0)
+
+  tree:dispose()
+end
+
+function TestGameState.test_external_core_mode_starts_nil_and_can_be_assigned()
+  local tick = GameTick.new(0.05)
+  local gs = GameState.new({ game_tick = tick, core = "external" })
+  local tree = SpokeTree.spawn_manual(gs)
+
+  lu.assertNil(gs.core)
+
+  local fake_entity = { get_position = function() return { x = 0, y = 0, z = 0 } end }
+  local fake_core = {
+    entity = fake_entity,
+    health = { is_alive = require("src.spoke.reactive.state").new(true) },
+  }
+  gs.core = fake_core
+
+  gs:start_game()
+  tree:flush()
+
+  lu.assertEquals(gs.mode:now(), "Playing")
+
+  tree:dispose()
+end
+
+function TestGameState.test_external_core_dead_in_playing_triggers_game_over()
+  local tick = GameTick.new(0.05)
+  local gs = GameState.new({ game_tick = tick, core = "external" })
+  local tree = SpokeTree.spawn_manual(gs)
+
+  local State = require("src.spoke.reactive.state")
+  local fake_core = {
+    entity = { get_position = function() return { x = 0, y = 0, z = 0 } end },
+    health = { is_alive = State.new(true) },
+  }
+  gs.core = fake_core
+
+  gs:start_game()
+  tree:flush()
+  lu.assertEquals(gs.mode:now(), "Playing")
+
+  fake_core.health.is_alive:set(false)
+  tree:flush()
+  lu.assertEquals(gs.mode:now(), "GameOver")
+
+  tree:dispose()
+end
+
+function TestGameState.test_default_core_mode_unchanged()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+
+  lu.assertNotNil(gs.core)
+  lu.assertNotNil(gs.core.entity)
+  lu.assertNotNil(gs.core.health)
+
   tree:dispose()
 end

@@ -27,16 +27,26 @@ local Enemy = Epoch.extend("Enemy", {
     self.stop_distance = config.stop_distance or 1.2
     self.fire_rate = config.fire_rate or 1
     self.damage = config.damage or 5
+    self.enemy_zone = config.enemy_zone
+    self.radius = config.radius or 0.5
     self.entity = nil
     self.health = nil
+
+    self.is_tracked = require("src.spoke.reactive.state").new("Enemy.is_tracked", true)
   end,
 
   init = function(self, s)
     self.entity = self.host.entity.spawn("enemy", self.position)
     self.health = Health.attach(s, { max_hp = self.max_hp })
 
-    -- 存活阶段：移动 + 攻击
+    -- 存活阶段：移动 + 攻击 + 雷达区注册
     s:call(Phase.new("Enemy.Alive", self.health.is_alive, function(s)
+      if self.enemy_zone then
+        s:use(self.enemy_zone:add_collider(self, function()
+          return { center = self.entity:get_position(), radius = self.radius }
+        end))
+      end
+
       s:coroutine(self.game_tick, function(yield, wait_seconds)
         local last_time = self.game_tick:time()
         local function dt()

@@ -130,6 +130,25 @@ function TestBaseDefenceHostMock.test_entity_active_and_destroy()
   lu.assertEquals(#host.entity.all(), 0)
 end
 
+function TestBaseDefenceHostMock.test_entity_color_defaults_and_updates()
+  local e = host.entity.spawn("Building", { x = 0, y = 0, z = 0 })
+  lu.assertEquals(e:get_color(), { r = 1, g = 1, b = 1, a = 1 })
+
+  e:set_color({ 1, 0, 0, 1 })
+  lu.assertEquals(e:get_color(), { r = 1, g = 0, b = 0, a = 1 })
+
+  e:set_color({ r = 0, g = 1, b = 0, a = 0.5 })
+  lu.assertEquals(e:get_color(), { r = 0, g = 1, b = 0, a = 0.5 })
+end
+
+function TestBaseDefenceHostMock.test_entity_rotation_defaults_and_updates()
+  local e = host.entity.spawn("Turret", { x = 0, y = 0, z = 0 })
+  lu.assertEquals(e:get_rotation(), 0)
+
+  e:set_rotation(math.pi / 2)
+  lu.assertEquals(e:get_rotation(), math.pi / 2)
+end
+
 function TestBaseDefenceHostMock.test_entity_distance()
   local a = host.entity.spawn("A", { x = 0, y = 0, z = 0 })
   local b = host.entity.spawn("B", { x = 3, y = 4, z = 0 })

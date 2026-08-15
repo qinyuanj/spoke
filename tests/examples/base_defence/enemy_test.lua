@@ -5,6 +5,7 @@ local Trigger = require("src.spoke.reactive.trigger")
 local SpokeTree = require("src.spoke.runtime.spoke_tree")
 local GameTick = require("examples.base_defence.game_tick")
 local host = require("examples.base_defence.host_mock")
+local CollisionWorld = require("examples.base_defence.collision")
 
 -- 伪造 Health 模块，仅满足 Enemy 消费的固定 seam：
 --   Health.attach(s, { max_hp = n }) -> h
@@ -86,6 +87,8 @@ local function make_enemy(config)
     stop_distance = config.stop_distance or 1.2,
     fire_rate = config.fire_rate or 1,
     damage = config.damage or 5,
+    enemy_zone = config.enemy_zone,
+    radius = config.radius,
   }
   return Enemy.new(full)
 end
@@ -229,4 +232,72 @@ function TestEnemy.test_detach_destroys_alive_entity()
   lu.assertNotNil(host.entity.by_id[entity_id])
   tree:dispose()
   lu.assertNil(host.entity.by_id[entity_id])
+end
+
+function TestEnemy.test_is_tracked_defaults_true()
+  local tick = GameTick.new(0.1)
+  local gs = make_game_state({ x = 0, y = 0, z = 0 })
+  local tree = SpokeTree.spawn(make_enemy({
+    game_tick = tick,
+    game_state = gs,
+    position = { x = 10, y = 0, z = 0 },
+  }))
+  local enemy = tree.main
+
+  lu.assertTrue(enemy.is_tracked:now())
+
+  tree:dispose()
+end
+
+function TestEnemy.test_enemy_zone_registration_discovered_by_sensor()
+  local tick = GameTick.new(0.1)
+  local zone = CollisionWorld.new()
+  local gs = make_game_state({ x = 0, y = 0, z = 0 })
+  local tree = SpokeTree.spawn(make_enemy({
+    game_tick = tick,
+    game_state = gs,
+    position = { x = 5, y = 0, z = 0 },
+    enemy_zone = zone,
+    radius = 1,
+  }))
+  local enemy = tree.main
+
+  tick:tick(0.1)
+  local sensor = zone:add_sensor(function()
+    return { center = { x = 5, y = 0, z = 0 }, radius = 1.5 }
+  end)
+  zone:tick()
+
+  lu.assertEquals(#sensor.overlaps:now(), 1)
+  lu.assertEquals(sensor.overlaps:now()[1].owner, enemy)
+
+  tree:dispose()
+end
+
+function TestEnemy.test_enemy_zone_removed_on_death()
+  local tick = GameTick.new(0.1)
+  local zone = CollisionWorld.new()
+  local gs = make_game_state({ x = 0, y = 0, z = 0 })
+  local tree = SpokeTree.spawn(make_enemy({
+    game_tick = tick,
+    game_state = gs,
+    position = { x = 5, y = 0, z = 0 },
+    enemy_zone = zone,
+    radius = 1,
+  }))
+  local enemy = tree.main
+
+  tick:tick(0.1)
+  local sensor = zone:add_sensor(function()
+    return { center = { x = 5, y = 0, z = 0 }, radius = 1.5 }
+  end)
+  zone:tick()
+  lu.assertEquals(#sensor.overlaps:now(), 1)
+
+  enemy.health:damage(20)
+  zone:tick()
+
+  lu.assertEquals(#sensor.overlaps:now(), 0)
+
+  tree:dispose()
 end

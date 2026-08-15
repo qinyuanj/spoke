@@ -142,6 +142,8 @@ function host.entity.spawn(prefab, pos)
     prefab = prefab,
     position = copy_vec3(pos),
     active = true,
+    color = { r = 1, g = 1, b = 1, a = 1 },
+    rotation = 0,
   }
 
   function e:set_position(p)
@@ -158,6 +160,24 @@ function host.entity.spawn(prefab, pos)
 
   function e:is_active()
     return self.active
+  end
+
+  -- c 接受 {r,g,b,a} 或 {r=,g=,b=,a=}；缺省通道补 1。
+  function e:set_color(c)
+    self.color = copy_color(c)
+  end
+
+  function e:get_color()
+    return self.color
+  end
+
+  -- XZ 平面朝向角（弧度）。
+  function e:set_rotation(r)
+    self.rotation = r
+  end
+
+  function e:get_rotation()
+    return self.rotation
   end
 
   function e:destroy()
@@ -224,8 +244,10 @@ function host.entity.dump()
   table.sort(list, function(a, b) return a.id < b.id end)
   for _, e in ipairs(list) do
     local p = e.position
-    print(("    entity #%d %s @ (%.2f,%.2f,%.2f) active=%s"):format(
-      e.id, tostring(e.prefab), p.x, p.y, p.z, tostring(e.active)))
+    local c = e.color
+    print(("    entity #%d %s @ (%.2f,%.2f,%.2f) active=%s color=rgba(%.2f,%.2f,%.2f,%.2f) rotation=%.2f"):format(
+      e.id, tostring(e.prefab), p.x, p.y, p.z, tostring(e.active),
+      c.r, c.g, c.b, c.a, e.rotation))
   end
 end
 
