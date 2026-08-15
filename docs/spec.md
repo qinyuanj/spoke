@@ -32,8 +32,11 @@ The following are not part of this port:
 
 ### 2.1 Loading
 
-The repository root is the module root. These paths must work in tests and after the library
-directory is added to the Eggy host `package.path`:
+The repository root is the module root. These paths must work in tests and in the Eggy host.
+The host sandbox removes the `package` library and restricts `require` to the project's
+`script` directory, so there is no `package.path` to configure on the host: the library's
+`src/spoke/` tree must be **physically placed** at `src/spoke/` under the consumer's script
+root (conventionally via a git submodule plus a deploy-time copy — see ADR 0005):
 
 ```lua
 local spoke = require("src.spoke")

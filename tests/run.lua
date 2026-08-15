@@ -1,12 +1,13 @@
 -- Test runner for spoke-lua. Usage: lua5.4 tests/run.lua (from the repo root,
 -- normally via ./run-tests.sh which locates a Lua 5.4 interpreter).
 --
--- package.path strategy (same scheme in tests and in the 蛋仔 host):
+-- package.path strategy (local toolchain only — the 蛋仔 host sandbox removes
+-- the package library; there the library is physically placed at src/spoke/
+-- under the script root, see docs/eggy-host-integration-guide.md):
 --   library modules resolve repo-root-relative, e.g.
 --     require("src.spoke.runtime.epoch") -> ./src/spoke/runtime/epoch.lua
---   In the host, the directory holding these files must be on package.path
---   (or the files loaded by the host's equivalent mechanism). LuaUnit itself
---   is vendored under tests/vendor so the toolchain has zero env dependencies.
+--   LuaUnit itself is vendored under tests/vendor so the toolchain has zero
+--   env dependencies.
 
 package.path = table.concat({
   "./?.lua",

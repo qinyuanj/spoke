@@ -18,8 +18,9 @@ discovered automatically by `tests/run.lua` (`tests/**/*_test.lua`).
 ### require paths
 
 Library modules resolve repo-root-relative (`require("src.spoke.runtime.epoch")`
-→ `./src/spoke/runtime/epoch.lua`). In the 蛋仔 host, put the directory holding
-the library files on `package.path` and use the same module paths.
+→ `./src/spoke/runtime/epoch.lua`). In the 蛋仔 host, the library must be
+physically placed at `src/spoke/` under the consumer's script root (the host
+sandbox has no `package.path`) — see `docs/eggy-host-integration-guide.md`.
 
 ## Host integration examples
 
