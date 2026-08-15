@@ -1,0 +1,199 @@
+-- game_state 状态机测试
+local lu = require("luaunit")
+local SpokeTree = require("src.spoke.runtime.spoke_tree")
+
+-- health.lua 由并行的另一个 ticket 实现；本测试只依赖 Health.attach 的固定 seam，
+-- 因此先注入一个最小 stub，让 game_state 模块可以加载并运行。
+local function make_health_stub()
+  local State = require("src.spoke.reactive.state")
+  local Trigger = require("src.spoke.reactive.trigger")
+
+  local HealthStub = {}
+  function HealthStub.attach(s, opts)
+    local max_hp = opts and opts.max_hp or 10
+    local accumulated = 0
+    local hp_fraction = State.new(1)
+    local is_alive = State.new(true)
+    local damaged = Trigger.new()
+
+    local h = {
+      hp_fraction = hp_fraction,
+      is_alive = is_alive,
+      damaged = damaged,
+    }
+
+    function h:damage(amount)
+      if not is_alive:now() then
+        return
+      end
+      amount = math.max(0, amount or 0)
+      accumulated = accumulated + amount
+      if accumulated >= max_hp then
+        accumulated = max_hp
+      end
+      hp_fraction:set(1 - accumulated / max_hp)
+      if accumulated >= max_hp then
+        is_alive:set(false)
+      end
+      damaged:invoke(amount)
+    end
+
+    function h:repair(amount)
+      if not is_alive:now() then
+        return
+      end
+      amount = math.max(0, amount or 0)
+      accumulated = math.max(0, accumulated - amount)
+      hp_fraction:set(1 - accumulated / max_hp)
+    end
+
+    s:on_cleanup(function()
+      accumulated = 0
+      hp_fraction:set(1)
+      is_alive:set(true)
+    end)
+
+    return h
+  end
+
+  return HealthStub
+end
+
+-- 只在 health.lua 尚未由并行 ticket 提供时才注入 stub；
+-- 若已存在则使用真实实现，避免覆盖其他模块的加载。
+local original_loaded = package.loaded["examples.base_defence.health"]
+package.loaded["examples.base_defence.health"] = nil
+local ok, health_module = pcall(require, "examples.base_defence.health")
+if not ok then
+  health_module = make_health_stub()
+end
+package.loaded["examples.base_defence.health"] = health_module
+local GameState = require("examples.base_defence.game_state")
+
+TestGameState = {}
+
+function TestGameState.test_initial_mode_is_pregame()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+  lu.assertEquals(gs.mode:now(), "Pregame")
+  tree:dispose()
+end
+
+function TestGameState.test_mode_is_state_with_signal_interface()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+  local seen
+  gs.mode:subscribe(function(v)
+    seen = v
+  end)
+  gs:start_game()
+  tree:flush()
+  lu.assertEquals(seen, "Playing")
+  tree:dispose()
+end
+
+function TestGameState.test_start_game_sets_mode_playing()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+  gs:start_game()
+  tree:flush()
+  lu.assertEquals(gs.mode:now(), "Playing")
+  tree:dispose()
+end
+
+function TestGameState.test_money_resets_to_start_money_on_entering_playing()
+  local gs = GameState.new({ start_money = 250 })
+  local tree = SpokeTree.spawn_manual(gs)
+  lu.assertEquals(gs.money:now(), 0)
+  gs:start_game()
+  tree:flush()
+  lu.assertEquals(gs.money:now(), 250)
+  tree:dispose()
+end
+
+function TestGameState.test_money_resets_each_time_playing_is_reentered()
+  local gs = GameState.new({ start_money = 100 })
+  local tree = SpokeTree.spawn_manual(gs)
+  gs:start_game()
+  tree:flush()
+  gs.money:set(0)
+  tree:flush()
+  lu.assertEquals(gs.money:now(), 0)
+
+  -- 手动切回 Pregame 再进入 Playing，金币应再次被重置
+  gs.mode:set("Pregame")
+  tree:flush()
+  gs:start_game()
+  tree:flush()
+  lu.assertEquals(gs.money:now(), 100)
+  tree:dispose()
+end
+
+function TestGameState.test_core_dead_while_playing_triggers_game_over()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+  gs:start_game()
+  tree:flush()
+  lu.assertEquals(gs.mode:now(), "Playing")
+
+  gs.core.health.is_alive:set(false)
+  tree:flush()
+  lu.assertEquals(gs.mode:now(), "GameOver")
+  tree:dispose()
+end
+
+function TestGameState.test_core_dead_in_pregame_does_not_change_mode()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+  gs.core.health.is_alive:set(false)
+  tree:flush()
+  lu.assertEquals(gs.mode:now(), "Pregame")
+  tree:dispose()
+end
+
+function TestGameState.test_collect_rate_starts_at_zero()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+  lu.assertEquals(gs.collect_rate:now(), 0)
+  tree:dispose()
+end
+
+function TestGameState.test_level_bounds_over_xz_plane()
+  local gs = GameState.new({
+    core_position = { x = 10, y = 1, z = -10 },
+    dimensions = { x = 20, z = 40 },
+  })
+  local tree = SpokeTree.spawn_manual(gs)
+  local bounds = gs:level_bounds()
+  lu.assertEquals(bounds.min.x, 0)
+  lu.assertEquals(bounds.max.x, 20)
+  lu.assertEquals(bounds.min.z, -30)
+  lu.assertEquals(bounds.max.z, 10)
+  lu.assertEquals(bounds.center.x, 10)
+  lu.assertEquals(bounds.center.z, -10)
+  tree:dispose()
+end
+
+function TestGameState.test_core_entity_spawned_at_config_position()
+  local gs = GameState.new({
+    core_position = { x = 5, y = 0.5, z = -5 },
+  })
+  local tree = SpokeTree.spawn_manual(gs)
+  local p = gs.core.entity:get_position()
+  lu.assertEquals(p.x, 5)
+  lu.assertEquals(p.y, 0.5)
+  lu.assertEquals(p.z, -5)
+  lu.assertEquals(gs.core.entity.prefab, "Core")
+  tree:dispose()
+end
+
+function TestGameState.test_defaults_are_sensible()
+  local gs = GameState.new({})
+  local tree = SpokeTree.spawn_manual(gs)
+  local p = gs.core.entity:get_position()
+  lu.assertEquals(p.x, 0)
+  lu.assertEquals(p.y, 0)
+  lu.assertEquals(p.z, 0)
+  lu.assertEquals(gs.mode:now(), "Pregame")
+  tree:dispose()
+end

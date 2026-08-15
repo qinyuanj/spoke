@@ -1,0 +1,187 @@
+-- wave_director 测试
+local lu = require("luaunit")
+local State = require("src.spoke.reactive.state")
+local SpokeTree = require("src.spoke.runtime.spoke_tree")
+local GameTick = require("examples.base_defence.game_tick")
+require("examples.base_defence.coroutine")
+local WaveDirector = require("examples.base_defence.wave_director")
+
+TestWaveDirector = {}
+
+local function make_game_state(opts)
+  opts = opts or {}
+  return {
+    mode = State.new("mode", opts.mode or "Pregame"),
+    level_bounds = function()
+      return {
+        min = { x = -20, z = -20 },
+        max = { x = 20, z = 20 },
+        center = { x = 0, z = 0 },
+      }
+    end,
+    core = {
+      health = { is_alive = State.new("core_alive", true) },
+    },
+  }
+end
+
+local function make_spawner()
+  local spawned = {}
+  local function spawn_enemy(front, position)
+    local handle = {
+      front = front,
+      position = position,
+      health = { is_alive = State.new("enemy_alive", true) },
+      drop = function() end,
+    }
+    spawned[#spawned + 1] = handle
+    return handle
+  end
+  return spawn_enemy, spawned
+end
+
+local function make_tree(opts)
+  opts = opts or {}
+  local game_state = make_game_state({ mode = opts.mode })
+  local game_tick = GameTick.new(opts.step or 0.1)
+  local spawn_enemy, spawned = make_spawner()
+  local director = WaveDirector.new({
+    game_state = game_state,
+    game_tick = game_tick,
+    lull_duration = opts.lull_duration or 8,
+    front_reveal_time = opts.front_reveal_time or 5,
+    spawn_interval = opts.spawn_interval or 1,
+    enemy_count = opts.enemy_count or 4,
+    spawn_margin = opts.spawn_margin or 2,
+    spawn_enemy = spawn_enemy,
+    pick_front = opts.pick_front or function() return "South" end,
+  })
+  local tree = SpokeTree.spawn("root", director)
+  return {
+    tree = tree,
+    game_state = game_state,
+    game_tick = game_tick,
+    director = director,
+    spawned = spawned,
+  }
+end
+
+function TestWaveDirector.test_initial_wave_status()
+  local ctx = make_tree()
+  local wave = ctx.director.wave:now()
+  lu.assertEquals(wave.number, 1)
+  lu.assertEquals(wave.front, "None")
+  lu.assertEquals(wave.starts_in, 8)
+  ctx.tree:dispose()
+end
+
+function TestWaveDirector.test_nothing_happens_while_pregame()
+  local ctx = make_tree({ mode = "Pregame", step = 1 })
+  ctx.game_tick:advance(10)
+  lu.assertEquals(#ctx.spawned, 0)
+  local wave = ctx.director.wave:now()
+  lu.assertEquals(wave.front, "None")
+  lu.assertEquals(wave.starts_in, 8)
+  ctx.tree:dispose()
+end
+
+function TestWaveDirector.test_lull_counts_down_when_playing()
+  local ctx = make_tree({ mode = "Playing", lull_duration = 8, step = 1 })
+  lu.assertEquals(ctx.director.wave:now().starts_in, 8)
+  ctx.game_tick:advance(1)
+  lu.assertEquals(ctx.director.wave:now().starts_in, 7)
+  ctx.game_tick:advance(3)
+  lu.assertEquals(ctx.director.wave:now().starts_in, 4)
+  ctx.tree:dispose()
+end
+
+function TestWaveDirector.test_front_revealed_when_remaining_leq_front_reveal_time()
+  local ctx = make_tree({ mode = "Playing", lull_duration = 8, front_reveal_time = 5, step = 1 })
+  lu.assertEquals(ctx.director.wave:now().front, "None")
+  ctx.game_tick:advance(2) -- remaining ~6, starts_in 6
+  lu.assertEquals(ctx.director.wave:now().front, "None")
+  ctx.game_tick:advance(1) -- remaining ~5, starts_in 5
+  lu.assertEquals(ctx.director.wave:now().front, "South")
+  ctx.game_tick:advance(1) -- remaining ~4, starts_in 4
+  lu.assertEquals(ctx.director.wave:now().front, "South")
+  ctx.tree:dispose()
+end
+
+function TestWaveDirector.test_wave_started_fires_when_countdown_reaches_zero()
+  local ctx = make_tree({ mode = "Playing", lull_duration = 3, step = 1 })
+  local started = {}
+  ctx.director.wave_started:subscribe(function(w) started[#started + 1] = w end)
+  ctx.game_tick:advance(3)
+  lu.assertEquals(#started, 1)
+  lu.assertEquals(started[1].number, 1)
+  lu.assertEquals(started[1].front, "South")
+  lu.assertEquals(started[1].starts_in, 0)
+  ctx.tree:dispose()
+end
+
+function TestWaveDirector.test_assault_spawns_enemy_count()
+  local ctx = make_tree({ mode = "Playing", lull_duration = 2, enemy_count = 4, spawn_interval = 0.5, step = 0.5 })
+  ctx.game_tick:advance(2)
+  lu.assertEquals(ctx.director.wave:now().starts_in, 0)
+  lu.assertEquals(#ctx.spawned, 0)
+  ctx.game_tick:tick(0.5)
+  lu.assertEquals(#ctx.spawned, 1)
+  ctx.game_tick:tick(0.5)
+  lu.assertEquals(#ctx.spawned, 2)
+  ctx.game_tick:tick(0.5)
+  lu.assertEquals(#ctx.spawned, 3)
+  ctx.game_tick:tick(0.5)
+  lu.assertEquals(#ctx.spawned, 4)
+  ctx.tree:dispose()
+end
+
+function TestWaveDirector.test_spawns_on_chosen_front_outside_bounds()
+  local ctx = make_tree({
+    mode = "Playing",
+    lull_duration = 2,
+    enemy_count = 1,
+    spawn_interval = 0.5,
+    step = 0.5,
+    pick_front = function() return "East" end,
+  })
+  ctx.game_tick:advance(2.5)
+  lu.assertEquals(#ctx.spawned, 1)
+  lu.assertEquals(ctx.spawned[1].front, "East")
+  local p = ctx.spawned[1].position
+  lu.assertAlmostEquals(p.x, 22, 1e-9) -- max.x + margin
+  lu.assertTrue(p.z >= -20 and p.z <= 20)
+  ctx.tree:dispose()
+end
+
+function TestWaveDirector.test_wave_defeated_when_all_enemies_dead()
+  local ctx = make_tree({ mode = "Playing", lull_duration = 2, enemy_count = 2, spawn_interval = 0.5, step = 0.5 })
+  local defeated = {}
+  ctx.director.wave_defeated:subscribe(function(w) defeated[#defeated + 1] = w end)
+  ctx.game_tick:advance(4) -- spawn both
+  lu.assertEquals(#ctx.spawned, 2)
+  lu.assertEquals(#defeated, 0)
+  ctx.spawned[1].health.is_alive:set(false)
+  lu.assertEquals(#defeated, 0)
+  ctx.spawned[2].health.is_alive:set(false)
+  lu.assertEquals(#defeated, 1)
+  lu.assertEquals(defeated[1].number, 1)
+  lu.assertEquals(defeated[1].front, "South")
+  lu.assertEquals(defeated[1].starts_in, 0)
+  ctx.tree:dispose()
+end
+
+function TestWaveDirector.test_resets_to_next_lull_after_defeat()
+  -- lull_duration > front_reveal_time，清场后下一波应先从 front="None" 开始倒计时。
+  local ctx = make_tree({ mode = "Playing", lull_duration = 6, front_reveal_time = 5, enemy_count = 1, spawn_interval = 0.5, step = 0.5 })
+  ctx.game_tick:advance(6.5)
+  -- 敌人已生成，但 coroutine 仍在 spawn_interval 等待中，done_spawning 尚未 true。
+  ctx.spawned[1].health.is_alive:set(false)
+  lu.assertEquals(ctx.director.wave:now().starts_in, 0) -- 仍处于来袭阶段
+  -- 再推进一帧让 assault coroutine 结束，触发 wave_defeated 并进入下一波平静期。
+  ctx.game_tick:advance(0.5)
+  local wave = ctx.director.wave:now()
+  lu.assertEquals(wave.number, 2)
+  lu.assertEquals(wave.front, "None")
+  lu.assertEquals(wave.starts_in, 6)
+  ctx.tree:dispose()
+end
