@@ -207,8 +207,10 @@ function TestGameState.test_zones_created_and_ticked_with_game_tick()
 
   lu.assertNotNil(gs.ground_zone)
   lu.assertNotNil(gs.power_zone)
-  lu.assertNotNil(gs.enemy_zone)
+  lu.assertNotNil(gs.radar_zone)
   lu.assertNotNil(gs.turret_zone)
+  lu.assertNotNil(gs.repair_zone)
+  lu.assertNotNil(gs.enemy_zone)
 
   local collider = gs.ground_zone:add_collider({ name = "mover" }, function()
     return { center = { x = tick:time(), y = 0, z = 0 }, radius = 1 }
@@ -217,6 +219,13 @@ function TestGameState.test_zones_created_and_ticked_with_game_tick()
   tick:tick(0.05)
   local p = collider.circle.center
   lu.assertAlmostEquals(p.x, 0.05, 1e-9)
+
+  -- 新 zone 同样随 game_tick 刷新。
+  local radar_mover = gs.radar_zone:add_collider({ name = "radar_mover" }, function()
+    return { center = { x = tick:time(), y = 0, z = 0 }, radius = 1 }
+  end)
+  tick:tick(0.05)
+  lu.assertAlmostEquals(radar_mover.circle.center.x, 0.10, 1e-9)
 
   tree:dispose()
 end
@@ -227,8 +236,10 @@ function TestGameState.test_zones_not_created_without_game_tick()
 
   lu.assertNil(gs.ground_zone)
   lu.assertNil(gs.power_zone)
-  lu.assertNil(gs.enemy_zone)
+  lu.assertNil(gs.radar_zone)
   lu.assertNil(gs.turret_zone)
+  lu.assertNil(gs.repair_zone)
+  lu.assertNil(gs.enemy_zone)
 
   tree:dispose()
 end

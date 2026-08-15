@@ -6,6 +6,7 @@ local State = spoke.State
 local host = require("examples.base_defence.host_mock")
 local CollisionWorld = require("examples.base_defence.collision")
 local GameTick = require("examples.base_defence.game_tick")
+local PowerNode = require("examples.base_defence.power_node")
 
 -- enemy_test 会注入 Health stub，Turret/Building 需要真实 Health，
 -- 因此在加载本模块前重置缓存。
@@ -26,6 +27,10 @@ function TestTurret:setUp()
 end
 
 function TestTurret:tearDown()
+  if self.turret_tree then
+    self.turret_tree:dispose()
+    self.turret_tree = nil
+  end
   if self.tree then
     self.tree:dispose()
     self.tree = nil
@@ -309,4 +314,114 @@ function TestTurret:test_turret_zone_collider_registered_and_removed()
   self.tree = nil
   hits = zone:query({ center = { x = 0, y = 0, z = 0 }, radius = 1 })
   lu.assertEquals(#hits, 0)
+end
+
+function TestTurret:test_unpowered_via_grid_does_not_hunt_or_fire()
+  local game_tick = GameTick.new(0.05)
+  local power_zone = CollisionWorld.new()
+  game_tick:listen(function(dt) power_zone:tick() end)
+
+  local root = PowerNode.new({
+    is_root = true,
+    provide_range = 4,
+    position = { x = 0, y = 0, z = 0 },
+    power_zone = power_zone,
+    game_tick = game_tick,
+  })
+  self.tree = SpokeTree.spawn(root)
+
+  local enemy_zone = CollisionWorld.new()
+  game_tick:listen(function(dt) enemy_zone:tick() end)
+
+  -- turret 在 root 覆盖范围外，未通电。
+  local entity = host.entity.spawn("turret", { x = 5, y = 0, z = 0 })
+  local turret = Turret.new({
+    host = host,
+    entity = entity,
+    max_hp = 10,
+    game_tick = game_tick,
+    power_zone = power_zone,
+    enemy_zone = enemy_zone,
+    range = 5,
+    rotation_speed = math.pi,
+    damage = 1,
+    fire_rate = 2,
+    fire_angle = math.rad(5),
+    beam_flash_time = 0.05,
+  })
+  self.turret_tree = SpokeTree.spawn_manual(turret)
+  self.turret_tree:flush()
+
+  game_tick:advance(0.3)
+  self.turret_tree:flush()
+
+  lu.assertFalse(turret.power.has_power:now())
+
+  local enemy = make_enemy({ x = 5, y = 0, z = 3 })
+  enemy_zone:add_collider(enemy, function()
+    return { center = enemy.entity:get_position(), radius = 0.5 }
+  end)
+
+  game_tick:advance(0.5)
+  self.turret_tree:flush()
+
+  lu.assertEquals(enemy.health.accumulated, 0)
+end
+
+function TestTurret:test_powered_via_grid_hunts_and_fires()
+  local game_tick = GameTick.new(0.05)
+  local power_zone = CollisionWorld.new()
+  game_tick:listen(function(dt) power_zone:tick() end)
+
+  local root = PowerNode.new({
+    is_root = true,
+    provide_range = 4,
+    position = { x = 0, y = 0, z = 0 },
+    power_zone = power_zone,
+    game_tick = game_tick,
+  })
+  self.tree = SpokeTree.spawn(root)
+
+  local enemy_zone = CollisionWorld.new()
+  game_tick:listen(function(dt) enemy_zone:tick() end)
+
+  -- turret 在 root 覆盖范围内，通电后应正常工作。
+  local entity = host.entity.spawn("turret", { x = 2, y = 0, z = 0 })
+  local turret = Turret.new({
+    host = host,
+    entity = entity,
+    max_hp = 10,
+    game_tick = game_tick,
+    power_zone = power_zone,
+    enemy_zone = enemy_zone,
+    range = 5,
+    rotation_speed = math.pi,
+    damage = 1,
+    fire_rate = 2,
+    fire_angle = math.rad(5),
+    beam_flash_time = 0.05,
+  })
+  self.turret_tree = SpokeTree.spawn_manual(turret)
+  self.turret_tree:flush()
+
+  -- power_zone 首次 tick 建立 parent；再推进 debounce 时间得电。
+  game_tick:advance(0.05)
+  self.turret_tree:flush()
+  game_tick:advance(0.15)
+  self.turret_tree:flush()
+
+  lu.assertTrue(turret.power.has_power:now())
+
+  local enemy = make_enemy({ x = 4, y = 0, z = 0 })
+  enemy_zone:add_collider(enemy, function()
+    return { center = enemy.entity:get_position(), radius = 0.5 }
+  end)
+
+  -- 一帧让 sensor 发现目标，再一帧让攻击协程完成开火/伤害落地。
+  game_tick:advance(0.05)
+  self.turret_tree:flush()
+  game_tick:advance(0.05)
+  self.turret_tree:flush()
+
+  lu.assertTrue(enemy.health.accumulated > 0)
 end

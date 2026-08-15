@@ -16,6 +16,7 @@ local Effect = spoke.Effect
 local Memo = spoke.Memo
 local Phase = require("src.spoke.reactive.phase")
 local Building = require("examples.base_defence.building")
+local PowerNode = require("examples.base_defence.power_node")
 
 -- 注册 s:coroutine() 扩展。
 require("examples.base_defence.coroutine")
@@ -47,6 +48,7 @@ Turret = Epoch.extend("Turret", {
     self.game_tick = config.game_tick or error("Turret requires game_tick", 2)
 
     self.power = config.power
+    self.power_zone = config.power_zone
     self.enemy_zone = config.enemy_zone
     self.turret_zone = config.turret_zone
     self.ground_zone = config.ground_zone
@@ -75,6 +77,19 @@ Turret = Epoch.extend("Turret", {
     local host = self.host
     local entity = self.entity
 
+    -- 0. 若未外部注入 power，但提供了 power_zone，则自建叶子 PowerNode 取电。
+    if not self.power and self.power_zone then
+      self.power = s:call(PowerNode.new({
+        provide_range = 0,
+        receive_range = 0.1,
+        power_zone = self.power_zone,
+        game_tick = self.game_tick,
+        get_position = function()
+          return entity:get_position()
+        end,
+      }))
+    end
+
     -- 1. 组合 Building 兄弟组件，暴露 health/entity。
     self.building = s:call(Building.new({
       host = host,
@@ -95,7 +110,7 @@ Turret = Epoch.extend("Turret", {
         "Fires at enemies inside its coverage that radar has revealed.\n\n" ..
         "Pair with radar coverage — a turret alone sees nothing.",
       coverage = "Turret",
-      power_node = self.building,
+      power_node = self.power,
     })
 
     -- 3. 初始朝向为 entity 当前朝向。

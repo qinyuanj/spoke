@@ -3,6 +3,7 @@ local lu = require("luaunit")
 local State = require("src.spoke.reactive.state")
 local Trigger = require("src.spoke.reactive.trigger")
 local SpokeTree = require("src.spoke.runtime.spoke_tree")
+local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
 local GameTick = require("examples.base_defence.game_tick")
 local host = require("examples.base_defence.host_mock")
 local CollisionWorld = require("examples.base_defence.collision")
@@ -88,6 +89,7 @@ local function make_enemy(config)
     fire_rate = config.fire_rate or 1,
     damage = config.damage or 5,
     enemy_zone = config.enemy_zone,
+    radar_zone = config.radar_zone,
     radius = config.radius,
   }
   return Enemy.new(full)
@@ -234,7 +236,7 @@ function TestEnemy.test_detach_destroys_alive_entity()
   lu.assertNil(host.entity.by_id[entity_id])
 end
 
-function TestEnemy.test_is_tracked_defaults_true()
+function TestEnemy.test_is_tracked_defaults_true_without_radar_zone()
   local tick = GameTick.new(0.1)
   local gs = make_game_state({ x = 0, y = 0, z = 0 })
   local tree = SpokeTree.spawn(make_enemy({
@@ -245,6 +247,77 @@ function TestEnemy.test_is_tracked_defaults_true()
   local enemy = tree.main
 
   lu.assertTrue(enemy.is_tracked:now())
+
+  tree:dispose()
+end
+
+function TestEnemy.test_is_tracked_defaults_false_with_radar_zone()
+  local tick = GameTick.new(0.1)
+  local radar_zone = CollisionWorld.new()
+  local gs = make_game_state({ x = 0, y = 0, z = 0 })
+  local tree = SpokeTree.spawn(make_enemy({
+    game_tick = tick,
+    game_state = gs,
+    position = { x = 10, y = 0, z = 0 },
+    radar_zone = radar_zone,
+    radius = 1,
+  }))
+  local enemy = tree.main
+
+  lu.assertFalse(enemy.is_tracked:now())
+
+  tree:dispose()
+end
+
+function TestEnemy.test_radar_zone_enters_range_sets_tracked()
+  local tick = GameTick.new(0.1)
+  local radar_zone = CollisionWorld.new()
+  local gs = make_game_state({ x = 0, y = 0, z = 0 })
+  local tree = SpokeTree.spawn(make_enemy({
+    game_tick = tick,
+    game_state = gs,
+    position = { x = 10, y = 0, z = 0 },
+    radar_zone = radar_zone,
+    radius = 1,
+  }))
+  local enemy = tree.main
+
+  radar_zone:add_collider({ name = "radar" }, function()
+    return { center = { x = 10, y = 0, z = 0 }, radius = 5 }
+  end)
+  radar_zone:tick()
+  SpokeRuntime.try_flush()
+
+  lu.assertTrue(enemy.is_tracked:now())
+
+  tree:dispose()
+end
+
+function TestEnemy.test_radar_zone_leaves_range_clears_tracked()
+  local tick = GameTick.new(0.1)
+  local radar_zone = CollisionWorld.new()
+  local gs = make_game_state({ x = 0, y = 0, z = 0 })
+  local tree = SpokeTree.spawn(make_enemy({
+    game_tick = tick,
+    game_state = gs,
+    position = { x = 10, y = 0, z = 0 },
+    radar_zone = radar_zone,
+    radius = 1,
+  }))
+  local enemy = tree.main
+
+  local radar_pos = { x = 10, y = 0, z = 0 }
+  radar_zone:add_collider({ name = "radar" }, function()
+    return { center = radar_pos, radius = 5 }
+  end)
+  radar_zone:tick()
+  SpokeRuntime.try_flush()
+  lu.assertTrue(enemy.is_tracked:now())
+
+  radar_pos.x = 100
+  radar_zone:tick()
+  SpokeRuntime.try_flush()
+  lu.assertFalse(enemy.is_tracked:now())
 
   tree:dispose()
 end

@@ -124,6 +124,15 @@ Building = Epoch.extend("Building", {
     end, self.health.is_alive))
 
     s:call(Phase.new("Building.dead", is_dead, function(s2)
+      -- 对应上游 Building.cs：死亡时禁用 PowerNode，使其退出电网；
+      -- 在 phase 清理（pool 复用/复活）时恢复。
+      if power and power.is_enabled then
+        power.is_enabled:set(false)
+        s2:on_cleanup(function()
+          power.is_enabled:set(true)
+        end)
+      end
+
       -- 死亡消息；使用 print 避免无 logger 时默认日志打印完整调用栈。
       print(self.display_name .. " destroyed")
       -- pool_instance 可能由外部在 spawn 后补填，因此运行时读 self.*。

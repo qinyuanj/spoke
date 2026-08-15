@@ -17,6 +17,7 @@ local State = spoke.State
 local Effect = spoke.Effect
 local Phase = spoke.Phase
 local Memo = spoke.Memo
+local PowerNode = require("examples.base_defence.power_node")
 
 -- 注册 s:coroutine() 扩展。
 require("examples.base_defence.coroutine")
@@ -30,6 +31,7 @@ local Resource = Epoch.extend("Resource", {
     self.collect_time = config.collect_time or 2
     self.start_resources = config.start_resources or 20
     self.power = config.power
+    self.power_zone = config.power_zone
     self.ground_zone = config.ground_zone
     self.game_state = config.game_state or error("Resource requires game_state", 2)
     self.director = config.director
@@ -45,9 +47,22 @@ local Resource = Epoch.extend("Resource", {
     local collect_time = self.collect_time
     local start_resources = self.start_resources
     local game_state = self.game_state
-    local power = self.power or { has_power = State.new(true) }
     local director = self.director
     local game_tick = self.game_tick
+
+    -- 若未外部注入 power，但提供了 power_zone，则自建叶子 PowerNode 取电。
+    if not self.power and self.power_zone then
+      self.power = s:call(PowerNode.new({
+        provide_range = 0,
+        receive_range = 0.1,
+        power_zone = self.power_zone,
+        game_tick = game_tick,
+        get_position = function()
+          return entity:get_position()
+        end,
+      }))
+    end
+    local power = self.power or { has_power = State.new(true) }
 
     -- 1. 剩余资源。上游在 IsEnabled phase 内重置；本端口简化为 init 即设置。
     self.remaining = State.new(start_resources)

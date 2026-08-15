@@ -5,6 +5,7 @@ local SpokeTree = spoke.SpokeTree
 local State = spoke.State
 local host = require("examples.base_defence.host_mock")
 local Core = require("examples.base_defence.core")
+local PowerNode = require("examples.base_defence.power_node")
 local CollisionWorld = require("examples.base_defence.collision")
 local GameTick = require("examples.base_defence.game_tick")
 
@@ -24,6 +25,10 @@ function TestCore:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
+  if self.leaf_tree then
+    self.leaf_tree:dispose()
+    self.leaf_tree = nil
+  end
   host.eui.nodes = {}
   host.eui.order = {}
   host.eui.write_count = 0
@@ -34,6 +39,7 @@ end
 local function make_context(self, opts)
   opts = opts or {}
   local game_tick = GameTick.new(opts.step or 0.05)
+  local power_zone = opts.power_zone or CollisionWorld.new()
   local entity = host.entity.spawn("core", opts.position or { x = 0, y = 0, z = 0 })
   local core = Core.new({
     host = host,
@@ -41,7 +47,7 @@ local function make_context(self, opts)
     max_hp = opts.max_hp or 10,
     display_name = opts.display_name or "Core",
     provide_range = opts.provide_range or 4,
-    power_zone = opts.power_zone,
+    power_zone = power_zone,
     ground_zone = opts.ground_zone,
     game_tick = game_tick,
   })
@@ -52,6 +58,7 @@ local function make_context(self, opts)
     game_tick = game_tick,
     entity = entity,
     core = core,
+    power_zone = power_zone,
   }
 end
 
@@ -63,7 +70,7 @@ function TestCore:test_hover_info_content_and_coverage()
   lu.assertStrContains(info.description, "power grid")
   lu.assertStrContains(info.description, "destroyed")
   lu.assertEquals(info.coverage, "Power")
-  lu.assertEquals(info.power_node, ctx.core)
+  lu.assertIs(info.power_node, ctx.core.power_node)
 end
 
 function TestCore:test_power_zone_provider_collider_is_sensed()
@@ -83,7 +90,7 @@ function TestCore:test_power_zone_provider_collider_is_sensed()
   local overlaps = sensor.overlaps:now()
   lu.assertEquals(#overlaps, 1)
   lu.assertTrue(overlaps[1].owner.is_provider)
-  lu.assertEquals(overlaps[1].owner.node, ctx.core)
+  lu.assertIs(overlaps[1].owner.node, ctx.core.power_node)
 end
 
 function TestCore:test_death_removes_provider_collider_and_health_tracks_damage()
@@ -113,4 +120,84 @@ function TestCore:test_entity_and_health_delegated()
   local ctx = make_context(self)
   lu.assertEquals(ctx.core.entity, ctx.entity)
   lu.assertEquals(ctx.core.health, ctx.core.building.health)
+end
+
+function TestCore:test_powers_nearby_leaf_node()
+  local zone = CollisionWorld.new()
+  local ctx = make_context(self, {
+    power_zone = zone,
+    provide_range = 4,
+  })
+
+  local leaf = PowerNode.new({
+    is_root = false,
+    receive_range = 0.1,
+    provide_range = 0,
+    power_zone = zone,
+    game_tick = ctx.game_tick,
+    position = { x = 3, y = 0, z = 0 },
+  })
+  self.leaf_tree = SpokeTree.spawn(leaf)
+
+  zone:tick()
+  lu.assertFalse(leaf.has_power:now())
+
+  ctx.game_tick:advance(0.2)
+
+  lu.assertTrue(leaf.has_power:now())
+  lu.assertIs(leaf.parent:now(), ctx.core.power_node)
+end
+
+function TestCore:test_death_disables_power_node()
+  local zone = CollisionWorld.new()
+  local ctx = make_context(self, {
+    power_zone = zone,
+    provide_range = 4,
+  })
+
+  local leaf = PowerNode.new({
+    is_root = false,
+    receive_range = 0.1,
+    provide_range = 0,
+    power_zone = zone,
+    game_tick = ctx.game_tick,
+    position = { x = 3, y = 0, z = 0 },
+  })
+  self.leaf_tree = SpokeTree.spawn(leaf)
+
+  zone:tick()
+  ctx.game_tick:advance(0.2)
+  lu.assertTrue(leaf.has_power:now())
+
+  ctx.core.health:damage(10)
+  zone:tick()
+  ctx.game_tick:advance(0.2)
+
+  lu.assertFalse(ctx.core.power_node.is_enabled:now())
+  lu.assertNil(leaf.parent:now())
+  lu.assertFalse(leaf.has_power:now())
+end
+
+function TestCore:test_out_of_range_leaf_stays_unpowered()
+  local zone = CollisionWorld.new()
+  local ctx = make_context(self, {
+    power_zone = zone,
+    provide_range = 4,
+  })
+
+  local leaf = PowerNode.new({
+    is_root = false,
+    receive_range = 0.1,
+    provide_range = 0,
+    power_zone = zone,
+    game_tick = ctx.game_tick,
+    position = { x = 5, y = 0, z = 0 },
+  })
+  self.leaf_tree = SpokeTree.spawn(leaf)
+
+  zone:tick()
+  ctx.game_tick:advance(0.2)
+
+  lu.assertNil(leaf.parent:now())
+  lu.assertFalse(leaf.has_power:now())
 end

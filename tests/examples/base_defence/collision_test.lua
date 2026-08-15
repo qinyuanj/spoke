@@ -1,8 +1,8 @@
--- CollisionWorld 行为契约测试（朴素 O(n) 全配对实现）。
+-- CollisionWorld 行为契约测试。
 --
--- 对应上游 05_BaseDefence Spatial/CollisionWorld.cs + Circle.cs 的公开行为，
--- 本切片用 O(n^2) 全配对满足接口与语义；后续 ticket #22 会在同一接口下
--- 替换为空间哈希实现。
+-- 对应上游 05_BaseDefence Spatial/CollisionWorld.cs + Circle.cs 的公开行为。
+-- 内部为空间哈希实现（#22）：格子分桶 + dirty 增量重算，本文件只断言公开契约，
+-- 不感知内部结构（排序并列时按插入次序决胜，保证确定性）。
 local lu = require("luaunit")
 local CollisionWorld = require("examples.base_defence.collision")
 
@@ -266,6 +266,158 @@ function TestCollisionWorld.test_exactly_touching_does_not_overlap()
   -- 圆心距 2 == r1+r2，恰相切不算重叠
   lu.assertEquals(owners_of(a.overlaps:now()), {})
   lu.assertEquals(owners_of(b.overlaps:now()), {})
+
+  a:dispose()
+  b:dispose()
+end
+
+function TestCollisionWorld.test_negative_coordinates_and_cell_straddling()
+  local world = CollisionWorld.new(4)
+
+  local owner_a = { name = "a" }
+  local owner_b = { name = "b" }
+  local owner_far = { name = "far" }
+
+  -- a 跨越 x=0/z=0 的格子缝（覆盖 (-1,-1) 到 (0,0) 四个格子）。
+  local a = world:add_collider(owner_a, function()
+    return circle(-0.5, -0.5, 1)
+  end)
+  local b = world:add_collider(owner_b, function()
+    return circle(0.4, 0.4, 1)
+  end)
+  -- 远处的 collider 与 a/b 不同格，互不干扰。
+  local far = world:add_collider(owner_far, function()
+    return circle(-20, -20, 1)
+  end)
+
+  world:tick()
+
+  lu.assertEquals(owners_of(a.overlaps:now()), { owner_b })
+  lu.assertEquals(owners_of(b.overlaps:now()), { owner_a })
+  lu.assertEquals(owners_of(far.overlaps:now()), {})
+
+  -- query 跨负坐标格子
+  lu.assertEquals(owners_of(world:query(circle(-0.5, -0.5, 1))), { owner_a, owner_b })
+
+  a:dispose()
+  b:dispose()
+  far:dispose()
+end
+
+function TestCollisionWorld.test_moving_across_cells_updates_both_sides()
+  local world = CollisionWorld.new(4)
+
+  local owner_a = { name = "a" }
+  local owner_b = { name = "b" }
+
+  local a_circle = circle(0, 0, 1)
+  local b_circle = circle(1.5, 0, 1)
+
+  local a = world:add_collider(owner_a, function()
+    return a_circle
+  end)
+  local b = world:add_collider(owner_b, function()
+    return b_circle
+  end)
+
+  world:tick()
+  lu.assertEquals(owners_of(a.overlaps:now()), { owner_b })
+  lu.assertEquals(owners_of(b.overlaps:now()), { owner_a })
+
+  -- b 跨多个格子移走：两侧的 overlaps 都应在 tick 后清空。
+  b_circle.center.x = 30
+  world:tick()
+  lu.assertEquals(owners_of(a.overlaps:now()), {})
+  lu.assertEquals(owners_of(b.overlaps:now()), {})
+
+  -- b 移回：两侧都恢复。
+  b_circle.center.x = 1.5
+  world:tick()
+  lu.assertEquals(owners_of(a.overlaps:now()), { owner_b })
+  lu.assertEquals(owners_of(b.overlaps:now()), { owner_a })
+
+  a:dispose()
+  b:dispose()
+end
+
+function TestCollisionWorld.test_sensor_follows_movement_across_cells()
+  local world = CollisionWorld.new(2)
+
+  local owner_a = { name = "a" }
+  local owner_b = { name = "b" }
+
+  local a = world:add_collider(owner_a, function()
+    return circle(0, 0, 1)
+  end)
+  local b = world:add_collider(owner_b, function()
+    return circle(10, 0, 1)
+  end)
+
+  local sensor_circle = circle(0.5, 0, 1.5)
+  local s = world:add_sensor(function()
+    return sensor_circle
+  end)
+
+  world:tick()
+  lu.assertEquals(owners_of(s.overlaps:now()), { owner_a })
+
+  -- sensor 移向 b（跨 5 个格子）。
+  sensor_circle.center.x = 9.5
+  world:tick()
+  lu.assertEquals(owners_of(s.overlaps:now()), { owner_b })
+
+  a:dispose()
+  b:dispose()
+  s:dispose()
+end
+
+function TestCollisionWorld.test_circle_resampled_only_when_changed_keeps_overlap_stable()
+  local world = CollisionWorld.new(4)
+
+  local owner_a = { name = "a" }
+  local owner_b = { name = "b" }
+
+  -- get_circle 每次返回新 table 但值相同：上游 Poll 按值比较，不触发重插。
+  local a = world:add_collider(owner_a, function()
+    return circle(0, 0, 2)
+  end)
+  local b = world:add_collider(owner_b, function()
+    return circle(1, 0, 2)
+  end)
+
+  world:tick()
+  local calls = 0
+  local handle = a.overlaps:subscribe(function()
+    calls = calls + 1
+  end)
+
+  world:tick()
+  world:tick()
+  lu.assertEquals(calls, 0)
+  lu.assertEquals(owners_of(a.overlaps:now()), { owner_b })
+
+  handle:dispose()
+  a:dispose()
+  b:dispose()
+end
+
+function TestCollisionWorld.test_cell_size_param_scopes_queries()
+  -- 极小格子 + 大圆：圆覆盖多格仍找全。
+  local world = CollisionWorld.new(0.5)
+
+  local owner_a = { name = "a" }
+  local owner_b = { name = "b" }
+
+  local a = world:add_collider(owner_a, function()
+    return circle(0, 0, 3)
+  end)
+  local b = world:add_collider(owner_b, function()
+    return circle(5, 0, 3)
+  end)
+
+  world:tick()
+  lu.assertEquals(owners_of(a.overlaps:now()), { owner_b })
+  lu.assertEquals(owners_of(world:query(circle(2.5, 0, 1))), { owner_a, owner_b })
 
   a:dispose()
   b:dispose()

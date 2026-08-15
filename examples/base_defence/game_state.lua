@@ -5,7 +5,8 @@
 -- Core 死亡则进入 GameOver。胜利判定由组合根负责，不放在本模块。
 --
 -- 可选扩展（opt-in，不影响旧测试）：
---   - config.game_tick：提供时创建四个碰撞区并在每 tick 刷新；
+--   - config.game_tick：提供时创建六个碰撞区并在每 tick 刷新（对应上游
+--     GameState.cs 的 powerZone/groundZone/radarZone/turretZone/repairZone/enemyZone）；
 --   - config.core == "external"：跳过本模块内建 Core 实体，由组合方后赋值。
 
 local spoke = require("src.spoke")
@@ -36,19 +37,24 @@ local GameState = Epoch.extend("GameState", {
     self.collect_rate = State.new(0)
     self.resources_remaining = State.new("GameState.resources_remaining", 0)
 
-    -- 碰撞区：只有传入 game_tick 时才创建，供 BoardInteractions / 敌人 / 炮塔使用。
+    -- 碰撞区：只有传入 game_tick 时才创建，供 BoardInteractions / 敌人 / 炮塔 /
+    -- 雷达 / 维修站使用。顺序对齐上游 GameState.LateUpdate。
     local game_tick = config.game_tick
     if game_tick then
-      self.ground_zone = CollisionWorld.new()
       self.power_zone = CollisionWorld.new()
-      self.enemy_zone = CollisionWorld.new()
+      self.ground_zone = CollisionWorld.new()
+      self.radar_zone = CollisionWorld.new()
       self.turret_zone = CollisionWorld.new()
+      self.repair_zone = CollisionWorld.new()
+      self.enemy_zone = CollisionWorld.new()
 
       local function tick_zones(dt)
-        self.ground_zone:tick()
         self.power_zone:tick()
-        self.enemy_zone:tick()
+        self.ground_zone:tick()
+        self.radar_zone:tick()
         self.turret_zone:tick()
+        self.repair_zone:tick()
+        self.enemy_zone:tick()
       end
       local unlisten = game_tick:listen(tick_zones)
       s:on_cleanup(function()

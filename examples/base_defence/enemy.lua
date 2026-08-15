@@ -1,14 +1,17 @@
--- 05_BaseDefence Enemy 单位（简化版）。
+-- 05_BaseDefence Enemy 单位。
 --
 -- 忠实对应上游 Enemy.cs 的生命周期与行为：
 --   - 出生时在配置位置生成宿主实体并挂载 Health；
 --   - 存活期间通过 s:coroutine 每 tick 向 core 移动，进入 stop_distance 后以
 --     fire_rate 频率攻击 core.health；
+--   - 存活期间若提供 radar_zone，则注册 RadarTrack sensor，被雷达覆盖时
+--     self.is_tracked 置 true，离开覆盖或死亡时置 false；
 --   - 死亡时销毁实体（上游 shatter FX 在切片中省略）。
 --
--- 本切片简化项（与 #20 一致）：
+-- 本切片简化项：
 --   - 目标固定为 game_state.core.entity，不做 heading-line 建筑选择；
---   - 不做雷达追踪、separation、bob、IsTracked 等表现/寻路细节。
+--   - 不做 separation、bob 等表现/寻路细节；
+--   - RadarTrack 的 showOnTracked 表现层已裁剪，仅暴露 is_tracked State。
 
 local Epoch = require("src.spoke.runtime.epoch")
 local Phase = require("src.spoke.reactive.phase")
@@ -28,11 +31,14 @@ local Enemy = Epoch.extend("Enemy", {
     self.fire_rate = config.fire_rate or 1
     self.damage = config.damage or 5
     self.enemy_zone = config.enemy_zone
+    self.radar_zone = config.radar_zone
     self.radius = config.radius or 0.5
     self.entity = nil
     self.health = nil
 
-    self.is_tracked = require("src.spoke.reactive.state").new("Enemy.is_tracked", true)
+    -- 上游 tracked 默认 false；无雷达区时保持旧行为（恒 true）以兼容旧测试。
+    local State = require("src.spoke.reactive.state")
+    self.is_tracked = State.new("Enemy.is_tracked", not self.radar_zone)
   end,
 
   init = function(self, s)
@@ -44,6 +50,22 @@ local Enemy = Epoch.extend("Enemy", {
       if self.enemy_zone then
         s:use(self.enemy_zone:add_collider(self, function()
           return { center = self.entity:get_position(), radius = self.radius }
+        end))
+      end
+
+      -- RadarTrack：被任意雷达 collider 覆盖时 is_tracked=true。
+      if self.radar_zone then
+        local radar_sensor = s:use(self.radar_zone:add_sensor(function()
+          return { center = self.entity:get_position(), radius = self.radius }
+        end))
+        local has_radar = s:memo(function(m)
+          return #m:d(radar_sensor.overlaps) > 0
+        end)
+        s:call(Phase.new("Enemy.Tracked", has_radar, function(ss)
+          self.is_tracked:set(true)
+          ss:on_cleanup(function()
+            self.is_tracked:set(false)
+          end)
         end))
       end
 

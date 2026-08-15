@@ -7,8 +7,7 @@
 -- 既定裁剪（ADR）：
 --   - 命中闪烁 → 实体变色（由 Building 统一实现）；
 --   - 碎裂/爆炸特效裁掉，死亡时 print 消息并回收/销毁实体；
---   - 真实 PowerNode 的范围供电逻辑留在 ticket #22，本文件把 Core 当作电网根，
---     通过 provide_range 在 power_zone 注册 provider collider 作为后续接线的占位。
+--   - 真实 PowerNode 作为电网根，provide_range 覆盖范围内为其他节点供电。
 --
 -- 建筑实体由外部注入（pool 或组合方拥有生命周期），本组件不自行 spawn 实体。
 
@@ -16,8 +15,8 @@ local spoke = require("src.spoke")
 local Epoch = spoke.Epoch
 local State = spoke.State
 local Effect = spoke.Effect
-local Phase = spoke.Phase
 local Building = require("examples.base_defence.building")
+local PowerNode = require("examples.base_defence.power_node")
 
 local Core = Epoch.extend("Core", {
   constructor = function(self, config)
@@ -41,8 +40,17 @@ local Core = Epoch.extend("Core", {
     local provide_range = self.provide_range
     local power_zone = self.power_zone
 
-    -- Core 是电网根，恒有电；真实 PowerNode 见 ticket #22。
-    local power_stub = { has_power = State.new(true) }
+    -- Core 是电网根：真实 PowerNode，恒有电，向覆盖范围提供电力。
+    local power_node = s:call(PowerNode.new({
+      is_root = true,
+      provide_range = provide_range,
+      power_zone = power_zone,
+      game_tick = self.game_tick,
+      get_position = function()
+        return entity:get_position()
+      end,
+    }))
+    self.power_node = power_node
 
     -- 组合 Building 负责生命值、footprint、受击闪烁、死亡回收。
     -- footprint 的 owner 设为 Core，使 BoardInteractions 悬停时能返回 Core 实例。
@@ -53,7 +61,7 @@ local Core = Epoch.extend("Core", {
       display_name = display_name,
       ground_zone = self.ground_zone,
       ground_collider_owner = self,
-      power = power_stub,
+      power = power_node,
       game_tick = self.game_tick,
       pool = self.pool,
       pool_instance = self.pool_instance,
@@ -69,20 +77,8 @@ local Core = Epoch.extend("Core", {
         .. "\n\nSeeds the power grid; all buildings must trace a path to it for power.\n\n"
         .. "Game is over if this building is destroyed.",
       coverage = "Power",
-      power_node = self,
+      power_node = power_node,
     })
-
-    -- 存活期间在 power_zone 注册 provider collider。
-    if power_zone then
-      s:call(Phase.new("Core.power_provider", self.health.is_alive, function(s2)
-        s2:use(power_zone:add_collider(
-          { is_provider = true, node = self },
-          function()
-            return { center = entity:get_position(), radius = provide_range }
-          end
-        ))
-      end))
-    end
 
     -- 死亡消息（上游爆炸特效的裁剪对应物）。
     s:call(Effect.new("Core.death_message", function(s2)
