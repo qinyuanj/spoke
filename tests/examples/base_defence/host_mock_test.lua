@@ -74,6 +74,14 @@ function TestBaseDefenceHostMock.test_eui_color_for_hit_flash()
   lu.assertEquals(host.eui.write_count, 2)
 end
 
+function TestBaseDefenceHostMock.test_eui_fill_for_health_bar()
+  local n = host.eui.node("HUD/HealthBar")
+  lu.assertEquals(n.fill, 1)
+  n:set_fill(0.4)
+  lu.assertEquals(n.fill, 0.4)
+  lu.assertEquals(host.eui.write_count, 1)
+end
+
 function TestBaseDefenceHostMock.test_eui_ring_and_line_shapes()
   local ring = host.eui.node("Coverage/Turret")
   ring:set_ring({ x = 1, y = 0, z = 2 }, 3)

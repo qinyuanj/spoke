@@ -18,6 +18,7 @@ local Effect = spoke.Effect
 local Phase = spoke.Phase
 local Memo = spoke.Memo
 local PowerNode = require("examples.base_defence.power_node")
+local HealthBar = require("examples.base_defence.health_bar")
 
 -- 注册 s:coroutine() 扩展。
 require("examples.base_defence.coroutine")
@@ -92,22 +93,16 @@ local Resource = Epoch.extend("Resource", {
       })
     end, self.remaining))
 
-    -- 3. 血条：按剩余资源占比显示，满资源或采空时隐藏。
-    local hp_path = "resource_" .. entity.id .. "_hp"
-    local hp_node = host.eui.node(hp_path)
-    s:call(Effect.new("Resource.hp_bar", function(s2)
-      local left = s2:d(self.remaining)
-      local frac = left / start_resources
-      if frac > 0 and frac < 1 then
-        hp_node:set_visible(true)
-        hp_node:set_text(("%d%%"):format(math.floor(frac * 100 + 0.5)))
-      else
-        hp_node:set_visible(false)
-      end
+    -- 3. 血条：按剩余资源占比显示（HealthBar 统一处理显示/填充/颜色）。
+    local resource_fraction = s:call(Memo.new("Resource.fraction", function(s2)
+      return s2:d(self.remaining) / start_resources
     end, self.remaining))
-    s:on_cleanup(function()
-      host.eui.destroy(hp_node)
-    end)
+    self.health_bar = s:call(HealthBar.new({
+      host = host,
+      path = "resource_" .. entity.id .. "_hp",
+      fraction = resource_fraction,
+      hide_when_empty = true,
+    }))
 
     -- 4. Footprint：供点选/范围伤害使用。
     if self.ground_zone then

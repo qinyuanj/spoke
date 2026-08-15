@@ -17,6 +17,7 @@ local Epoch = require("src.spoke.runtime.epoch")
 local Phase = require("src.spoke.reactive.phase")
 local Memo = require("src.spoke.reactive.memo")
 local Health = require("examples.base_defence.health")
+local HealthBar = require("examples.base_defence.health_bar")
 require("examples.base_defence.coroutine")
 
 local Enemy = Epoch.extend("Enemy", {
@@ -44,6 +45,14 @@ local Enemy = Epoch.extend("Enemy", {
   init = function(self, s)
     self.entity = self.host.entity.spawn("enemy", self.position)
     self.health = Health.attach(s, { max_hp = self.max_hp })
+
+    -- 血条：与上游 Enemy.cs 的 healthBar 对应，死亡/满血时隐藏。
+    self.health_bar = s:call(HealthBar.new({
+      host = self.host,
+      path = "enemy_" .. self.entity.id .. "_hp",
+      fraction = self.health.hp_fraction,
+      is_alive = self.health.is_alive,
+    }))
 
     -- 存活阶段：移动 + 攻击 + 雷达区注册
     s:call(Phase.new("Enemy.Alive", self.health.is_alive, function(s)

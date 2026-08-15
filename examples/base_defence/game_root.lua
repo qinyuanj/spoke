@@ -18,6 +18,8 @@ local Dock = spoke.Dock
 local GameState = require("examples.base_defence.game_state")
 local WaveDirector = require("examples.base_defence.wave_director")
 local StatusUI = require("examples.base_defence.status_ui")
+local SideBar = require("examples.base_defence.sidebar")
+local Announcer = require("examples.base_defence.announcer")
 
 -- 确保 s:coroutine 扩展已加载（WaveDirector 与 Enemy 都依赖它）。
 require("examples.base_defence.coroutine")
@@ -52,6 +54,8 @@ local GameRoot = Epoch.extend("GameRoot", {
     self.game_state = nil
     self.wave_director = nil
     self.status_ui = nil
+    self.side_bar = nil
+    self.announcer = nil
     self.enemies = {}
   end,
 
@@ -107,10 +111,25 @@ local GameRoot = Epoch.extend("GameRoot", {
       }))
       self.wave_director = wave_director
 
+      -- 最简文本 HUD（#20 切片遗留）与完整 SideBar/Announcer（#23）并存：
+      -- 前者保持旧 e2e 的 hud/* 路径稳定，后者补齐四面板路由与事件播报。
       self.status_ui = ss:call(StatusUI.new({
         host = self.host,
         game_state = game_state,
         wave_director = wave_director,
+      }))
+
+      self.side_bar = ss:call(SideBar.new({
+        host = self.host,
+        game_state = game_state,
+        wave_director = wave_director,
+      }))
+
+      self.announcer = ss:call(Announcer.new({
+        host = self.host,
+        game_state = game_state,
+        wave_director = wave_director,
+        game_tick = self.game_tick,
       }))
 
       -- 每波开始时新建一个 Dock 盛放该波敌人。

@@ -45,10 +45,17 @@ function host.eui.node(path)
     visible = true,
     color = { r = 1, g = 1, b = 1, a = 1 },
     shape = nil,
+    fill = 1,
   }
 
   function n:set_text(t)
     self.text = t
+    host.eui.write_count = host.eui.write_count + 1
+  end
+
+  -- 血条填充比例（0..1，宿主 HealthBar 图片 scale 的等价物）。
+  function n:set_fill(f)
+    self.fill = f
     host.eui.write_count = host.eui.write_count + 1
   end
 
@@ -106,10 +113,11 @@ function host.eui.dump()
     end
     local c = n.color
     local color_str = (" rgba(%.2f,%.2f,%.2f,%.2f)"):format(c.r, c.g, c.b, c.a)
+    local fill_str = n.fill ~= 1 and (" fill=%.2f"):format(n.fill) or ""
     if n.visible then
-      print(("    %s = %q%s%s"):format(path, n.text, color_str, extra))
+      print(("    %s = %q%s%s%s"):format(path, n.text, color_str, fill_str, extra))
     else
-      print(("    %s = (hidden)%s%s"):format(path, color_str, extra))
+      print(("    %s = (hidden)%s%s%s"):format(path, color_str, fill_str, extra))
     end
   end
 end

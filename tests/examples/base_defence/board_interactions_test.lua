@@ -270,6 +270,85 @@ function TestBoardInteractions:test_hovering_core_and_out_of_bounds()
   lu.assertNil(ctx.board.hovering:now())
 end
 
+function TestBoardInteractions:test_hover_renders_unit_ring_and_power_coverage()
+  local ctx = make_assembly(self)
+  ctx.game_state:start_game()
+  ctx.tree:flush()
+
+  host.input.set_mouse_world_point({ x = 0, y = 0, z = 0 })
+  -- 第一帧发布 hovering 并挂上显示 sensor；第二帧让 zone 把 sensor overlaps
+  -- 算出来（CollisionWorld 与上游一致：sensor 加入后下一 tick 才发布）。
+  ctx.game_tick:tick(0.05)
+  ctx.tree:flush()
+  ctx.game_tick:tick(0.05)
+  ctx.tree:flush()
+
+  lu.assertIs(ctx.board.hovering:now(), ctx.core)
+
+  local ring = host.eui.nodes["board/hover_ring"]
+  lu.assertNotNil(ring)
+  lu.assertTrue(ring.visible)
+  lu.assertEquals(ring.shape.type, "ring")
+  lu.assertAlmostEquals(ring.shape.radius, 0.9, 1e-9)
+  lu.assertEquals(ring.color, { r = 0, g = 1, b = 1, a = 1 })
+
+  local coverage = host.eui.nodes["board/hover_coverage_2"]
+  lu.assertNotNil(coverage)
+  lu.assertTrue(coverage.visible)
+  lu.assertEquals(coverage.shape.type, "ring")
+  lu.assertEquals(coverage.shape.radius, 5)
+end
+
+function TestBoardInteractions:test_placement_renders_power_and_coloured_footprint()
+  local ctx = make_assembly(self)
+  ctx.game_state:start_game()
+  ctx.tree:flush()
+
+  local item = make_turret_spec()
+  ctx.board.placing:set(item)
+  ctx.tree:flush()
+
+  host.input.set_mouse_world_point({ x = 2, y = 0, z = 0 })
+  ctx.game_tick:tick(0.05)
+  ctx.tree:flush()
+  ctx.game_tick:tick(0.05)
+  ctx.tree:flush()
+
+  local footprint = host.eui.nodes["board/placement_footprint"]
+  lu.assertNotNil(footprint)
+  lu.assertTrue(footprint.visible)
+  lu.assertEquals(footprint.shape.type, "ring")
+  lu.assertEquals(footprint.shape.center.x, 2)
+  lu.assertEquals(footprint.shape.radius, 1)
+  lu.assertEquals(footprint.color, { r = 0, g = 1, b = 0, a = 1 })
+
+  local power = host.eui.nodes["board/placement_power_2"]
+  lu.assertNotNil(power)
+  lu.assertEquals(power.shape.type, "ring")
+  lu.assertEquals(power.shape.radius, 5)
+end
+
+function TestBoardInteractions:test_placement_footprint_turns_red_when_invalid()
+  local ctx = make_assembly(self)
+  ctx.game_state:start_game()
+  ctx.tree:flush()
+
+  local item = make_turret_spec()
+  ctx.board.placing:set(item)
+  ctx.tree:flush()
+
+  host.input.set_mouse_world_point({ x = 6, y = 0, z = 0 })
+  ctx.game_tick:tick(0.05)
+  ctx.tree:flush()
+  ctx.game_tick:tick(0.05)
+  ctx.tree:flush()
+
+  local footprint = host.eui.nodes["board/placement_footprint"]
+  lu.assertNotNil(footprint)
+  lu.assertEquals(footprint.shape.center.x, 6)
+  lu.assertEquals(footprint.color, { r = 1, g = 0, b = 0, a = 1 })
+end
+
 function TestBoardInteractions:test_leaving_playing_clears_placing()
   local ctx = make_assembly(self)
   ctx.game_state:start_game()

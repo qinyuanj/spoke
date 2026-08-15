@@ -25,6 +25,7 @@ local Phase = spoke.Phase
 require("examples.base_defence.coroutine")
 
 local POWER_DELAY = 0.15
+local POWER_NODE_SERIAL = 0
 
 local function dist2(a, b)
   local dx = a.x - b.x
@@ -51,6 +52,9 @@ PowerNode = Epoch.extend("PowerNode", {
         return pos
       end
     end
+
+    POWER_NODE_SERIAL = POWER_NODE_SERIAL + 1
+    self._serial = POWER_NODE_SERIAL
 
     self.parent = State.new("PowerNode.parent", nil)
     self.has_power = State.new("PowerNode.has_power", false)

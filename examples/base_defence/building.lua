@@ -17,6 +17,7 @@ local Phase = require("src.spoke.reactive.phase")
 local Memo = require("src.spoke.reactive.memo")
 local Reaction = require("src.spoke.reactive.reaction")
 local Health = require("examples.base_defence.health")
+local HealthBar = require("examples.base_defence.health_bar")
 
 -- 注册 s:coroutine() 扩展。
 require("examples.base_defence.coroutine")
@@ -51,23 +52,13 @@ Building = Epoch.extend("Building", {
     -- 1. 生命值。
     self.health = Health.attach(s, { max_hp = self.max_hp })
 
-    -- 2. 血条：存活且未满血时显示百分比，否则隐藏；detach 时销毁节点。
-    local hp_path = "building_" .. entity.id .. "_hp"
-    local hp_node = host.eui.node(hp_path)
-    s:call(Effect.new("Building.hp_bar", function(s2)
-      local alive = s2:d(self.health.is_alive)
-      local frac = s2:d(self.health.hp_fraction)
-      if alive and frac < 1 then
-        hp_node:set_visible(true)
-        hp_node:set_text(("%d%%"):format(math.floor(frac * 100 + 0.5)))
-      else
-        hp_node:set_visible(false)
-      end
-    end, self.health.is_alive, self.health.hp_fraction))
-
-    s:on_cleanup(function()
-      host.eui.destroy(hp_node)
-    end)
+    -- 2. 血条：委托给 HealthBar（存活且未满血时显示，颜色随分数阈值变化）。
+    self.health_bar = s:call(HealthBar.new({
+      host = host,
+      path = "building_" .. entity.id .. "_hp",
+      fraction = self.health.hp_fraction,
+      is_alive = self.health.is_alive,
+    }))
 
     -- 辅助：当前断电 tint 目标色。
     local function current_tint_color()
