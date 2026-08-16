@@ -354,3 +354,98 @@ function TestTicker.test_tick_next_outside_on_tick_still_errors()
   end)
   tree:dispose()
 end
+
+-- #40: port of TickerTests.Ticker_AlwaysTicksLowestPendingCoordFirst_UnderChaoticScheduling —
+-- fixed-seed fuzz (LCG stands in for upstream's Random): under scrambled
+-- request order, every TickNext must deliver the compare_to-min of the
+-- pending set; runs both within packed depth and beyond it (re-arm phase).
+function TestTicker.test_lowest_pending_coord_first_under_chaotic_scheduling()
+  local function run_fuzz(max_level, rounds)
+    local seed = 20240816
+    local function rand(n)
+      seed = (1103515245 * seed + 12345) % 2147483648
+      return seed % n
+    end
+
+    local ports = {}
+    local ticked = {}
+    local all_ids = {}
+    local function build(level, id)
+      local Node = Epoch.extend("Node", {
+        -- Only requested nodes may tick: no auto-arm at attach.
+        auto_arm_tick_after_init = false,
+        constructor = function(self, id)
+          self.id = id
+        end,
+        init = function(self, s)
+          ports[self.id] = s:ports()
+          all_ids[#all_ids + 1] = self.id
+          if level < max_level then
+            if level < 4 then
+              -- Branch near the root for coordinate variety...
+              for i = 1, 2 do
+                s:call(build(level + 1, id .. "." .. i))
+              end
+            else
+              -- ...then a single chain so deep levels stay O(depth) nodes.
+              s:call(build(level + 1, id .. ".c"))
+            end
+          end
+          return function()
+            ticked[#ticked + 1] = self.id
+          end
+        end,
+      })
+      -- Pass the name explicitly so _new_instance doesn't consume the id.
+      return Node.new("Node", id)
+    end
+
+    local ticker_ports
+    local RootTicker = Ticker.extend("RootTicker", {
+      bootstrap = function(_, s)
+        ticker_ports = s:ports()
+        s:on_tick(function(context)
+          while ticker_ports:has_pending() do
+            local expected = ticker_ports:peek_next()
+            local got = context:tick_next()
+            -- Identity compare: LuaUnit's assertEquals deep-compares tables,
+            -- which is O(tree) per epoch and quadratic over a fuzz run.
+            lu.assertTrue(got == expected,
+              "tick_next must deliver the pending minimum coordinate")
+          end
+        end)
+        return build(0, "r")
+      end,
+    })
+
+    local tree = SpokeTree.spawn_manual(RootTicker.new())
+
+    for _ = 1, rounds do
+      -- Random subset, Fisher-Yates scrambled, always non-empty.
+      local shuffled = {}
+      for _, id in ipairs(all_ids) do
+        if rand(100) < 70 then
+          shuffled[#shuffled + 1] = id
+        end
+      end
+      if #shuffled == 0 then
+        shuffled[#shuffled + 1] = all_ids[1 + rand(#all_ids)]
+      end
+      for i = #shuffled, 2, -1 do
+        local j = 1 + rand(i)
+        shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
+      end
+      for _, id in ipairs(shuffled) do
+        ports[id]:request_tick()
+      end
+      tree:flush()
+      lu.assertEquals(#ticked, #shuffled, "each requested epoch ticks once per round")
+      ticked = {}
+    end
+
+    tree:dispose()
+  end
+
+  run_fuzz(10, 12)  -- within packed depth (16 layers)
+  run_fuzz(23, 12)  -- beyond packed depth: coords fall back to cursors
+end
