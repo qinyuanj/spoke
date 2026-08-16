@@ -236,3 +236,121 @@ function TestTicker.test_pending_order_survives_packed_depth_and_width_overflow(
   lu.assertEquals(wide_events[1], 1)
   lu.assertEquals(wide_events[300], 300)
 end
+
+-- #34: upstream isTicking spans the whole Tick frame, including the rollback
+-- cleanup at the start. A cleanup that schedules a descendant during the
+-- ticker's own rollback must not re-request upstream; the current pass
+-- absorbs the new schedule (otherwise the ticker gets an extra idle tick).
+function TestTicker.test_rollback_schedule_does_not_re_request_upstream()
+  local upstream_requests = 0
+  local e_ports
+  local e_ticks = 0
+  local t_ticks = 0
+  local T
+
+  local E = Epoch.extend("E", {
+    auto_arm_tick_after_init = false,
+    init = function(_, s)
+      e_ports = s:ports()
+      return function()
+        e_ticks = e_ticks + 1
+      end
+    end,
+  })
+  local TE = Epoch.extend("TE", {
+    auto_arm_tick_after_init = false,
+    init = function(_, s)
+      s:call(E.new())
+      return nil
+    end,
+  })
+  local ProbeTicker = Ticker.extend("ProbeTicker", {
+    bootstrap = function(_, s)
+      s:on_tick(function(ctx)
+        ctx:tick_next()
+      end)
+      return TE.new()
+    end,
+    -- Wrap Ticker:init's closure: on the first tick, attach a tick-time
+    -- cleanup to the ticker itself, so the next rollback runs it.
+    init = function(self, s)
+      local closure = Ticker.init(self, s)
+      return function(builder)
+        if not self._probe_attached then
+          self._probe_attached = true
+          builder:on_cleanup(function()
+            e_ports:request_tick()
+          end)
+        end
+        return closure(builder)
+      end
+    end,
+  })
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      T = s:call(ProbeTicker.new())
+    end,
+  })
+
+  local tree = SpokeTree.spawn_manual(Root.new())
+  local orig_upstream = T._request_upstream
+  T._request_upstream = function(self, ...)
+    upstream_requests = upstream_requests + 1
+    return orig_upstream(self, ...)
+  end
+  local orig_tick_block = T._tick_block
+  T._tick_block = function(builder)
+    t_ticks = t_ticks + 1
+    return orig_tick_block(builder)
+  end
+
+  T:_request_tick()  -- initial driver: auto-arm is off, schedule T directly
+  tree:flush()  -- tick 1 attaches the cleanup
+  lu.assertEquals(t_ticks, 1, "flush 1: single tick")
+  lu.assertEquals(e_ticks, 0, "E not armed, must not tick yet")
+
+  T:_request_tick()  -- direct driver, outside any tick
+  lu.assertEquals(upstream_requests, 0, "T's own request does not go upstream")
+
+  local upstream_before = upstream_requests
+  local ticks_before = t_ticks
+  tree:flush()  -- tick 2: rollback runs the cleanup -> schedules E
+  lu.assertEquals(upstream_requests, upstream_before,
+    "rollback-phase schedule must not re-request upstream")
+  lu.assertEquals(t_ticks, ticks_before + 1,
+    "T ticks exactly once: the schedule was absorbed")
+  lu.assertEquals(e_ticks, 1, "E ticked by the absorbing pass")
+
+  tree:dispose()
+end
+
+-- #34: tick_next() must still reject calls outside an on_tick callback
+-- (its guard moved from _is_ticking to _in_on_tick when the ticking
+-- window widened).
+function TestTicker.test_tick_next_outside_on_tick_still_errors()
+  local T
+  local TE = Epoch.extend("TE", {
+    init = function()
+      return function() end
+    end,
+  })
+  local ProbeTicker = Ticker.extend("ProbeTicker", {
+    bootstrap = function(_, s)
+      s:on_tick(function(ctx)
+        ctx:tick_next()
+      end)
+      return TE.new()
+    end,
+  })
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      T = s:call(ProbeTicker.new())
+    end,
+  })
+
+  local tree = SpokeTree.spawn_manual(Root.new())
+  lu.assertError(function()
+    T:tick_next()
+  end)
+  tree:dispose()
+end

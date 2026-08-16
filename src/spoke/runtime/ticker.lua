@@ -54,6 +54,7 @@ function Ticker:init(builder)
   self._on_tick = {}
   self._paused = false
   self._is_ticking = false
+  self._in_on_tick = false
   self._bootstrap_active = true
   local ticker_builder = setmetatable({
     _builder = builder,
@@ -78,7 +79,10 @@ function Ticker:init(builder)
       return
     end
     self._did_continue = false
-    self._is_ticking = true
+    -- _is_ticking is set by Epoch:_tick for the whole tick frame (upstream
+    -- isTicking), so rollback-phase schedules are absorbed by this pass;
+    -- _in_on_tick guards tick_next()'s "must be inside on_tick" rule.
+    self._in_on_tick = true
     local callbacks = self._on_tick
     local tick_ok, tick_error = xpcall(function()
       for _, callback in ipairs(callbacks) do
@@ -95,7 +99,7 @@ function Ticker:init(builder)
     end, function(error_value)
       return error_value
     end)
-    self._is_ticking = false
+    self._in_on_tick = false
     if not tick_ok then
       error(tick_error, 0)
     end
@@ -155,7 +159,7 @@ function Ticker:peek_next()
 end
 
 function Ticker:tick_next()
-  if not self._is_ticking then
+  if not self._in_on_tick then
     error("tick_next() must be called from within an on_tick block", 2)
   end
   if not self:has_pending() then

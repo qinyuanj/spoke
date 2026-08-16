@@ -435,6 +435,12 @@ function Epoch:_tick()
     return
   end
   self._is_pending = false
+  if self._is_ticker then
+    -- Upstream isTicking spans the whole Tick frame, including the rollback
+    -- cleanup at the top; schedules made there must not re-request upstream
+    -- (the current pass absorbs them).
+    self._is_ticking = true
+  end
   self._frame_depth = self._frame_depth + 1
   local frame = SpokeRuntime.push({
     type = "Tick",
@@ -450,6 +456,9 @@ function Epoch:_tick()
     end
   end, identity_error)
   builder._active = false
+  if self._is_ticker then
+    self._is_ticking = false
+  end
   self._frame_depth = self._frame_depth - 1
   if not ok then
     self.fault = wrap_fault(self, "Tick", result)
