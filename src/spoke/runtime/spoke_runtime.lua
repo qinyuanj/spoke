@@ -111,15 +111,6 @@ function SpokeRuntime.current_handle()
   }, Handle)
 end
 
-function SpokeRuntime.defer_current(fn)
-  local handle = SpokeRuntime.current_handle()
-  if handle then
-    handle:on_pop_self(fn)
-  else
-    fn()
-  end
-end
-
 function Handle:is_alive()
   local runtime = self._runtime
   local aux = runtime._frame_aux[self._index]
