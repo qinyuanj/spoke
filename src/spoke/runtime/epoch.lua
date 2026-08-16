@@ -223,13 +223,15 @@ function Builder:log(message)
     local found, logger = log_s:try_import("logger")
     local text = tostring(message) .. "\n\n"
       .. SpokeIntrospect.tree_trace(SpokeRuntime.snapshot_frames())
-    if found and type(logger) == "table" and type(logger.log) == "function" then
-      pcall(function()
+    pcall(function()
+      if found and type(logger) == "table" and type(logger.log) == "function" then
         logger:log(text)
-      end)
-    else
-      Epoch._log(text)
-    end
+      else
+        Epoch._log(text)
+      end
+    end)
+    -- Intentionally swallow logger errors on both paths: a failing logger must
+    -- not fault the epoch that merely emitted a structural log record.
     return nil
   end))
 end

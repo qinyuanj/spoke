@@ -162,8 +162,10 @@ The following rules apply to all attachment methods:
   export.
 - `try_import` returns `false, nil` when no value is found. `import` raises when no value is
   found.
-- `log` records a log attachment, preserving its position in the execution tree, and uses the
-  current logger or the default `SpokeError` logger.
+- `log` mounts a persistent structural `LambdaEpoch` child named `Log: <message>` via `call`;
+  that child imports a `logger` service if present (otherwise falls back to the module-level
+  `SpokeError.log` default path), emits `<message>` plus the current
+  `SpokeIntrospect.tree_trace`, and logger errors are swallowed.
 
 The `ports` object is the safe, capturable part of a builder:
 
@@ -459,8 +461,12 @@ or subscribers still run. They do not automatically fault a tree.
 
 Upstream's `ReadOnlyList` and `SpokePool` are **not ported**. `SpokeIntrospect` is ported
 (`src.spoke.runtime.spoke_introspect`): it exposes `get_children(epoch, store)`,
-`get_parent(epoch)`, `frame_trace(frames)`, and `tree_trace(frames)` — the rendering used by
-`Builder:log`'s structural log nodes. The underlying hooks exist on every epoch as
+`get_parent(epoch)`, `stack_trace(frames)`, and `tree_trace(frames)`; `frame_trace` is kept as a
+compatibility alias of `stack_trace`. `stack_trace` renders 0-based, right-aligned numbered frame
+lines; `tree_trace` emits both trace headers plus a four-space-indented tree, labels frame epochs
+with their frame indices and faulted epochs with `[Faulted: ...]`, and replaces trees over 50
+nodes with `(tree too large to display - N nodes)`. The rendering is used by `Builder:log`'s
+structural log nodes and `SpokeException:__tostring`. The underlying hooks exist on every epoch as
 `_get_children(store)` and `_get_parent()`; `SpokeRuntime.snapshot_frames()` gives the frame
 snapshot. Pooling is optional until a concrete performance requirement exists (ADR 0003). If
 pooling is ever revisited, the known hottest allocation points are: the per-tick

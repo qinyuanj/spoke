@@ -184,7 +184,61 @@ function TestEffectBuilder.test_log_forwards_to_default_logger()
   lu.assertStrContains(logged[1], "hello from effect")
   lu.assertStrContains(logged[1], "Log: hello from effect")
   lu.assertStrContains(logged[1], "SpokeTree")
+  lu.assertStrContains(logged[1], "<------------ Spoke Frame Trace ------------>")
+  lu.assertStrContains(logged[1], "<------------ Spoke Tree Trace ------------>")
+  lu.assertStrContains(logged[1], "0: Bootstrap")
   tree:dispose()
+end
+
+function TestEffectBuilder.test_log_forwards_to_service_logger()
+  local captured = {}
+  local logger = {
+    log = function(_, text)
+      captured[#captured + 1] = text
+    end,
+  }
+
+  local tree = SpokeTree.spawn("Logged", TestEffect.new("e", function(s)
+    s:log("svc log")
+  end), { logger = logger })
+
+  lu.assertEquals(#captured, 1)
+  lu.assertStrContains(captured[1], "<------------ Spoke Frame Trace ------------>")
+  lu.assertStrContains(captured[1], "<------------ Spoke Tree Trace ------------>")
+  lu.assertStrContains(captured[1], "Log: svc log")
+  tree:dispose()
+end
+
+function TestEffectBuilder.test_log_swallows_errors_from_both_logger_paths()
+  local previous_log = SpokeError.log
+
+  local service_ok, service_tree = pcall(SpokeTree.spawn, "Logged",
+    TestEffect.new("e", function(s)
+      s:log("svc boom")
+    end), {
+      logger = {
+        log = function()
+          error("service-logger-boom")
+        end,
+      },
+    })
+  SpokeError.log = previous_log
+  lu.assertTrue(service_ok)
+  lu.assertNotNil(service_tree)
+  lu.assertNil(service_tree.fault)
+  service_tree:dispose()
+
+  SpokeError.log = function()
+    error("default-logger-boom")
+  end
+  local default_ok, default_tree = pcall(SpokeTree.spawn, TestEffect.new("e", function(s)
+    s:log("default boom")
+  end))
+  SpokeError.log = previous_log
+  lu.assertTrue(default_ok)
+  lu.assertNotNil(default_tree)
+  lu.assertNil(default_tree.fault)
+  default_tree:dispose()
 end
 
 -- #35: s:log mounts a LambdaEpoch child so the log is a visible structural

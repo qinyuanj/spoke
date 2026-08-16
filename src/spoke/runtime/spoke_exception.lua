@@ -1,3 +1,5 @@
+local SpokeIntrospect = require("src.spoke.runtime.spoke_introspect")
+
 local SpokeException = {}
 SpokeException.__index = SpokeException
 
@@ -29,14 +31,8 @@ function SpokeException.is(value)
 end
 
 function SpokeException:__tostring()
-  local cause = tostring(self.cause)
-  local frames = {}
-  for index, frame in ipairs(self.stack_snapshot or {}) do
-    frames[index] = tostring(frame.type or frame.phase or "Frame")
-      .. " " .. tostring(frame.epoch or "<unknown>")
-  end
-  local trace = #frames > 0 and ("\n" .. table.concat(frames, "\n")) or ""
-  return self.message .. trace .. "\n" .. cause
+  return SpokeIntrospect.tree_trace(self.stack_snapshot or {})
+    .. "\n" .. tostring(self.cause)
 end
 
 return SpokeException
