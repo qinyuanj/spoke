@@ -133,7 +133,11 @@ function Epoch:init()
   return nil
 end
 
-function Epoch:compare_to(other)
+-- Base comparison implementation, kept as a separate method so callers can
+-- reach epoch ordering through a colon call even when a subclass (SpokeTree)
+-- overrides compare_to with a scheduler-specific contract. Upstream tests
+-- express the same dispatch with `(epoch as Epoch).CompareTo(other)`.
+function Epoch:_compare_to(other)
   if self._tree ~= other._tree then
     if self._tree and type(self._tree.compare_to) == "function" then
       return self._tree:compare_to(other._tree)
@@ -144,6 +148,10 @@ function Epoch:compare_to(other)
     return self._tick_cursor:compare_to(other._tick_cursor)
   end
   return compare_cursors(self, other)
+end
+
+function Epoch:compare_to(other)
+  return self:_compare_to(other)
 end
 
 function Epoch:__tostring()

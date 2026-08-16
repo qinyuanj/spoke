@@ -1,5 +1,7 @@
 local lu = require("luaunit")
 local Epoch = require("src.spoke.runtime.epoch")
+local LambdaEpoch = require("src.spoke.runtime.lambda_epoch")
+local Effect = require("src.spoke.reactive.effect")
 local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
 local SpokeTree = require("src.spoke.runtime.spoke_tree")
 local State = require("src.spoke.reactive.state")
@@ -72,8 +74,10 @@ function TestSpokeRuntime.test_auto_trees_flush_in_creation_order_within_batch()
   b:dispose()
 end
 
--- #39: port of SpokeRuntimeTests.SpawnEager_OutranksSpawn_WhenSameBatch —
--- the eager tree (flush layer -1) flushes before the default tree (layer 0).
+-- #39/#46: port of SpokeRuntimeTests.SpawnEager_OutranksSpawn_WhenSameBatch —
+-- the eager tree (flush layer -1) must outrank the default tree even when the
+-- normal tree was created first in the same batch; creation order alone would
+-- produce E,N even if the eager layer priority regressed.
 function TestSpokeRuntime.test_eager_tree_flushes_before_normal_tree_in_same_batch()
   local log = {}
   local function make(label)
@@ -89,80 +93,75 @@ function TestSpokeRuntime.test_eager_tree_flushes_before_normal_tree_in_same_bat
 
   local eager, normal
   SpokeRuntime.batch(function()
-    eager = SpokeTree.spawn_eager(make("E"))
     normal = SpokeTree.spawn(make("N"))
+    eager = SpokeTree.spawn_eager(make("E"))
   end)
 
-  lu.assertEquals(log, { "E", "N" })
+  lu.assertEquals(log, { "E", "N" },
+    "eager layer must outrank the earlier-spawned normal tree in the same batch")
 
   eager:dispose()
   normal:dispose()
 end
 
--- #39: port of SpokeRuntimeTests.SpawnEager_EnablesWriteThenRead_ViaNestedFlush
--- — a default tree spawned after an eager tree in the same batch observes the
--- value the eager tree wrote during its own flush.
+-- #39/#46: port of SpokeRuntimeTests.SpawnEager_EnablesWriteThenRead_ViaNestedFlush.
+-- When the default tree mutates `src` during its tick, the eager tree that
+-- derives from `src` must flush NESTED (its layer -1 outranks layer 0) so the
+-- default tree can immediately read the fresh derived value in the same tick.
 function TestSpokeRuntime.test_eager_write_visible_to_later_normal_tree()
-  local shared = State.new(0)
-  local read_log = {}
-  local EagerRoot = Epoch.extend("EagerRoot", {
-    init = function()
-      return function()
-        shared:set(42)
-      end
-    end,
-  })
-  local NormalRoot = Epoch.extend("NormalRoot", {
-    init = function()
-      return function()
-        read_log[#read_log + 1] = shared:now()
-      end
-    end,
-  })
+  local src = State.new(0)
+  local derived = State.new(0)
+  local go = State.new(false)
+  local observed = -1
 
-  local eager, normal
-  SpokeRuntime.batch(function()
-    eager = SpokeTree.spawn_eager(EagerRoot.new())
-    normal = SpokeTree.spawn(NormalRoot.new())
-  end)
+  local eager = SpokeTree.spawn_eager(Effect.new("derive", function(s)
+    derived:set(s:d(src) * 2)
+  end))
+  local normal = SpokeTree.spawn(Effect.new("writer", function(s)
+    if s:d(go) then
+      src:set(5)
+      observed = derived:now()
+    end
+  end))
 
-  lu.assertEquals(read_log, { 42 },
-    "normal tree reads the value the eager tree wrote in the same batch")
+  go:set(true)
 
-  eager:dispose()
+  lu.assertEquals(observed, 10,
+    "eager tree must flush nested on src change so the writer reads fresh derived value")
+
   normal:dispose()
+  eager:dispose()
 end
 
--- #39: port of SpokeRuntimeTests.CompareTo_OrdersBySpawnOrder_WhileSpawnedTreeIsBoosted
--- — a tree spawned mid-pass at the current flush layer is boosted into the
--- same pass, and the boost expires (with a heap rebuild) once its bootstrap
--- frame pops, restoring layer ordering.
+-- #39/#46: port of SpokeRuntimeTests.CompareTo_OrdersBySpawnOrder_WhileSpawnedTreeIsBoosted.
+-- A nested-spawned tree receives a scoped scheduling boost so it flushes in
+-- the current pass, but that boost must not leak into Epoch ordering:
+-- SpokeTree overrides compare_to for the scheduler, so the assertion calls
+-- the base epoch-comparison seam `_compare_to`, the colon-call equivalent of
+-- upstream's `(inner as Epoch).CompareTo(main)`.
 function TestSpokeRuntime.test_boosted_tree_flushes_in_same_pass_and_boost_expires()
-  local log = {}
-  local B
-  local RootB = Epoch.extend("RootB", {
-    init = function()
-      return function()
-        log[#log + 1] = "B"
+  local inner = nil
+  local cmp_during_boost = 0
+  local main = nil
+  main = LambdaEpoch.new("Main", function(s)
+    return function()
+      if inner ~= nil then
+        return
       end
-    end,
-  })
-  local RootA = Epoch.extend("RootA", {
-    init = function()
-      return function()
-        log[#log + 1] = "A"
-        B = SpokeTree.new("B", RootB.new(), "Auto", 0)
-      end
-    end,
-  })
+      inner = SpokeTree.spawn("Inner", LambdaEpoch.new("InnerRoot", function(s)
+        return nil
+      end))
+      cmp_during_boost = inner:_compare_to(main)
+    end
+  end)
 
-  local A = SpokeTree.new("A", RootA.new(), "Auto", 0)
-  -- A's initial flush ticks RootA, which spawns B at the same layer while
-  -- the pass is active: B is boosted and joins the same pass.
-  lu.assertEquals(log, { "A", "B" })
-  lu.assertNil(SpokeRuntime._boosted_trees[B], "boost expired after bootstrap")
-  lu.assertNil(SpokeRuntime._boosted_trees[A])
+  local outer = SpokeTree.spawn("Outer", main)
 
-  A:dispose()
-  B:dispose()
+  lu.assertTrue(cmp_during_boost > 0,
+    "nested-spawned Inner must order after Outer while its scheduling boost is active")
+  lu.assertNil(SpokeRuntime._boosted_trees[inner], "boost expired after bootstrap")
+  lu.assertNil(SpokeRuntime._boosted_trees[outer])
+
+  outer:dispose()
+  inner:dispose()
 end
