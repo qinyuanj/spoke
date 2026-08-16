@@ -179,7 +179,35 @@ function TestEffectBuilder.test_log_forwards_to_default_logger()
   end))
   SpokeError.log = previous_log
 
-  lu.assertEquals(logged, { "hello from effect" })
+  -- #35: the log carries the tree trace and names the structural node.
+  lu.assertEquals(#logged, 1)
+  lu.assertStrContains(logged[1], "hello from effect")
+  lu.assertStrContains(logged[1], "Log: hello from effect")
+  lu.assertStrContains(logged[1], "SpokeTree")
+  tree:dispose()
+end
+
+-- #35: s:log mounts a LambdaEpoch child so the log is a visible structural
+-- node, and the child is rolled back with its owning tick.
+function TestEffectBuilder.test_log_mounts_structural_child_cleaned_up_on_rerun()
+  local state = State.new(0)
+  local SpokeIntrospect = require("src.spoke.runtime.spoke_introspect")
+  local captured
+
+  local tree = SpokeTree.spawn(TestEffect.new("e", function(s)
+    local _ = s:d(state)
+    s:log("tick log")
+    captured = SpokeIntrospect.get_children(s._s._owner)
+  end))
+
+  lu.assertEquals(#captured, 1)
+  lu.assertEquals(captured[1].name, "Log: tick log")
+
+  state:set(1)
+  local after_rerun = SpokeIntrospect.get_children(captured[1]._parent)
+  lu.assertEquals(#after_rerun, 1, "tick-time log child is rolled back and rebuilt")
+  lu.assertEquals(after_rerun[1].name, "Log: tick log")
+
   tree:dispose()
 end
 

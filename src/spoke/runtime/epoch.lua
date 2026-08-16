@@ -213,18 +213,25 @@ end
 
 function Builder:log(message)
   assert_active(self)
-  self._owner._attachments[#self._owner._attachments + 1] = {
-    kind = "log",
-    value = message,
-  }
-  local found, logger = self:try_import("logger")
-  if found and type(logger) == "table" and type(logger.log) == "function" then
-    pcall(function()
-      logger:log(message)
-    end)
-  else
-    Epoch._log(message)
-  end
+  -- Port of upstream EpochBuilder.Log: mount a LambdaEpoch child so the log
+  -- is a visible structural node in the tree, and emit the message together
+  -- with the current tree trace (SpokeIntrospect). Required lazily:
+  -- LambdaEpoch extends Epoch, so requiring it at load time would cycle.
+  local LambdaEpoch = require("src.spoke.runtime.lambda_epoch")
+  local SpokeIntrospect = require("src.spoke.runtime.spoke_introspect")
+  self:call(LambdaEpoch.new("Log: " .. tostring(message), function(log_s)
+    local found, logger = log_s:try_import("logger")
+    local text = tostring(message) .. "\n\n"
+      .. SpokeIntrospect.tree_trace(SpokeRuntime.snapshot_frames())
+    if found and type(logger) == "table" and type(logger.log) == "function" then
+      pcall(function()
+        logger:log(text)
+      end)
+    else
+      Epoch._log(text)
+    end
+    return nil
+  end))
 end
 
 function Ports:request_tick()

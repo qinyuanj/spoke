@@ -66,11 +66,11 @@ spoke.EffectBuilder
 ```
 
 `SpokeRuntime`, `EpochBuilder`, `TickerBuilder`, `MemoBuilder`, `Computation`,
-`PackedTreeCoords`, `Heap`, `SpokeException`, and logger/error helpers remain
-available through deep requires for the runtime and advanced integrations, but
-are not part of the facade's stable beginner surface. Upstream `SpokePool`,
-`ReadOnlyList`, and `SpokeIntrospect` exist but are **not ported** in spoke-lua
-(see §4.5 for the introspection hooks that tooling can use instead).
+`PackedTreeCoords`, `Heap`, `SpokeException`, `SpokeIntrospect`, and
+logger/error helpers remain available through deep requires for the runtime
+and advanced integrations, but are not part of the facade's stable beginner
+surface. Upstream `SpokePool` and `ReadOnlyList` exist but are **not ported**
+in spoke-lua (see §4.5).
 
 ### 2.2 Lua values in place of C# types
 
@@ -455,11 +455,13 @@ or subscribers still run. They do not automatically fault a tree.
 
 ### 4.5 Introspection and allocation helpers
 
-Upstream's `SpokeIntrospect`, `ReadOnlyList`, and `SpokePool` are **not ported**. The
-introspection hooks they would wrap exist on every epoch as `_get_children(store)` and
-`_get_parent()` (deep-require `Epoch` and call them directly); `SpokeRuntime.snapshot_frames()`
-gives the frame trace. Pooling is optional until a concrete performance requirement exists
-(ADR 0003). If pooling is ever revisited, the known hottest allocation points are: the per-tick
+Upstream's `ReadOnlyList` and `SpokePool` are **not ported**. `SpokeIntrospect` is ported
+(`src.spoke.runtime.spoke_introspect`): it exposes `get_children(epoch, store)`,
+`get_parent(epoch)`, `frame_trace(frames)`, and `tree_trace(frames)` — the rendering used by
+`Builder:log`'s structural log nodes. The underlying hooks exist on every epoch as
+`_get_children(store)` and `_get_parent()`; `SpokeRuntime.snapshot_frames()` gives the frame
+snapshot. Pooling is optional until a concrete performance requirement exists (ADR 0003). If
+pooling is ever revisited, the known hottest allocation points are: the per-tick
 `LambdaEpoch` subtree rebuilt when an Effect block returns a signal; `SpokeHandle` tables (one
 per subscribe/use); the per-tick builder tables (`EffectBuilder`/`MemoBuilder`/`Epoch.Builder`/
 `TickContext`); Epoch attachment records; and `Trigger`'s dispatch list. Core objects (Epoch,
