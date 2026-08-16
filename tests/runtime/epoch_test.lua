@@ -666,3 +666,89 @@ function TestEpoch.test_init_non_function_return_faults_at_attach()
   lu.assertStrContains(root.fault.cause, "tick function or nil")
   lu.assertStrContains(root.fault.cause, "boolean")
 end
+
+-- #41: an epoch attached while already attached to a live parent must fault
+-- the tree with a wrapped SpokeException (upstream
+-- Call_AlreadyAttachedEpoch_FaultsTheTree).
+function TestEpoch.test_attaching_to_two_live_parents_faults_the_tree()
+  local child = Epoch.extend("Child", {}).new()
+  local first_root = Epoch.extend("FirstRoot", {
+    init = function(_, s)
+      s:call(child)
+    end,
+  }).new()
+  local root = attach_root(first_root)
+
+  local second_root = Epoch.extend("SecondRoot", {
+    init = function(_, s)
+      s:call(child)
+    end,
+  }).new()
+  local ok = pcall(function()
+    attach_root(second_root)
+  end)
+
+  lu.assertFalse(ok)
+  lu.assertTrue(SpokeException.is(second_root.fault))
+  lu.assertStrContains(tostring(second_root.fault), "already attached")
+
+  root:detach()
+  lu.assertTrue(root.is_detached)
+end
+
+-- #41: import must walk up multiple levels through export-less nodes
+-- (upstream Import_WalksUp_ToAncestor); an import that only searched the
+-- immediate parent would fail here.
+function TestEpoch.test_import_walks_up_multiple_levels_through_exportless_nodes()
+  local imported = nil
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      s:export("service", "deep")
+      s:call(Epoch.extend("Middle", {
+        init = function(_, middle_s)
+          -- no export on this node
+          middle_s:call(Epoch.extend("Leaf", {
+            init = function(_, leaf_s)
+              imported = leaf_s:import("service")
+            end,
+          }).new())
+        end,
+      }).new())
+    end,
+  })
+
+  attach_root(Root.new())
+
+  lu.assertEquals(imported, "deep")
+end
+
+-- #41: a throwing `use` resource dispose is swallowed and subsequent
+-- cleanups still run (upstream DisposeException_IsSwallowed_AndSubsequentCleanupsStillRun).
+function TestEpoch.test_dispose_error_is_swallowed_and_later_cleanups_still_run()
+  local cleaned = false
+  local previous_logger = Epoch._log_error
+  local logged = 0
+  Epoch._log_error = function()
+    logged = logged + 1
+  end
+
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      s:use({
+        dispose = function()
+          error("dispose-boom")
+        end,
+      })
+      s:on_cleanup(function()
+        cleaned = true
+      end)
+    end,
+  })
+
+  local root = attach_root(Root.new())
+  root:detach()
+  Epoch._log_error = previous_logger
+
+  lu.assertTrue(cleaned)
+  lu.assertEquals(logged, 1)
+end

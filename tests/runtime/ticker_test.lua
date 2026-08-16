@@ -201,6 +201,32 @@ function TestTicker.test_pending_order_survives_packed_depth_and_width_overflow(
   lu.assertEquals(deep_events[1], 23)
   lu.assertEquals(deep_events[24], 0)
 
+  -- #41: scrambled re-arm beyond packed depth still drains in coordinate
+  -- order (upstream Ticker_TicksPending_InTreeCoordOrder_BeyondPackedDepth).
+  local seed = 7
+  local function rand(n)
+    seed = (1103515245 * seed + 12345) % 2147483648
+    return seed % n
+  end
+  local order = {}
+  for level = 23, 0, -1 do
+    order[#order + 1] = level
+  end
+  for i = #order, 2, -1 do
+    local j = 1 + rand(i)
+    order[i], order[j] = order[j], order[i]
+  end
+  for _, level in ipairs(order) do
+    deep_ports[level]:request_tick()
+  end
+  deep_events = {}
+  deep_tree:flush()
+  local expected = {}
+  for level = 23, 0, -1 do
+    expected[#expected + 1] = level
+  end
+  lu.assertEquals(deep_events, expected)
+
   local wide_events = {}
   local Child = Epoch.extend("Child", {
     constructor = function(self, index)
