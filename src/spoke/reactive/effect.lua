@@ -23,6 +23,10 @@ local Effect = Computation.extend("Effect", {
     -- Output state for the signal-producing form. Side-effect effects simply
     -- leave this at nil; the same state is reused across reruns.
     self._output_state = State.new()
+    -- Whether any run has produced a signal. Once true, later runs that stop
+    -- producing a signal must clear the mirrored value (upstream Effect<T>
+    -- resets to default when the block returns null).
+    self._was_signal = false
   end,
 
   on_run = function(self, s)
@@ -34,23 +38,30 @@ local Effect = Computation.extend("Effect", {
 
     local result_is_signal = is_signal(result)
     if result_is_signal then
+      -- Mirror the signal's current value through the output state. This is
+      -- done in a child epoch so downstream observers see a stable update
+      -- order matching upstream's deferred initializer.
       builder:subscribe(result, function(value)
         self._output_state:set(value)
       end)
-    end
-
-    -- Mirror the signal's current value through the output state. This is done
-    -- in a child epoch so that downstream observers see a stable update order
-    -- matching upstream's deferred initializer.
-    builder:call(LambdaEpoch.new("Deferred Initializer", function()
-      return function()
-        if result_is_signal then
+      builder:call(LambdaEpoch.new("Deferred Initializer", function()
+        return function()
           self._output_state:set(result:now())
-        else
+        end
+      end))
+    elseif self._was_signal then
+      -- The block stopped returning a signal: clear the mirrored value so
+      -- downstream observers reset, matching upstream Effect<T> when the
+      -- block returns null.
+      builder:call(LambdaEpoch.new("Deferred Initializer", function()
+        return function()
           self._output_state:set(nil)
         end
-      end
-    end))
+      end))
+    end
+    -- Pure side-effect path (never produced a signal): nothing allocated and
+    -- no output_state notification, per ADR 0003 allocation notes.
+    self._was_signal = self._was_signal or result_is_signal
   end,
 })
 

@@ -472,5 +472,26 @@ end
 -- The eggy host shares one global env across scripts; a leaked helper could
 -- be overwritten by (or mislead autocomplete for) unrelated scripts.
 function TestEffect.test_is_signal_helper_not_leaked_to_global()
-  lu.assertNil(_G.is_signal)
+  lu.assertNil(rawget(_G, "is_signal"))
+end
+
+-- #28: signal-returning effects still mirror the signal's current value
+-- through now() (regression for the deferred-initializer skip on the
+-- non-signal path).
+function TestEffect.test_signal_effect_now_tracks_signal_value()
+  local source = State.new(5)
+  local effect
+
+  local tree = SpokeTree.spawn(Effect.new("root", function(s)
+    effect = s:effect(function()
+      return source
+    end)
+  end))
+
+  lu.assertEquals(effect:now(), 5)
+
+  source:set(9)
+  lu.assertEquals(effect:now(), 9)
+
+  tree:dispose()
 end
