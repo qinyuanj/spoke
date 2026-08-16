@@ -350,7 +350,13 @@ function Epoch:_attach(parent, index, ticker, services, tree)
         value = services[key],
       }
     end
-    return self:init(builder)
+    local init_result = self:init(builder)
+    if init_result ~= nil and type(init_result) ~= "function" then
+      -- Fail fast at attach time instead of surfacing as an obscure
+      -- "attempt to call" error on the first tick.
+      error("Epoch init must return a tick function or nil, got " .. type(init_result), 0)
+    end
+    return init_result
   end, identity_error)
   builder._active = false
   self._frame_depth = self._frame_depth - 1

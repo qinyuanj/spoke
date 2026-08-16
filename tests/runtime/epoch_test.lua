@@ -645,3 +645,24 @@ function TestEpoch.test_detached_epoch_cannot_be_attached_again()
 
   lu.assertFalse(ok)
 end
+
+-- #36: an init that returns a non-function, non-nil value faults at attach
+-- time with a clear type message, instead of surfacing as an obscure
+-- "attempt to call" error on the first tick.
+function TestEpoch.test_init_non_function_return_faults_at_attach()
+  local Root = Epoch.extend("Root", {
+    init = function()
+      return true
+    end,
+  })
+  local root = Root.new()
+
+  local ok = pcall(function()
+    attach_root(root)
+  end)
+
+  lu.assertFalse(ok)
+  lu.assertTrue(SpokeException.is(root.fault))
+  lu.assertStrContains(root.fault.cause, "tick function or nil")
+  lu.assertStrContains(root.fault.cause, "boolean")
+end
