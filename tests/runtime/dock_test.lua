@@ -3,6 +3,8 @@ local Dock = require("src.spoke.runtime.dock")
 local LambdaEpoch = require("src.spoke.runtime.lambda_epoch")
 local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
 local SpokeTree = require("src.spoke.runtime.spoke_tree")
+local State = require("src.spoke.reactive.state")
+local Trigger = require("src.spoke.reactive.trigger")
 
 TestDock = {}
 
@@ -423,4 +425,69 @@ function TestDock.test_refresh_coords_compacts_nested_dock_children()
     "relative order preserved after compaction")
 
   tree:dispose()
+end
+
+-- #37: DockExtensions port — keyed effects with EffectBuilder-style argument
+-- shapes, key reuse replacing the previous effect, triggers passing through,
+-- and child effects cleaned up when the dock detaches.
+function TestDock.test_effect_reuse_detaches_previous_and_triggers_pass_through()
+  local state = State.new(0)
+  local trigger = Trigger.new()
+  local runs = 0
+  local cleanups = 0
+  local dock
+
+  local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+    dock = s:call(Dock.new())
+    return nil
+  end))
+
+  dock:effect("k", function(s2)
+    runs = runs + 1
+    local _ = s2:d(state)
+    s2:on_cleanup(function()
+      cleanups = cleanups + 1
+    end)
+  end, trigger)
+
+  tree:flush()
+  lu.assertEquals(runs, 1)
+
+  trigger:invoke()
+  tree:flush()
+  lu.assertEquals(runs, 2, "static trigger passes through to the effect")
+  lu.assertEquals(cleanups, 1, "rerun rollback cleaned the tick attachments")
+
+  dock:effect("k", function(s2)
+    local _ = s2:d(state)
+  end)
+  lu.assertEquals(cleanups, 2, "reusing the key detaches the old effect")
+
+  state:set(1)
+  tree:flush()
+  lu.assertEquals(runs, 2, "old effect no longer reruns")
+
+  tree:dispose()
+end
+
+function TestDock.test_effect_named_form_and_dock_detach_cleanup()
+  local cleanups = 0
+  local dock
+
+  local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+    dock = s:call(Dock.new())
+    return nil
+  end))
+
+  dock:effect("k", "named", function(s2)
+    s2:on_cleanup(function()
+      cleanups = cleanups + 1
+    end)
+  end)
+
+  tree:flush()
+  lu.assertEquals(cleanups, 0)
+
+  tree:dispose()
+  lu.assertEquals(cleanups, 1, "dock detach cleans up its child effects")
 end

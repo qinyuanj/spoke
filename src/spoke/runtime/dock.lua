@@ -77,6 +77,26 @@ local Dock = Epoch.extend("Dock", {
     return result
   end,
 
+  -- Port of upstream DockExtensions.Dock.Effect: attach a keyed Effect whose
+  -- lifetime follows the Dock slot; calling under an existing key detaches the
+  -- previous effect first (via call -> drop). Argument shapes match
+  -- EffectBuilder:effect: (key, block [, triggers]) or
+  -- (key, name, block [, triggers]), with triggers as varargs or one array.
+  -- The reactive modules are required lazily to avoid a require cycle
+  -- (effect_builder requires dock).
+  effect = function(self, a, b, ...)
+    if type(a) ~= "string" or a == "" then
+      error("Dock keys must be non-empty strings", 2)
+    end
+    local Effect = require("src.spoke.reactive.effect")
+    local collect_triggers = require("src.spoke.reactive.computation")._collect_triggers
+    if type(b) == "string" then
+      local block = ...
+      return self:call(a, Effect.new(b, block, collect_triggers(select(2, ...))))
+    end
+    return self:call(a, Effect.new(b, collect_triggers(...)))
+  end,
+
   drop = function(self, key)
     if type(key) ~= "string" then
       return

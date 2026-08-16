@@ -349,10 +349,15 @@ Dock.new()
 Dock.new(name)
 dock:call(key, epoch) -> epoch
 dock:drop(key)
+dock:effect(key, block [, triggers]) -> effect
+dock:effect(key, name, block [, triggers]) -> effect
 ```
 
 Dock keys are strings, matching Export/Import keys. `call` and `drop` are valid outside an Init
-or Tick builder window.
+or Tick builder window. `effect` is the port of upstream `DockExtensions.Dock.Effect`: it
+attaches a keyed `Effect` whose lifetime follows the Dock slot. Argument shapes match
+`EffectBuilder:effect` (optional leading name; trailing triggers as varargs or one array);
+calling under an existing key detaches the previous effect first.
 
 Calling an existing key first detaches the old child, then attaches the new child. Dropping a
 missing key is a no-op. A child is attached immediately, owns its own lifecycle, and becomes a
@@ -553,6 +558,9 @@ s:dock([name]) -> dock
 The builder delegates the full Epoch attachment contract. `subscribe` subscribes and owns the
 returned handle for the current effect run. Child effects, memos, reactions, phases, and Docks
 are attached children and therefore are rebuilt and cleaned up with their owning block.
+
+The same `(block [, triggers])` / `(name, block [, triggers])` shapes apply to `Dock:effect`
+(§3.8), the port of upstream `DockExtensions`.
 
 The builder is sealed outside the active block. Asynchronous code that needs to attach keyed
 children must capture a Dock during the valid window and call `dock:call` later.
