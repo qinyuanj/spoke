@@ -673,6 +673,8 @@ The following scenarios are normative:
 | Auto integration | Synchronous runtime scheduling | Same synchronous scheduling, no host callback | Preserves upstream ordering and keeps the core host-independent |
 | Signal Effect generic | `Effect<T>` separate from `Effect` | One `Effect` table with optional signal-producing result | Lua does not need a generic type split |
 | Memo/State initial value | `default(T)` (e.g. `false` for `bool`); first computed `default` compares equal and does **not** notify | `nil` initial value; first computed value is a `nil -> value` transition and **does** notify once | `nil` is the natural Lua "no value yet" placeholder; downstream sees at most one extra no-op rerun |
+| Services export order | Dictionary/IEnumerable enumeration order | Service keys are sorted lexicographically in `Epoch:_attach` before export | Lua tables have unique keys but no stable enumeration order; duplicates are impossible, so the difference is usually unobservable, but it is recorded explicitly |
+| Error swallowing | Handle.Dispose in Kind.Handle runs without try/catch and logger exceptions fault the owning epoch | `Epoch:_detach_from` pcall-wraps cleanup, call, use, and handle teardown; `Builder:log` pcall-wraps logger calls on both the service and default paths | Deliberately more defensive: cleanup and logging errors must not crash or fault a tree; silent deviation is recorded |
 | Manifest | No requirement in upstream Spoke | No `mutate4lua-manifest` block | Explicit map decision; repository tooling does not require it |
 
 The default host integration is an Auto tree per panel / entity / manager: host event
@@ -707,17 +709,20 @@ The test suite must port the relevant upstream tests, including the following mi
   lexical string-key imports, services, captured-builder errors, and fault wrapping.
 - Coordinates: DFS order, hi/lo seam, unsigned high-bit comparison, 16-layer capacity, Invalid,
   depth and width fallback, and Dock reindexing.
-- Ticker/Tree: minimum pending coordinate, pause/resume, manual one-step versus flush, auto inline
-  flush, re-entrancy rejection, tree and runtime oscillation guards, nested trees, and disposal
-  deferral.
+- Ticker/Tree: minimum pending coordinate under chaotic scheduling (ticker_test.lua, #40),
+  pause/resume, manual one-step versus flush, auto inline flush, re-entrancy rejection, tree and
+  runtime oscillation guards, nested trees, and disposal deferral.
 - Dock: attach/drop/replace, missing-key no-op, self-drop, reverse teardown, churn over 255 slots,
   nested Dock coordinate refresh, and call-while-detaching rejection.
 - Trigger/State: payload/no-payload subscribers, handle and callback unsubscription, snapshot
   dispatch, tombstones, FIFO re-entry, subscriber error isolation, equality suppression, and
-  batched notifications.
+  batched notifications (trigger_test.lua, #38).
 - Computation/Reactive: static and dynamic dependencies, changed read order, stale dependency
   suppression, duplicate reads, Effect cleanup, Reaction initial skip, Memo propagation and
   equality suppression, signal-producing Effect, and Phase mount/unmount behavior.
+
+The two §8 groups flagged as gaps in #32 are now covered: batched notifications (#38) and
+minimum pending coordinate under chaotic scheduling (#40), in the files named above.
 
 Tests must run with ordinary Lua 5.4 and LuaUnit only. They must not require Eggy globals or the
 upstream C# project at test runtime.
