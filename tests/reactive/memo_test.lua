@@ -292,3 +292,11 @@ function TestMemo.test_direct_constructor_with_multiple_static_triggers()
 
   tree:dispose()
 end
+
+-- #42: upstream Memo tolerates a null selector as a no-op; a nil-selector
+-- memo must construct, run, and expose nil without error.
+function TestMemo.test_nil_selector_memo_is_a_noop()
+  local tree = SpokeTree.spawn(Memo.new("nil-selector", nil))
+  lu.assertNil(tree.fault)
+  tree:dispose()
+end

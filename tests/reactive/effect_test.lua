@@ -495,3 +495,11 @@ function TestEffect.test_signal_effect_now_tracks_signal_value()
 
   tree:dispose()
 end
+
+-- #42: upstream Effect tolerates a null block as a no-op; a nil-block
+-- effect must construct and run without error.
+function TestEffect.test_nil_block_effect_is_a_noop()
+  local tree = SpokeTree.spawn(Effect.new("nil-block", nil))
+  lu.assertNil(tree.fault)
+  tree:dispose()
+end

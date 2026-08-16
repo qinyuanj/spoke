@@ -15,7 +15,7 @@ end
 -- the Effect mirrors that signal's current value through now/subscribe/unsubscribe.
 local Effect = Computation.extend("Effect", {
   constructor = function(self, block, triggers)
-    if type(block) ~= "function" then
+    if block ~= nil and type(block) ~= "function" then
       error("Effect.new expects a block function", 2)
     end
     Computation.constructor(self, triggers)
@@ -30,6 +30,10 @@ local Effect = Computation.extend("Effect", {
   end,
 
   on_run = function(self, s)
+    if self._block == nil then
+      -- Upstream Effect tolerates a null block as a no-op.
+      return
+    end
     local builder = EffectBuilder.new(function(signal)
       self:_add_dynamic_trigger(signal)
     end, s)

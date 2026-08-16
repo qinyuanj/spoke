@@ -13,7 +13,7 @@ local collect_triggers = Computation._collect_triggers
 -- internal State so equal recomputed values do not notify downstream.
 local Memo = Computation.extend("Memo", {
   constructor = function(self, selector, ...)
-    if type(selector) ~= "function" then
+    if selector ~= nil and type(selector) ~= "function" then
       error("Memo selector must be a function", 2)
     end
     local triggers = collect_triggers(...)
