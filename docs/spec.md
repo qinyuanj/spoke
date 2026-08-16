@@ -66,9 +66,11 @@ spoke.EffectBuilder
 ```
 
 `SpokeRuntime`, `EpochBuilder`, `TickerBuilder`, `MemoBuilder`, `Computation`,
-`PackedTreeCoords`, `Heap`, `SpokePool`, `ReadOnlyList`, `SpokeException`,
-`SpokeIntrospect`, and logger/error helpers remain available through deep requires for the
-runtime and advanced integrations, but are not part of the facade's stable beginner surface.
+`PackedTreeCoords`, `Heap`, `SpokeException`, and logger/error helpers remain
+available through deep requires for the runtime and advanced integrations, but
+are not part of the facade's stable beginner surface. Upstream `SpokePool`,
+`ReadOnlyList`, and `SpokeIntrospect` exist but are **not ported** in spoke-lua
+(see §4.5 for the introspection hooks that tooling can use instead).
 
 ### 2.2 Lua values in place of C# types
 
@@ -122,6 +124,14 @@ epoch are ignored.
 
 The observable fields `name`, `is_detached`, and `fault` are read-only by convention. The
 canonical comparison method is `epoch:compare_to(other)`.
+
+`epoch:detach()` is a public spoke-lua extension: upstream C# exposes detach only through the
+internal `Epoch.Friend` interface (via `SpokeTree.Dispose`, `Dock.Drop`, or parent rollback).
+In spoke-lua it is idempotent (calling on an already-detached or never-attached epoch is a
+no-op), defers the actual disposal to the end of the current frame when called from inside one
+(`_detach_requested` is resolved when the frame pops), and leaves a stale record in the
+parent's attachment list that the parent's rollback skips (child detach is a no-op by then).
+`SpokeTree:dispose()` and `Dock:drop` are built on it.
 
 ### 3.2 Epoch attachment builder
 
@@ -440,15 +450,15 @@ or subscribers still run. They do not automatically fault a tree.
 
 ### 4.5 Introspection and allocation helpers
 
-`SpokeIntrospect` exposes `get_children(epoch, store)` and `get_parent(epoch)` for tooling.
-`ReadOnlyList` is a read-only view/snapshot helper. `SpokePool` is a resettable object pool.
-Their presence must not change observable behavior. Pooling is optional until a concrete
-performance requirement exists (ADR 0003). If pooling is ever revisited, the known hottest
-allocation points are: the per-tick `LambdaEpoch` subtree rebuilt when an Effect block returns
-a signal; `SpokeHandle` tables (one per subscribe/use); the per-tick builder tables
-(`EffectBuilder`/`MemoBuilder`/`Epoch.Builder`/`TickContext`); Epoch attachment records; and
-`Trigger`'s dispatch list. Core objects (Epoch, State, Trigger) should not be pooled — upstream
-does not pool them either.
+Upstream's `SpokeIntrospect`, `ReadOnlyList`, and `SpokePool` are **not ported**. The
+introspection hooks they would wrap exist on every epoch as `_get_children(store)` and
+`_get_parent()` (deep-require `Epoch` and call them directly); `SpokeRuntime.snapshot_frames()`
+gives the frame trace. Pooling is optional until a concrete performance requirement exists
+(ADR 0003). If pooling is ever revisited, the known hottest allocation points are: the per-tick
+`LambdaEpoch` subtree rebuilt when an Effect block returns a signal; `SpokeHandle` tables (one
+per subscribe/use); the per-tick builder tables (`EffectBuilder`/`MemoBuilder`/`Epoch.Builder`/
+`TickContext`); Epoch attachment records; and `Trigger`'s dispatch list. Core objects (Epoch,
+State, Trigger) should not be pooled — upstream does not pool them either.
 
 ## 5. Reactive Model
 
@@ -626,8 +636,12 @@ The following scenarios are normative:
 6. A Trigger subscriber that invokes the same Trigger queues the second event rather than
    recursing through the subscriber list.
 7. A subscriber that throws does not suppress later subscribers.
-8. An Effect that writes a State it reads may schedule itself repeatedly until the values converge;
-   the tree/runtime guards stop non-converging oscillation.
+8. An Effect that writes a State it reads may schedule itself repeatedly until the values
+   converge. The guards detect execution-order regression — a pass whose minimum pending
+   coordinate is *lower* than the previous pass (oscillation *between* epochs): the tree faults
+   after 1000 such passes, the runtime after 100. A single computation re-exciting itself
+   (e.g. one Effect reading and writing the same State forever) never regresses the minimum and
+   is **not** caught, matching upstream.
 9. A faulted epoch cannot be re-armed. A custom Ticker may catch a `SpokeException` and pause or
    otherwise contain it; an uncaught fault reaches the tree boundary.
 10. Disposing from inside an active Tick is deferred until the active frame completes.
@@ -646,6 +660,7 @@ The following scenarios are normative:
 | Packed coordinates | Two `ulong`s plus byte | Two Lua integers plus depth table | Preserves the full 128-bit capacity using Lua 5.4 bit operations |
 | Auto integration | Synchronous runtime scheduling | Same synchronous scheduling, no host callback | Preserves upstream ordering and keeps the core host-independent |
 | Signal Effect generic | `Effect<T>` separate from `Effect` | One `Effect` table with optional signal-producing result | Lua does not need a generic type split |
+| Memo/State initial value | `default(T)` (e.g. `false` for `bool`); first computed `default` compares equal and does **not** notify | `nil` initial value; first computed value is a `nil -> value` transition and **does** notify once | `nil` is the natural Lua "no value yet" placeholder; downstream sees at most one extra no-op rerun |
 | Manifest | No requirement in upstream Spoke | No `mutate4lua-manifest` block | Explicit map decision; repository tooling does not require it |
 
 The default host integration is an Auto tree per panel / entity / manager: host event
