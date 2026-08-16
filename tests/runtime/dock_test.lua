@@ -96,6 +96,69 @@ function TestDock.test_drop_missing_key_is_no_op()
   lu.assertNil(dock:drop("never-attached"))
 end
 
+function TestDock.test_drop_non_string_key_throws()
+  local dock
+  local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+    dock = s:call(Dock.new())
+    return nil
+  end))
+
+  lu.assertErrorMsgContains("Dock keys must be non-empty strings", function()
+    dock:drop({})
+  end)
+  lu.assertError(function()
+    dock:drop(1)
+  end)
+
+  tree:dispose()
+end
+
+function TestDock.test_drop_nil_is_no_op_and_child_stays_attached()
+  local cleaned = false
+  local dock
+  local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+    dock = s:call(Dock.new())
+    return nil
+  end))
+
+  dock:call("k", LambdaEpoch.new(function(s)
+    s:on_cleanup(function()
+      cleaned = true
+    end)
+    return nil
+  end))
+
+  lu.assertNil(dock:drop(nil))
+  lu.assertFalse(cleaned, "drop(nil) must not detach an existing child")
+
+  dock:drop("k")
+  lu.assertTrue(cleaned, "the child remains attached and can be dropped later")
+
+  tree:dispose()
+end
+
+function TestDock.test_drop_missing_or_empty_key_is_no_op()
+  local cleaned = false
+  local dock
+  local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+    dock = s:call(Dock.new())
+    return nil
+  end))
+
+  dock:call("k", LambdaEpoch.new(function(s)
+    s:on_cleanup(function()
+      cleaned = true
+    end)
+    return nil
+  end))
+
+  lu.assertNil(dock:drop("missing"))
+  lu.assertNil(dock:drop(""))
+  lu.assertFalse(cleaned, "missing/empty-string drops must leave the child attached")
+
+  tree:dispose()
+end
+
 function TestDock.test_drop_detaches_child_and_runs_cleanup()
   local cleaned = false
   local dock

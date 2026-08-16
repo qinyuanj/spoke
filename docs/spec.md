@@ -360,7 +360,9 @@ attaches a keyed `Effect` whose lifetime follows the Dock slot. Argument shapes 
 calling under an existing key detaches the previous effect first.
 
 Calling an existing key first detaches the old child, then attaches the new child. Dropping a
-missing key is a no-op. A child is attached immediately, owns its own lifecycle, and becomes a
+nil key, an empty-string key, or a missing key is a no-op; dropping any other non-string key
+raises the same `Dock keys must be non-empty strings` error as `call`. A child is attached
+immediately, owns its own lifecycle, and becomes a
 structural descendant of the Dock. Dock children tick in attach order; detachment is in reverse
 attach order. A call made while the Dock is detaching raises.
 

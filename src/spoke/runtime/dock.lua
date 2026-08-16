@@ -98,8 +98,11 @@ local Dock = Epoch.extend("Dock", {
   end,
 
   drop = function(self, key)
-    if type(key) ~= "string" then
+    if key == nil then
       return
+    end
+    if type(key) ~= "string" then
+      error("Dock keys must be non-empty strings", 2)
     end
     local slot = self._slot_by_key[key]
     if slot == nil then
