@@ -100,10 +100,11 @@ end
 function EffectBuilder:effect(a, b, ...)
   assert_active(self)
   local Effect = require("src.spoke.reactive.effect")
-  if type(a) == "string" then
-    return self:call(Effect.new(a, b, collect_triggers(...)))
+  local name, block, triggers = Computation._parse_effect_args(a, b, ...)
+  if name ~= nil then
+    return self:call(Effect.new(name, block, triggers))
   end
-  return self:call(Effect.new(a, collect_triggers(b, ...)))
+  return self:call(Effect.new(block, triggers))
 end
 
 function EffectBuilder:reaction(a, b, ...)

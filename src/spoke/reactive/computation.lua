@@ -92,6 +92,20 @@ local function collect_triggers(...)
   return { ... }
 end
 
+-- Parses the two Effect-style argument shapes shared by EffectBuilder:effect
+-- and Dock:effect:
+--   (name, block [, triggers]) when the first arg is a string
+--   (block [, triggers])      otherwise
+-- Triggers are normalized by collect_triggers (varargs or one array). The
+-- parsed name is returned first so nil can be distinguished from an absent
+-- name; callers must branch on `name ~= nil` before constructing the epoch.
+local function parse_effect_args(a, b, ...)
+  if type(a) == "string" then
+    return a, b, collect_triggers(...)
+  end
+  return nil, a, collect_triggers(b, ...)
+end
+
 -- Accepts nil, a single trigger, or an array of triggers.
 local function normalize_triggers(triggers)
   if triggers == nil then
@@ -164,5 +178,7 @@ end
 Computation.DependencyTracker = DependencyTracker
 -- Internal seam for subclasses sharing the varargs-normalization helper.
 Computation._collect_triggers = collect_triggers
+-- Internal seam for EffectBuilder/Dock sharing Effect-style arg parsing.
+Computation._parse_effect_args = parse_effect_args
 
 return Computation

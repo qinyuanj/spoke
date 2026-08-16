@@ -5,17 +5,14 @@
 
 local SpokeIntrospect = {}
 
--- Direct children of an epoch: prefer the internal hook (Dock overrides it
--- to walk slot children), fall back to the attachment record list.
+-- Direct children of an epoch, delegated to the internal _get_children hook
+-- (Dock overrides it to walk slot children). Every real Epoch provides the
+-- hook, so there is deliberately no attachment-walking fallback; duck-typed
+-- callers without the hook simply contribute no children.
 function SpokeIntrospect.get_children(epoch, store)
   store = store or {}
   if type(epoch._get_children) == "function" then
     return epoch:_get_children(store)
-  end
-  for _, record in ipairs(epoch._attachments or {}) do
-    if record.kind == "call" then
-      store[#store + 1] = record.value
-    end
   end
   return store
 end

@@ -89,12 +89,12 @@ local Dock = Epoch.extend("Dock", {
       error("Dock keys must be non-empty strings", 2)
     end
     local Effect = require("src.spoke.reactive.effect")
-    local collect_triggers = require("src.spoke.reactive.computation")._collect_triggers
-    if type(b) == "string" then
-      local block = ...
-      return self:call(a, Effect.new(b, block, collect_triggers(select(2, ...))))
+    local parse_effect_args = require("src.spoke.reactive.computation")._parse_effect_args
+    local name, block, triggers = parse_effect_args(b, ...)
+    if name ~= nil then
+      return self:call(a, Effect.new(name, block, triggers))
     end
-    return self:call(a, Effect.new(b, collect_triggers(...)))
+    return self:call(a, Effect.new(block, triggers))
   end,
 
   drop = function(self, key)
