@@ -11,7 +11,6 @@ local SpokeRuntime = {
   _flush_layer = math.huge,
   _flush_depth = 0,
 }
-SpokeRuntime._frames = SpokeRuntime.frames
 SpokeRuntime.FrameKind = {
   None = "None",
   Init = "Init",
@@ -284,7 +283,6 @@ end
 -- tearing down a whole embedding. Normal callers should not need this.
 function SpokeRuntime._reset_for_tests()
   SpokeRuntime.frames = {}
-  SpokeRuntime._frames = SpokeRuntime.frames
   SpokeRuntime._frame_aux = {}
   SpokeRuntime._clock = 0
   while SpokeRuntime._scheduled_trees:count() > 0 do
