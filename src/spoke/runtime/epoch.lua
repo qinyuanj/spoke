@@ -304,9 +304,25 @@ function Epoch:_attach(parent, index, ticker, services, tree)
       return
     end
     self._is_pending = true
-    local target = self._ticker or self._tree
+    local target = self._ticker
     if target and type(target._schedule) == "function" then
       target:_schedule(self)
+      return
+    end
+    -- No ticker: fall back to the owning tree. A root tree must instead be
+    -- routed to the runtime scheduler (like Ticker:_request_upstream);
+    -- inserting the tree into its own pending heap would tick it as if it
+    -- were a plain epoch (compare_to/_tick on itself). Manual trees are
+    -- driven explicitly, so a self-tick request has nothing to do.
+    if self._is_tree then
+      if not self._is_manual then
+        SpokeRuntime.schedule(self)
+      end
+      return
+    end
+    local owner = self._tree
+    if owner and type(owner._schedule) == "function" then
+      owner:_schedule(self)
     end
   end
 

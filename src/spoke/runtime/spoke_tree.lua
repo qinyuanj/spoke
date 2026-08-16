@@ -59,7 +59,9 @@ function SpokeTree:constructor(root, mode, layer, services)
   self.flush_layer = self._flush_layer
   self._is_tree = true
   self._is_manual = self.flush_mode == "Manual"
-  self._command = self._is_manual and nil or "flush"
+  -- Note: `x and nil or "flush"` would always yield "flush" (true and nil is
+  -- nil, then nil or "flush" wins); manual trees must stay inert until driven.
+  self._command = not self._is_manual and "flush" or nil
   self._driving = false
   self._logger = nil
   self._ports = nil

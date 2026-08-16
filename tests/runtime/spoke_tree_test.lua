@@ -269,3 +269,51 @@ function TestSpokeTree.test_dispose_during_tick_is_deferred_until_tick_returns()
   lu.assertEquals(log, { "before", "after", "cleanup" })
   lu.assertEquals(frames_during_cleanup, 0)
 end
+
+
+-- #31: a root tree's _request_tick must route to the runtime scheduler, not
+-- fall back to inserting the tree into its own pending heap (which would tick
+-- the tree itself as if it were a plain epoch).
+function TestSpokeTree.test_tree_request_tick_routes_to_runtime_not_own_heap()
+  local ticks = 0
+  local Root = Epoch.extend("Root", {
+    init = function()
+      return function()
+        ticks = ticks + 1
+      end
+    end,
+  })
+
+  local tree = SpokeTree.spawn(Root.new())
+  lu.assertEquals(ticks, 1)
+
+  SpokeRuntime.batch(function()
+    tree:_request_tick()
+    -- Queued on the runtime scheduler (try_flush is held by the batch),
+    -- while the tree's own pending heap stays empty.
+    lu.assertTrue(tree._runtime_pending)
+    lu.assertEquals(SpokeRuntime._scheduled_trees:count(), 1)
+    lu.assertEquals(tree._pending:count(), 0)
+  end)
+
+  tree:dispose()
+end
+
+-- #31: manual trees are driven explicitly; a self-tick request is a no-op.
+function TestSpokeTree.test_manual_tree_request_tick_is_inert()
+  local Root = Epoch.extend("Root", {
+    init = function()
+      return function() end
+    end,
+  })
+
+  local tree = SpokeTree.spawn_manual(Root.new())
+  lu.assertEquals(tree._pending:count(), 1)
+
+  tree:_request_tick()
+
+  lu.assertFalse(tree._runtime_pending)
+  lu.assertEquals(tree._pending:count(), 1)
+
+  tree:dispose()
+end
