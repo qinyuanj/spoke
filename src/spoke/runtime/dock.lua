@@ -126,11 +126,11 @@ local Dock = Epoch.extend("Dock", {
 
   _refresh_coords = function(self)
     Epoch._refresh_coords(self)
-    for _, slot in ipairs(self._child_slots) do
-      if slot and slot.epoch then
-        slot.epoch:_refresh_coords()
-      end
-    end
+    -- Dock children live outside the attachment list; compact and renumber
+    -- them like upstream Compact(reindexAll: true) so coords stay packable
+    -- even when nested docks have holes (each _reindex refreshes the child
+    -- subtree's coords).
+    self:_compact(true)
   end,
 
   _get_children = function(self, store)

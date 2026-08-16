@@ -374,3 +374,53 @@ function TestDock.test_call_child_init_throws_leaves_runtime_stack_balanced()
   lu.assertEquals(log, { "partial-cleanup", "replacement-attached", "replacement-tick" })
   lu.assertNil(tree.fault)
 end
+
+-- #33: refreshing a nested dock's coords must compact its child slots
+-- (upstream Compact(reindexAll: true)); otherwise holey slot lists leave
+-- child coords unpackable (INVALID) after the parent dock reindexes it.
+function TestDock.test_refresh_coords_compacts_nested_dock_children()
+  local inner
+  local outer
+
+  local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+    outer = s:call(Dock.new())
+    return nil
+  end))
+
+  outer:call("filler", LambdaEpoch.new(function() end))
+  outer:call("innerHost", LambdaEpoch.new(function(s)
+    inner = s:call(Dock.new())
+    return nil
+  end))
+
+  -- Inner: fill 300 slots, drop the first 100 (holes), so the live child
+  -- lands past the packable index (MAX_INDEX = 255) and cannot re-pack.
+  for i = 1, 300 do
+    inner:call("fill" .. i, LambdaEpoch.new(function() end))
+  end
+  for i = 1, 100 do
+    inner:drop("fill" .. i)
+  end
+  local inner_child = inner:call("c", LambdaEpoch.new(function() end))
+  lu.assertFalse(inner_child._coords:is_valid(),
+    "child coord should overflow at slot 300")
+
+  -- Outer: hole at slot 0 (dropped filler) so the compaction must move the
+  -- inner dock; long holey list makes the next call auto-compact, which
+  -- reindexes the inner dock and (via #33) re-packs its children.
+  outer:drop("filler")
+  for i = 2, 301 do
+    outer:call("fill" .. i, LambdaEpoch.new(function() end))
+  end
+  for i = 2, 201 do
+    outer:drop("fill" .. i)
+  end
+  local trigger = outer:call("trigger", LambdaEpoch.new(function() end))
+
+  lu.assertTrue(inner_child._coords:is_valid(),
+    "inner child coords must be packable again after compaction")
+  lu.assertTrue(inner_child:compare_to(trigger) < 0,
+    "relative order preserved after compaction")
+
+  tree:dispose()
+end
