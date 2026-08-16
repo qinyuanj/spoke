@@ -17,7 +17,7 @@
 --   - Sensor：只"看别人"、不被别人看到的探测圆；
 --   - Overlaps：按 XZ 距离近→远排序的 collider 列表，只在内容变化时发布；
 --   - Query：一次性立即查询与给定圆重叠的 collider（本端口保持近→远排序；
---     上游 Query 不排序，差异见 docs/spec.md 偏差清单）。
+--     上游 Query 不排序，该差异记录在 docs/spec.md §7 偏离表）。
 
 local State = require("src.spoke.reactive.state")
 local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")

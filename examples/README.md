@@ -11,10 +11,16 @@ spoke-lua 在蛋仔宿主下的集成范式示例（wayfinder #15，范式决策
 lua5.4 examples/eui_hud.lua        # 单独跑（repo 根目录下）
 ```
 
+`run.sh` 与 `../run-tests.sh` 会自动定位 Lua 5.4（PATH 优先，其次 brew 的
+keg-only 安装 `/opt/homebrew/opt/lua@5.4/bin/lua5.4`）。若直接敲 `lua5.4`
+提示找不到命令，说明本机是 keg-only 安装（brew 的 `lua@5.4` 不入 PATH），
+请改走脚本或使用该绝对路径。
+
 `host_mock.lua` 是本机演示 harness（虚拟时间事件队列 mock 了
 `SetTimeOut` / `EVENT.REPEAT_TIMEOUT` / EUI 节点树），**不是库的一部分，
-不要搬进宿主**。真实宿主语义依据：`research/host-tick-facts` 分支的
-`docs/research/host-tick-facts.md`。
+不要搬进宿主**。真实宿主语义依据：`research/host-tick-facts` 分支上的
+`docs/research/host-tick-facts.md`（该文档只存在于那个分支，main 分支
+不包含）。
 
 ## 四个示例
 

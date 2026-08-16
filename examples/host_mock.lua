@@ -1,6 +1,7 @@
 -- 本机演示 harness：让 examples/ 可以在开发机上用 lua5.4 直接跑。
 -- **不是库的一部分，也不要搬进宿主**——它只是宿主面的最小模拟，真实语义
--- 依据见 docs/research/host-tick-facts.md（research/host-tick-facts 分支）。
+-- 依据见 research/host-tick-facts 分支上的 docs/research/host-tick-facts.md
+-- （该文档只存在于那个分支，main 分支不包含）。
 --
 -- 模拟的宿主面：
 --   SetTimeOut(delay, fn)                        一次性延迟回调（call_delay_time）
