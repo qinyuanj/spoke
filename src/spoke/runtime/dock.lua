@@ -4,6 +4,13 @@ local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
 
 -- Dock: an Epoch with a dynamic keyed child collection. Children can be attached
 -- and detached at any time, outside the Init/Tick builder windows.
+--
+-- NOTE: In upstream C#, Dock keys are any object (the docs use game-entity
+-- instances, e.g. dock.Effect(unit, Aura(unit))). spoke-lua deliberately
+-- restricts keys to non-empty strings to match Export/Import key semantics
+-- (spec §3.8). When porting C# code that uses entity instances as keys,
+-- assign each entity a stable string id (e.g. tostring(entity.id)) and use
+-- that instead.
 local Dock = Epoch.extend("Dock", {
   constructor = function(self)
     self._child_slots = {}
