@@ -3,6 +3,13 @@ local EffectBuilder = require("src.spoke.reactive.effect_builder")
 local LambdaEpoch = require("src.spoke.runtime.lambda_epoch")
 local State = require("src.spoke.reactive.state")
 
+local function is_signal(value)
+  return type(value) == "table"
+    and type(value.now) == "function"
+    and type(value.subscribe) == "function"
+    and type(value.unsubscribe) == "function"
+end
+
 -- An Effect runs an EffectBlock and re-runs whenever any of its triggers fire.
 -- It also covers the upstream Effect<T> form: when the block returns a signal,
 -- the Effect mirrors that signal's current value through now/subscribe/unsubscribe.
@@ -47,12 +54,7 @@ local Effect = Computation.extend("Effect", {
   end,
 })
 
-function is_signal(value)
-  return type(value) == "table"
-    and type(value.now) == "function"
-    and type(value.subscribe) == "function"
-    and type(value.unsubscribe) == "function"
-end
+-- Effect:now() mirrors the output state of the signal-producing form.
 
 function Effect:now()
   return self._output_state:now()

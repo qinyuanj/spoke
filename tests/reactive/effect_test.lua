@@ -467,3 +467,10 @@ function TestEffect.test_signal_effect_block_returns_null_after_value_resets_to_
 
   tree:dispose()
 end
+
+-- Regression for #25: is_signal must stay module-local, not leak onto _G.
+-- The eggy host shares one global env across scripts; a leaked helper could
+-- be overwritten by (or mislead autocomplete for) unrelated scripts.
+function TestEffect.test_is_signal_helper_not_leaked_to_global()
+  lu.assertNil(_G.is_signal)
+end
