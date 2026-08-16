@@ -2,6 +2,9 @@ local lu = require("luaunit")
 local Trigger = require("src.spoke.reactive.trigger")
 local SpokeError = require("src.spoke.runtime.spoke_error")
 local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
+local Effect = require("src.spoke.reactive.effect")
+local SpokeTree = require("src.spoke.runtime.spoke_tree")
+local State = require("src.spoke.reactive.state")
 
 TestTrigger = {}
 
@@ -233,4 +236,57 @@ function TestTrigger.test_invoke_wraps_notification_in_spoke_runtime_batch()
   -- outer batch returns the hold is released (verified by no error below).
   lu.assertEquals(#observed, 1)
   lu.assertTrue(observed[1] >= 1)
+end
+
+-- #38: batched notifications — a trigger subscriber writing two States must
+-- be observable by a dependent effect only as the final combined value,
+-- never as an intermediate (partial) state.
+function TestTrigger.test_batched_mutations_observe_only_final_combination()
+  local a = State.new(0)
+  local b = State.new(0)
+  local t = Trigger.new()
+  local observed = {}
+
+  t:subscribe(function()
+    a:set(10)
+    b:set(30)
+  end)
+
+  local tree = SpokeTree.spawn(Effect.new("watcher", function(s)
+    observed[#observed + 1] = { s:d(a), s:d(b) }
+  end))
+
+  lu.assertEquals(observed, { { 0, 0 } })
+
+  t:invoke()
+
+  lu.assertEquals(observed, { { 0, 0 }, { 10, 30 } },
+    "dependent effect observes only the final combined value")
+
+  tree:dispose()
+end
+
+-- #38: batched notifications — multiple writes to the same State inside one
+-- batch merge into a single observation of the final value.
+function TestTrigger.test_same_state_multi_write_merges_to_single_observation()
+  local a = State.new(0)
+  local t = Trigger.new()
+  local observed = {}
+
+  t:subscribe(function()
+    a:set(1)
+    a:set(2)
+    a:set(3)
+  end)
+
+  local tree = SpokeTree.spawn(Effect.new("watcher", function(s)
+    observed[#observed + 1] = s:d(a)
+  end))
+
+  t:invoke()
+
+  lu.assertEquals(observed, { 0, 3 },
+    "same-State writes merge into one observation of the final value")
+
+  tree:dispose()
 end
