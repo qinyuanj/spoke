@@ -185,3 +185,69 @@ function TestWaveDirector.test_resets_to_next_lull_after_defeat()
   lu.assertEquals(wave.starts_in, 6)
   ctx.tree:dispose()
 end
+
+-- #44: without an injected pick_front, the default direction is a
+-- deterministic function of the wave number (upstream randomizes per wave),
+-- so consecutive waves must not always come from South.
+function TestWaveDirector.test_default_front_is_deterministic_and_varies_per_wave()
+  local game_state = make_game_state({ mode = "Playing" })
+  local game_tick = GameTick.new(1)
+  local spawn_enemy, spawned = make_spawner()
+  local director = WaveDirector.new({
+    game_state = game_state,
+    game_tick = game_tick,
+    lull_duration = 1,
+    front_reveal_time = 1,
+    spawn_interval = 1,
+    enemy_count = 1,
+    spawn_margin = 2,
+    spawn_enemy = spawn_enemy,
+    -- no pick_front: exercises the wave-seeded default
+  })
+  local tree = SpokeTree.spawn("root", director)
+
+  game_tick:advance(1)
+  local wave1 = director.wave:now()
+  lu.assertNotEquals(wave1.front, "None")
+  lu.assertTrue(
+    wave1.front == "West" or wave1.front == "East"
+      or wave1.front == "South" or wave1.front == "North",
+    "default front must be a valid front")
+
+  -- 波 1 进攻：先让敌人生成（spawn_interval 后），杀掉进入波 2，再跑完波 2 的 lull。
+  game_tick:advance(2)
+  lu.assertEquals(#spawned, 1)
+  spawned[1].health.is_alive:set(false)
+  game_tick:advance(1)
+  lu.assertEquals(director.wave:now().number, 2)
+  game_tick:advance(1)
+  local wave2 = director.wave:now()
+  lu.assertNotEquals(wave2.front, "None")
+  lu.assertNotEquals(wave2.front, wave1.front,
+    "deterministic wave-seeded pick must vary across waves")
+
+  tree:dispose()
+end
+
+-- #44: the wave-start front follows the last published lull front (upstream
+-- wave.Now.Front); when the time step skips the reveal window entirely, the
+-- wave starts with front "None" instead of an unconditional front.
+function TestWaveDirector.test_wave_starts_with_none_front_when_reveal_window_skipped()
+  local ctx = make_tree({
+    mode = "Playing",
+    lull_duration = 8,
+    front_reveal_time = 5,
+    step = 9, -- single step jumps from remaining 8 straight past 0
+  })
+  local started = {}
+  ctx.director.wave_started:subscribe(function(w)
+    started[#started + 1] = w
+  end)
+
+  ctx.game_tick:advance(9)
+
+  lu.assertEquals(#started, 1)
+  lu.assertEquals(started[1].front, "None")
+
+  ctx.tree:dispose()
+end

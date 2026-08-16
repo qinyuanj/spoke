@@ -425,3 +425,73 @@ function TestTurret:test_powered_via_grid_hunts_and_fires()
 
   lu.assertTrue(enemy.health.accumulated > 0)
 end
+
+-- #44: the attack behaviour must use the beam node captured at init, not
+-- re-fetch it from the mock's internal eui.nodes map; a host adapter that
+-- only implements eui.node() (no nodes table) must suffice.
+function TestTurret:test_attack_uses_captured_beam_node_not_mock_internal_map()
+  -- eui 提供完整的方法面（node/destroy + 节点的 set_text/set_visible/
+  -- set_fill/set_color/set_ring/set_line/set_active），但**没有** mock 的
+  -- nodes 内部映射表：攻击行为必须用 init 阶段捕获的节点，而不是重查
+  -- host.eui.nodes（#44）。
+  local original_eui = host.eui
+  local beam
+  host.eui = {
+    order = {},
+    write_count = 0,
+    node = function(path)
+      local n = { path = path, text = "", visible = true }
+      function n:set_text(t)
+        self.text = t
+        host.eui.write_count = host.eui.write_count + 1
+      end
+      function n:set_visible(v)
+        self.visible = v
+        host.eui.write_count = host.eui.write_count + 1
+      end
+      function n:set_fill(f)
+        self.fill = f
+        host.eui.write_count = host.eui.write_count + 1
+      end
+      function n:set_color(c)
+        self.color = c
+        host.eui.write_count = host.eui.write_count + 1
+      end
+      function n:set_ring(center, radius)
+        self.shape = { type = "ring", center = center, radius = radius }
+        host.eui.write_count = host.eui.write_count + 1
+      end
+      function n:set_line(from, to)
+        self.shape = { type = "line", from = from, to = to }
+        host.eui.write_count = host.eui.write_count + 1
+      end
+      function n:set_active(v)
+        self.active = v
+        host.eui.write_count = host.eui.write_count + 1
+      end
+      beam = n
+      return n
+    end,
+    destroy = function() end,
+  }
+
+  local ok, error_value = pcall(function()
+    local ctx = make_context(self, {
+      rotation = 0,
+      step = 0.1,
+      fire_rate = 2,
+      beam_flash_time = 0.05,
+    })
+    local enemy = make_enemy({ x = 4, y = 0, z = 0 })
+    ctx.enemy_zone:add_collider(enemy, function()
+      return { center = enemy.entity:get_position(), radius = 0.5 }
+    end)
+    advance(ctx, 0.1)
+    lu.assertTrue(beam.visible, "beam flashes through the captured node")
+    lu.assertEquals(beam.shape.to, enemy.entity:get_position())
+  end)
+  host.eui = original_eui
+  if not ok then
+    error(error_value, 0)
+  end
+end

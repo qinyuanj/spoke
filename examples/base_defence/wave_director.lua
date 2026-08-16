@@ -9,6 +9,11 @@
 --   handle.health.is_alive —— 可读信号（具备 :now()），true 表示仍存活。
 -- 导演器内部会为每个 handle 挂载一个 tracker effect，在 is_alive 首次变为 false
 -- 时减少剩余存活计数并自动卸载该 tracker。
+--
+-- 与上游的偏差：上游每波 Random.Range(1,5) 随机进攻方向；本实现默认按波次
+-- 做确定性伪随机（未注入 pick_front 时），保证同一局可复现且不会永远从南面
+-- 进攻。lull 结束发布的 front 对齐上游 wave.Now.Front 语义（lull 短于
+-- front_reveal_time 时保持 "None"）。
 
 local Epoch = require("src.spoke.runtime.epoch")
 local State = require("src.spoke.reactive.state")
@@ -58,9 +63,18 @@ local WaveDirector = Epoch.extend("WaveDirector", {
   end,
 })
 
+local function default_pick_front(wave_number)
+  -- 确定性伪随机：以波次为种子（上游每波 Random.Range(1,5)）。
+  local seed = (wave_number * 2654435761) % 2147483648
+  seed = (seed * 1103515245 + 12345) % 2147483648
+  return FRONTS[1 + (seed % #FRONTS)]
+end
+
 function WaveDirector:_lull(s)
   local config = self._config
-  local chosen = config.pick_front and config.pick_front() or "South"
+  local chosen = config.pick_front
+      and config.pick_front()
+    or default_pick_front(self.wave:now().number)
   if not self:_is_valid_front(chosen) then
     chosen = "South"
   end
@@ -80,9 +94,10 @@ function WaveDirector:_lull(s)
       remaining = remaining - (now - last_time)
       last_time = now
     end
+    -- 对齐上游 wave.Now.Front：lull 短于 front_reveal_time 时保持 "None"。
     self.wave:set({
       number = self.wave:now().number,
-      front = chosen,
+      front = self.wave:now().front,
       starts_in = 0,
     })
     self.wave_started:invoke(self.wave:now())

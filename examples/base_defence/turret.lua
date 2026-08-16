@@ -120,6 +120,10 @@ Turret = Epoch.extend("Turret", {
     -- 4. 光束 EUI 节点。
     local beam_path = "turret_" .. entity.id .. "_beam"
     local beam_node = host.eui.node(beam_path)
+    -- 行为方法经 self.beam_node 复用同一节点（闭包捕获），不重查
+    -- host.eui.nodes 内部表——真机适配器只需实现 eui.node()，无需复刻
+    -- mock 的 nodes 映射。
+    self.beam_node = beam_node
     beam_node:set_visible(false)
 
     -- 5. 运转阶段：存活且通电（上游 IsEnabled && HasPower）。
@@ -225,10 +229,9 @@ Turret = Epoch.extend("Turret", {
   end,
 
   _attack_behaviour = function(self, s, target)
-    local host = self.host
     local entity = self.entity
-    local beam_path = "turret_" .. entity.id .. "_beam"
-    local beam_node = host.eui.nodes[beam_path]
+    -- 复用 init 阶段创建并捕获的光束节点。
+    local beam_node = self.beam_node
 
     s:coroutine(self.game_tick, function(yield, wait_seconds)
       local cooldown = 0
