@@ -74,6 +74,24 @@ function DependencyTracker:_schedule_from_index(index)
   return self._slot_callbacks[index + 1]
 end
 
+-- Accepts varargs of triggers, a single trigger, or a single array of
+-- triggers; returns the normalized array, or nil when absent. Shared by the
+-- reactive subclasses (Effect/Reaction/Memo/Phase) so trigger-shape handling
+-- cannot drift between them.
+local function collect_triggers(...)
+  local count = select("#", ...)
+  if count == 0 then
+    return nil
+  end
+  if count == 1 then
+    local only = ...
+    if type(only) == "table" and type(only.subscribe) ~= "function" then
+      return only
+    end
+  end
+  return { ... }
+end
+
 -- Accepts nil, a single trigger, or an array of triggers.
 local function normalize_triggers(triggers)
   if triggers == nil then
@@ -144,5 +162,7 @@ end
 
 -- Deep-require surface for tests and advanced integrations.
 Computation.DependencyTracker = DependencyTracker
+-- Internal seam for subclasses sharing the varargs-normalization helper.
+Computation._collect_triggers = collect_triggers
 
 return Computation

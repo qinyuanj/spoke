@@ -4,21 +4,8 @@ local EffectBuilder = require("src.spoke.reactive.effect_builder")
 
 local MemoBuilder = EffectBuilder.MemoBuilder
 
--- Collects trailing trigger arguments: varargs of triggers, or a single
--- trigger, or a single array of triggers. Returns nil when absent.
-local function collect_triggers(...)
-  local count = select("#", ...)
-  if count == 0 then
-    return nil
-  end
-  if count == 1 then
-    local only = ...
-    if type(only) == "table" and type(only.subscribe) ~= "function" then
-      return only
-    end
-  end
-  return { ... }
-end
+-- Trigger-shape normalization lives on Computation (shared with Effect/Phase).
+local collect_triggers = Computation._collect_triggers
 
 -- A computed reactive value which updates when any of its triggers fire.
 -- The selector receives a MemoBuilder, returns a raw Lua value, and runs once

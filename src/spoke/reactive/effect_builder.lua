@@ -1,3 +1,4 @@
+local Computation = require("src.spoke.reactive.computation")
 local Dock = require("src.spoke.runtime.dock")
 local SpokeHandle = require("src.spoke.runtime.spoke_handle")
 
@@ -20,21 +21,8 @@ local function assert_active(builder)
   end
 end
 
--- Collects trailing trigger arguments: varargs of triggers, or a single
--- trigger, or a single array of triggers. Returns nil when absent.
-local function collect_triggers(...)
-  local count = select("#", ...)
-  if count == 0 then
-    return nil
-  end
-  if count == 1 then
-    local only = ...
-    if type(only) == "table" and type(only.subscribe) ~= "function" then
-      return only
-    end
-  end
-  return { ... }
-end
+-- Trigger-shape normalization lives on Computation (shared with Memo/Phase).
+local collect_triggers = Computation._collect_triggers
 
 function EffectBuilder.new(add_dynamic, epoch_builder)
   return setmetatable({
