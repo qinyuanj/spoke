@@ -4,7 +4,7 @@ Glossary of the domain language for this project. Implementation details do not 
 
 ## The effort
 
-- **Spoke** — the C# reactive runtime being ported (source: `/Users/billyq/Dev/UnityProjects/Spoke`). The upstream.
+- **Spoke** — the C# reactive runtime being ported (source: <https://github.com/Adam4lexander/Spoke>; local clone: `/Users/billyq/Dev/UnityProjects/Spoke`). The upstream.
 - **spoke-lua** — this repo: the Lua 5.4 port of Spoke, targeting the 蛋仔 host.
 - **蛋仔宿主 (host)** — the Eggy Party UGC Lua environment: Lua 5.4, single-threaded synchronous execution, host globals `GlobalAPI` / `GameAPI` / `SetTimeOut` / `EditorAPI`, EUI node-tree UI.
 - **monopoly** — sister project (`/Users/billyq/Dev/work/gitea/monopoly`) on the same host; the prior art for Lua foundations (scope, memo, class) and conventions.

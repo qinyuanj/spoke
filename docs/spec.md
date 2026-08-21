@@ -735,7 +735,8 @@ upstream C# project at test runtime.
 
 ## 9. Source Authority
 
-The primary behavior sources are the upstream files under
+The primary behavior sources are the upstream repository
+<https://github.com/Adam4lexander/Spoke>, specifically the files under
 `/Users/billyq/Dev/UnityProjects/Spoke/Spoke.Runtime/` and
 `/Users/billyq/Dev/UnityProjects/Spoke/Spoke.Reactive/`, their `Docs/Core/` pages, and
 `Tests~/`. Local decisions that supersede an upstream integration assumption are recorded in:
