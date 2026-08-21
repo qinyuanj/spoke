@@ -1,5 +1,10 @@
--- Test runner for spoke-lua. Usage: lua5.4 tests/run.lua (from the repo root,
--- normally via ./run-tests.sh which locates a Lua 5.4 interpreter).
+-- Test runner for spoke-lua. Usage: lua5.4 tests/run.lua [filter] (from the repo
+-- root, normally via ./run-tests.sh which locates a Lua 5.4 interpreter).
+--
+-- Optional filter argument:
+--   (none)      run all tests under tests/
+--   core        run only tests/{runtime,reactive,init_test,sanity_test}
+--   examples    run only tests/examples/
 --
 -- package.path strategy (local toolchain only — the 蛋仔 host sandbox removes
 -- the package library; there the library is physically placed at src/spoke/
@@ -16,12 +21,31 @@ package.path = table.concat({
   package.path,
 }, ";")
 
+-- Consume our own filter argument before luaunit sees it.
+local filter = nil
+if arg and #arg >= 1 and (arg[1] == "core" or arg[1] == "examples") then
+  filter = table.remove(arg, 1)
+end
+
 -- Discover tests/**/*_test.lua (tests mirror the source tree, #2 decision),
 -- sorted for deterministic order.
 local files = {}
 local pipe = io.popen("find tests -name '*_test.lua' 2>/dev/null")
 for line in pipe:lines() do
-  files[#files + 1] = line
+  if filter == "core" then
+    -- Only tests/{runtime,reactive} plus init_test and sanity_test.
+    if line:match("^tests/reactive/") or line:match("^tests/runtime/")
+       or line == "tests/init_test.lua" or line == "tests/sanity_test.lua" then
+      files[#files + 1] = line
+    end
+  elseif filter == "examples" then
+    -- Only tests/examples/.
+    if line:match("^tests/examples/") then
+      files[#files + 1] = line
+    end
+  else
+    files[#files + 1] = line
+  end
 end
 pipe:close()
 table.sort(files)
