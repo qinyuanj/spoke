@@ -32,36 +32,14 @@ end
 local function make_context(self, opts)
   opts = opts or {}
   local game_tick = GameTick.new(opts.step or 0.05)
+  local cfg = fixtures.game_config(opts)
   local root = GameRoot.new({
     host = self.host,
     game_tick = game_tick,
-    game_state = {
-      core_max_hp = opts.core_max_hp or 100,
-      start_money = opts.start_money or 100,
-      dimensions = opts.dimensions or { x = 40, z = 40 },
-    },
-    wave_director = {
-      lull_duration = opts.lull_duration or 2,
-      front_reveal_time = opts.front_reveal_time or 0.5,
-      spawn_interval = opts.spawn_interval or 0.2,
-      enemy_count = opts.enemy_count or 1,
-      spawn_margin = opts.spawn_margin or 2,
-      pick_front = opts.pick_front or function() return "South" end,
-    },
-    enemy = {
-      max_hp = opts.enemy_max_hp or 10,
-      move_speed = opts.enemy_move_speed or 0,
-      stop_distance = opts.enemy_stop_distance or 1.2,
-      fire_rate = opts.enemy_fire_rate or 2,
-      damage = opts.enemy_damage or 10,
-    },
-    resources = opts.resources or {
-      {
-        position = { x = 2.5, y = 0, z = 0 },
-        start_resources = 1000,
-        collect_time = 1,
-      },
-    },
+    game_state = cfg.game_state,
+    wave_director = cfg.wave_director,
+    enemy = cfg.enemy,
+    resources = cfg.resources,
   })
   local tree = SpokeTree.spawn_manual(root)
   tree:flush()

@@ -42,4 +42,41 @@ function M.advance(ctx, seconds, step)
   end
 end
 
+-- GameRoot 组合根的四张配置子表，收进一个 interface 小的工厂。
+-- 基础默认值取完整战役（campaign）场景；测试按需用覆盖表改字段。
+-- host / game_tick 不入这里：它们由调用方各自的 make_context 提供。
+function M.game_config(opts)
+  opts = opts or {}
+  return {
+    game_state = {
+      core_max_hp = opts.core_max_hp or 100,
+      start_money = opts.start_money or 100,
+      dimensions = opts.dimensions or { x = 40, z = 40 },
+      core_position = opts.core_position, -- 缺省为 nil，GameRoot 端回退到原点
+    },
+    wave_director = {
+      lull_duration = opts.lull_duration or 2,
+      front_reveal_time = opts.front_reveal_time or 0.5,
+      spawn_interval = opts.spawn_interval or 0.2,
+      enemy_count = opts.enemy_count or 1,
+      spawn_margin = opts.spawn_margin or 2,
+      pick_front = opts.pick_front or function() return "South" end,
+    },
+    enemy = {
+      max_hp = opts.enemy_max_hp or 10,
+      move_speed = opts.enemy_move_speed or 0,
+      stop_distance = opts.enemy_stop_distance or 1.2,
+      fire_rate = opts.enemy_fire_rate or 2,
+      damage = opts.enemy_damage or 10,
+    },
+    resources = opts.resources or {
+      {
+        position = { x = 2.5, y = 0, z = 0 },
+        start_resources = 1000,
+        collect_time = 1,
+      },
+    },
+  }
+end
+
 return M

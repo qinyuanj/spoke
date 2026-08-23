@@ -28,29 +28,10 @@ end
 local function make_session(self, opts)
   opts = opts or {}
   local game_tick = GameTick.new(opts.step or 0.05)
-  local session = Session.spawn_manual({
-    host = self.host,
-    game_tick = game_tick,
-    game_state = {
-      core_max_hp = opts.core_max_hp or 30,
-      start_money = opts.start_money or 100,
-      dimensions = { x = 40, z = 40 },
-    },
-    wave_director = {
-      lull_duration = opts.lull_duration or 2,
-      front_reveal_time = opts.front_reveal_time or 1,
-      spawn_interval = opts.spawn_interval or 0.2,
-      enemy_count = opts.enemy_count or 1,
-      spawn_margin = opts.spawn_margin or 2,
-      pick_front = function() return "South" end,
-    },
-    enemy = {
-      max_hp = 10,
-      move_speed = opts.enemy_move_speed or 0,
-      stop_distance = 1.2,
-      fire_rate = 2,
-      damage = 10,
-    },
+  local cfg = fixtures.game_config({
+    core_max_hp = opts.core_max_hp or 30,
+    front_reveal_time = opts.front_reveal_time or 1,
+    enemy_move_speed = opts.enemy_move_speed, -- nil → 基础默认 0
     resources = opts.resources or {
       {
         position = { x = 2.5, y = 0, z = 0 },
@@ -58,6 +39,14 @@ local function make_session(self, opts)
         collect_time = 1,
       },
     },
+  })
+  local session = Session.spawn_manual({
+    host = self.host,
+    game_tick = game_tick,
+    game_state = cfg.game_state,
+    wave_director = cfg.wave_director,
+    enemy = cfg.enemy,
+    resources = cfg.resources,
   })
   self.session = session
   return session, game_tick
