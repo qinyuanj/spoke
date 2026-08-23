@@ -38,6 +38,14 @@ function host.register_trigger_event(spec, fn)
   schedule(interval, fire)
 end
 
+-- 测试/重开局用：清空事件队列、seq 归零、时钟归零。
+-- queue 与 seq 是模块私有 upvalue，只能在这里访问，所以 reset 必须定义在模块内。
+function host.reset()
+  queue = {}
+  seq = 0
+  host.time = 0
+end
+
 function host.run(until_time)
   while true do
     local best, best_i
