@@ -5,13 +5,12 @@ local State = spoke.State
 local SpokeTree = spoke.SpokeTree
 local host = require("examples.base_defence.host_mock")
 local SideBar = require("examples.base_defence.sidebar")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestSideBar = {}
 
 function TestSideBar:setUp()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
+  fixtures.reset_host()
 end
 
 function TestSideBar:tearDown()
@@ -19,9 +18,7 @@ function TestSideBar:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
+  fixtures.reset_host()
 end
 
 local function make_fakes()

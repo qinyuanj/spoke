@@ -6,6 +6,7 @@ local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
 local host = require("examples.base_defence.host_mock")
 local CollisionWorld = require("examples.base_defence.collision")
 local GameTick = require("examples.base_defence.game_tick")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 -- 避免其他测试的模块缓存污染本模块的静态状态（Building._all 等）。
 package.loaded["examples.base_defence.repair"] = nil
@@ -21,12 +22,7 @@ TestRepair = {}
 
 function TestRepair:setUp()
   SpokeRuntime._reset_for_tests()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
-  host.input.reset_frame()
+  fixtures.reset_host()
   self.trees = {}
 end
 
@@ -35,11 +31,7 @@ function TestRepair:tearDown()
     tree:dispose()
   end
   self.trees = {}
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
+  fixtures.reset_host()
 end
 
 local function make_root(power_zone, game_tick, position)

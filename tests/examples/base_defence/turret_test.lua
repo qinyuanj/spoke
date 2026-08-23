@@ -7,6 +7,7 @@ local host = require("examples.base_defence.host_mock")
 local CollisionWorld = require("examples.base_defence.collision")
 local GameTick = require("examples.base_defence.game_tick")
 local PowerNode = require("examples.base_defence.power_node")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 -- enemy_test 会注入 Health stub，Turret/Building 需要真实 Health，
 -- 因此在加载本模块前重置缓存。
@@ -18,12 +19,7 @@ local Turret = require("examples.base_defence.turret")
 TestTurret = {}
 
 function TestTurret:setUp()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
-  host.input.reset_frame()
+  fixtures.reset_host()
 end
 
 function TestTurret:tearDown()
@@ -35,11 +31,7 @@ function TestTurret:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
+  fixtures.reset_host()
 end
 
 local function make_enemy_health(max_hp, is_tracked)

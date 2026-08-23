@@ -8,17 +8,13 @@
 local lu = require("luaunit")
 local GameTick = require("examples.base_defence.game_tick")
 local Session = require("examples.base_defence.session")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestSession = {}
 
 function TestSession:setUp()
   self.host = require("examples.base_defence.host_mock")
-  self.host.eui.nodes = {}
-  self.host.eui.order = {}
-  self.host.eui.write_count = 0
-  self.host.entity.next_id = 1
-  self.host.entity.by_id = {}
-  self.host.input.reset_frame()
+  fixtures.reset_host()
 end
 
 function TestSession:tearDown()
@@ -26,11 +22,7 @@ function TestSession:tearDown()
     self.session:dispose()
     self.session = nil
   end
-  self.host.eui.nodes = {}
-  self.host.eui.order = {}
-  self.host.eui.write_count = 0
-  self.host.entity.next_id = 1
-  self.host.entity.by_id = {}
+  fixtures.reset_host()
 end
 
 local function make_session(self, opts)

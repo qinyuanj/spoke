@@ -8,16 +8,12 @@ local Resource = require("examples.base_defence.resource")
 local CollisionWorld = require("examples.base_defence.collision")
 local GameTick = require("examples.base_defence.game_tick")
 local PowerNode = require("examples.base_defence.power_node")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestResource = {}
 
 function TestResource:setUp()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
-  host.input.reset_frame()
+  fixtures.reset_host()
 end
 
 function TestResource:tearDown()
@@ -29,11 +25,7 @@ function TestResource:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
+  fixtures.reset_host()
 end
 
 local function make_game_state()

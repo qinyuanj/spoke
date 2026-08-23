@@ -8,13 +8,12 @@ local SpokeTree = spoke.SpokeTree
 local host = require("examples.base_defence.host_mock")
 local CollisionWorld = require("examples.base_defence.collision")
 local CoverageDisplay = require("examples.base_defence.coverage_display")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestCoverageDisplay = {}
 
 function TestCoverageDisplay:setUp()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
+  fixtures.reset_host()
 end
 
 function TestCoverageDisplay:tearDown()
@@ -22,9 +21,7 @@ function TestCoverageDisplay:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
+  fixtures.reset_host()
 end
 
 function TestCoverageDisplay:test_draw_zone_renders_overlapping_colliders_as_rings()

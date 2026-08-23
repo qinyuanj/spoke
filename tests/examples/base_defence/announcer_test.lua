@@ -7,13 +7,12 @@ local SpokeTree = spoke.SpokeTree
 local host = require("examples.base_defence.host_mock")
 local GameTick = require("examples.base_defence.game_tick")
 local Announcer = require("examples.base_defence.announcer")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestAnnouncer = {}
 
 function TestAnnouncer:setUp()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
+  fixtures.reset_host()
 end
 
 function TestAnnouncer:tearDown()
@@ -21,9 +20,7 @@ function TestAnnouncer:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
+  fixtures.reset_host()
 end
 
 local function make_context(self, opts)

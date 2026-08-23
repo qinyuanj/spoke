@@ -4,12 +4,12 @@ local SpokeTree = require("src.spoke.runtime.spoke_tree")
 local GameTick = require("examples.base_defence.game_tick")
 local host = require("examples.base_defence.host_mock")
 local InputSignals = require("examples.base_defence.input_signals")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestInputSignals = {}
 
 function TestInputSignals:setUp()
-  host.input.reset_frame()
-  host.input.set_mouse_world_point(nil)
+  fixtures.reset_host()
 end
 
 function TestInputSignals:tearDown()
@@ -17,8 +17,7 @@ function TestInputSignals:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
-  host.input.reset_frame()
-  host.input.set_mouse_world_point(nil)
+  fixtures.reset_host()
 end
 
 local function make_context(self)

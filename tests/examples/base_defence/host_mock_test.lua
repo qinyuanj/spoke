@@ -1,4 +1,5 @@
 local lu = require("luaunit")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestBaseDefenceHostMock = {}
 
@@ -9,23 +10,8 @@ function TestBaseDefenceHostMock:setUp()
 end
 
 function TestBaseDefenceHostMock:tearDown()
-  -- 每次测试后重置状态，避免用例间互相污染。
-  -- 注意：host.time 经 __index 代理到底层 base_host，不要直接赋值 host.time，
-  -- 否则会在 host 表上留下 shadow 值，导致后续测试读到旧值。
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.by_id = {}
-  host.entity.next_id = 1
-  host.input._left_down = false
-  host.input._right_down = false
-  host.input._keys_down = {}
-  host.input._keys_held = {}
-  host.input._mouse_position = { x = 0, y = 0 }
-  host.input._mouse_world = nil
-  host.input._pointer_over_ui = false
-  -- 重置底层 base_host 时间，避免跨测试时间漂移。
-  require("examples.host_mock").time = 0
+  -- host.time 的 shadow 值陷阱与完整归零逻辑集中在 fixtures.reset_host()。
+  fixtures.reset_host()
 end
 
 -- 底层 host_mock 的能力保持可用（函数委托）。

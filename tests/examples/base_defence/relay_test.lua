@@ -5,6 +5,7 @@ local SpokeTree = spoke.SpokeTree
 local host = require("examples.base_defence.host_mock")
 local CollisionWorld = require("examples.base_defence.collision")
 local GameTick = require("examples.base_defence.game_tick")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 -- 避免其他测试加载的模块缓存干扰本切片。
 package.loaded["examples.base_defence.building"] = nil
@@ -20,12 +21,7 @@ local STEP = 0.05
 local DEBOUNCE = 0.15
 
 function TestRelay:setUp()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
-  host.input.reset_frame()
+  fixtures.reset_host()
   Building._all = {}
   self.trees = {}
 end
@@ -35,11 +31,7 @@ function TestRelay:tearDown()
     tree:dispose()
   end
   self.trees = {}
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
+  fixtures.reset_host()
   Building._all = {}
 end
 

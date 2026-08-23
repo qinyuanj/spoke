@@ -6,6 +6,7 @@ local host = require("examples.base_defence.host_mock")
 local CollisionWorld = require("examples.base_defence.collision")
 local GameTick = require("examples.base_defence.game_tick")
 local PowerNode = require("examples.base_defence.power_node")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 -- 其他测试可能注入 stub，这里重置缓存以加载真实实现。
 package.loaded["examples.base_defence.health"] = nil
@@ -19,12 +20,7 @@ local STEP = 0.05
 local DEBOUNCE = 0.15
 
 function TestRadar:setUp()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
-  host.input.reset_frame()
+  fixtures.reset_host()
 end
 
 function TestRadar:tearDown()
@@ -36,11 +32,7 @@ function TestRadar:tearDown()
     self.root_tree:dispose()
     self.root_tree = nil
   end
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
+  fixtures.reset_host()
 end
 
 local function find_dish()

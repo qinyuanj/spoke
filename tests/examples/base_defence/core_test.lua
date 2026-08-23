@@ -8,16 +8,12 @@ local Core = require("examples.base_defence.core")
 local PowerNode = require("examples.base_defence.power_node")
 local CollisionWorld = require("examples.base_defence.collision")
 local GameTick = require("examples.base_defence.game_tick")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestCore = {}
 
 function TestCore:setUp()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
-  host.input.reset_frame()
+  fixtures.reset_host()
 end
 
 function TestCore:tearDown()
@@ -29,11 +25,7 @@ function TestCore:tearDown()
     self.leaf_tree:dispose()
     self.leaf_tree = nil
   end
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
+  fixtures.reset_host()
 end
 
 local function make_context(self, opts)

@@ -8,16 +8,12 @@ local State = spoke.State
 local Effect = spoke.Effect
 local host = require("examples.base_defence.host_mock")
 local Pool = require("examples.base_defence.pool")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestPool = {}
 
 function TestPool:setUp()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
-  host.input.reset_frame()
+  fixtures.reset_host()
 end
 
 function TestPool:tearDown()
@@ -25,11 +21,7 @@ function TestPool:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
+  fixtures.reset_host()
 end
 
 local function make_context(self)

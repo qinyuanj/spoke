@@ -9,17 +9,13 @@ local spoke = require("src.spoke")
 local SpokeTree = spoke.SpokeTree
 local GameTick = require("examples.base_defence.game_tick")
 local GameRoot = require("examples.base_defence.game_root")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestVerticalSlice = {}
 
 function TestVerticalSlice:setUp()
   self.host = require("examples.base_defence.host_mock")
-  self.host.eui.nodes = {}
-  self.host.eui.order = {}
-  self.host.eui.write_count = 0
-  self.host.entity.next_id = 1
-  self.host.entity.by_id = {}
-  self.host.input.reset_frame()
+  fixtures.reset_host()
 end
 
 function TestVerticalSlice:tearDown()
@@ -27,11 +23,7 @@ function TestVerticalSlice:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
-  self.host.eui.nodes = {}
-  self.host.eui.order = {}
-  self.host.eui.write_count = 0
-  self.host.entity.next_id = 1
-  self.host.entity.by_id = {}
+  fixtures.reset_host()
 end
 
 -- 默认矿点：远离采空，让非胜利路径的测试始终有资源可采。

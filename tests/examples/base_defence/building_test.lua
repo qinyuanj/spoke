@@ -8,16 +8,12 @@ local Building = require("examples.base_defence.building")
 local GameTick = require("examples.base_defence.game_tick")
 local CollisionWorld = require("examples.base_defence.collision")
 local Pool = require("examples.base_defence.pool")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestBuilding = {}
 
 function TestBuilding:setUp()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
-  host.input.reset_frame()
+  fixtures.reset_host()
   Building._all = {}
 end
 
@@ -26,11 +22,7 @@ function TestBuilding:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
+  fixtures.reset_host()
   Building._all = {}
 end
 

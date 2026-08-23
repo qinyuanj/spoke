@@ -12,17 +12,12 @@ local Core = require("examples.base_defence.core")
 local Pool = require("examples.base_defence.pool")
 local InputSignals = require("examples.base_defence.input_signals")
 local BoardInteractions = require("examples.base_defence.board_interactions")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestBoardInteractions = {}
 
 function TestBoardInteractions:setUp()
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
-  host.input.reset_frame()
-  host.input.set_mouse_world_point(nil)
+  fixtures.reset_host()
 end
 
 function TestBoardInteractions:tearDown()
@@ -30,13 +25,7 @@ function TestBoardInteractions:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
-  host.eui.nodes = {}
-  host.eui.order = {}
-  host.eui.write_count = 0
-  host.entity.next_id = 1
-  host.entity.by_id = {}
-  host.input.reset_frame()
-  host.input.set_mouse_world_point(nil)
+  fixtures.reset_host()
 end
 
 local function make_turret_spec()

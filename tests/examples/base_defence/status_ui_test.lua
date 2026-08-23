@@ -5,14 +5,13 @@ local State = spoke.State
 local Trigger = spoke.Trigger
 local SpokeTree = spoke.SpokeTree
 local StatusUI = require("examples.base_defence.status_ui")
+local fixtures = require("tests.examples.base_defence.fixtures")
 
 TestStatusUI = {}
 
 function TestStatusUI:setUp()
   self.host = require("examples.base_defence.host_mock")
-  self.host.eui.nodes = {}
-  self.host.eui.order = {}
-  self.host.eui.write_count = 0
+  fixtures.reset_host()
 end
 
 function TestStatusUI:tearDown()
@@ -20,9 +19,7 @@ function TestStatusUI:tearDown()
     self.tree:dispose()
     self.tree = nil
   end
-  self.host.eui.nodes = {}
-  self.host.eui.order = {}
-  self.host.eui.write_count = 0
+  fixtures.reset_host()
 end
 
 local function make_fakes()
