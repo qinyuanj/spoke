@@ -4,6 +4,7 @@
 -- Split out of spoke_tree.lua, which owns the tree state this operates on.
 local SpokeException = require("src.spoke.runtime.spoke_exception")
 local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
+local Ordering = require("src.spoke.runtime.ordering")
 
 local TreeFlush = {}
 
@@ -46,6 +47,10 @@ local function tick_once(tree, context)
   error(error_value, 0)
 end
 
+local function compare_epochs(a, b)
+  return a:compare_to(b)
+end
+
 --- Drives pending epochs until the tree is drained, the command is satisfied,
 --- or the tree faults.
 function TreeFlush.drive(tree, context)
@@ -60,9 +65,7 @@ function TreeFlush.drive(tree, context)
       return
     end
     local next_epoch = tree:peek_next()
-    if previous and previous:compare_to(next_epoch) > 0 then
-      pass_count = pass_count + 1
-    end
+    pass_count = Ordering.count_regression(pass_count, previous, next_epoch, compare_epochs)
     previous = next_epoch
     if not tick_once(tree, context) then
       return

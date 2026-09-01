@@ -317,3 +317,133 @@ function TestSpokeTree.test_manual_tree_request_tick_is_inert()
 
   tree:dispose()
 end
+
+function TestSpokeTree.test_new_without_a_name_defaults_the_name_and_flush_mode()
+  local Root = Epoch.extend("Root", {
+    init = function()
+      return nil
+    end,
+  })
+
+  local tree = SpokeTree.new(Root.new())
+
+  lu.assertEquals(tostring(tree), "SpokeTree")
+  lu.assertEquals(tree.flush_mode, "Auto")
+  lu.assertEquals(tree.flush_layer, 0)
+
+  tree:dispose()
+end
+
+function TestSpokeTree.test_new_takes_a_leading_name_with_mode_and_layer()
+  local Root = Epoch.extend("Root", {
+    init = function()
+      return nil
+    end,
+  })
+
+  local tree = SpokeTree.new("Named", Root.new(), "Manual", 7)
+
+  lu.assertEquals(tostring(tree), "Named")
+  lu.assertEquals(tree.flush_mode, "Manual")
+  lu.assertEquals(tree.flush_layer, 7)
+
+  tree:dispose()
+end
+
+function TestSpokeTree.test_new_rejects_a_root_that_is_not_an_epoch()
+  lu.assertErrorMsgContains(
+    "SpokeTree.spawn expects an unattached Epoch root",
+    function()
+      SpokeTree.new({})
+    end)
+end
+
+function TestSpokeTree.test_spawn_eager_uses_a_lower_flush_layer_than_spawn()
+  local Root = Epoch.extend("Root", {
+    init = function()
+      return nil
+    end,
+  })
+
+  local eager = SpokeTree.spawn_eager(Root.new())
+  local normal = SpokeTree.spawn(Root.new())
+
+  lu.assertEquals(eager.flush_layer, -1)
+  lu.assertEquals(normal.flush_layer, 0)
+  lu.assertEquals(eager:compare_to(normal), -1)
+  lu.assertEquals(normal:compare_to(eager), 1)
+
+  eager:dispose()
+  normal:dispose()
+end
+
+function TestSpokeTree.test_spawn_variants_take_a_leading_name()
+  local Root = Epoch.extend("Root", {
+    init = function()
+      return nil
+    end,
+  })
+
+  local spawned = SpokeTree.spawn("Spawned", Root.new())
+  local eager = SpokeTree.spawn_eager("Eager", Root.new())
+  local manual = SpokeTree.spawn_manual("Manual", Root.new())
+
+  lu.assertEquals(tostring(spawned), "Spawned")
+  lu.assertEquals(tostring(eager), "Eager")
+  lu.assertEquals(tostring(manual), "Manual")
+  lu.assertEquals(manual.flush_mode, "Manual")
+
+  spawned:dispose()
+  eager:dispose()
+  manual:dispose()
+end
+
+function TestSpokeTree.test_trees_on_one_layer_order_by_creation()
+  local Root = Epoch.extend("Root", {
+    init = function()
+      return nil
+    end,
+  })
+
+  local first = SpokeTree.spawn(Root.new())
+  local second = SpokeTree.spawn(Root.new())
+
+  lu.assertEquals(first:compare_to(second), -1)
+  lu.assertEquals(second:compare_to(first), 1)
+  lu.assertEquals(first:compare_to(first), 0)
+
+  first:dispose()
+  second:dispose()
+end
+
+function TestSpokeTree.test_drive_pending_without_a_command_leaves_the_queue_alone()
+  local ports
+  local ticks = 0
+  local Root = Epoch.extend("Root", {
+    init = function(_, s)
+      ports = s:ports()
+      return function()
+        ticks = ticks + 1
+      end
+    end,
+  })
+
+  local tree = SpokeTree.spawn_manual(Root.new())
+  ports:request_tick()
+  lu.assertTrue(tree:has_pending())
+
+  -- A manual tree carries no command between explicit drives, so a pass that
+  -- reaches it anyway must leave the queue untouched.
+  local driven = 0
+  tree:_drive_pending({
+    tick_next = function()
+      driven = driven + 1
+    end,
+  })
+
+  lu.assertEquals(driven, 0)
+  lu.assertEquals(ticks, 0)
+  lu.assertTrue(tree:has_pending())
+
+  tree:dispose()
+end

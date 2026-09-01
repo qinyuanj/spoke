@@ -1,5 +1,6 @@
 local Heap = require("src.spoke.runtime.heap")
 local SpokeError = require("src.spoke.runtime.spoke_error")
+local Ordering = require("src.spoke.runtime.ordering")
 local RuntimeFrames = require("src.spoke.runtime.runtime_frames")
 local TreeQueue = require("src.spoke.runtime.tree_queue")
 
@@ -164,9 +165,7 @@ function SpokeRuntime.try_flush()
     if not may_flush_tree(tree) then
       break
     end
-    if previous and tree_compare(previous, tree) > 0 then
-      pass_count = pass_count + 1
-    end
+    pass_count = Ordering.count_regression(pass_count, previous, tree, tree_compare)
     if pass_count >= MAX_FLUSH_PASSES then
       abandon_flush(tree)
       break

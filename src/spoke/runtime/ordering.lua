@@ -28,4 +28,13 @@ function Ordering.compare_flag(a, b)
   return a and -1 or 1
 end
 
+--- Counts one more backward step when `current` sorts before `previous`.
+--- Flush loops use this to detect a queue that keeps reordering behind them.
+function Ordering.count_regression(count, previous, current, compare)
+  if previous and compare(previous, current) > 0 then
+    return count + 1
+  end
+  return count
+end
+
 return Ordering

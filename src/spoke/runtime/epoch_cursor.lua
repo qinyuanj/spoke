@@ -36,6 +36,15 @@ local function climb_to_common_ancestor(a, b, component_a, component_b)
   return component_a, component_b
 end
 
+-- Two epochs are never equal here (the identity case returns earlier), so a
+-- strict comparison is enough.
+local function order_by(is_less)
+  if is_less then
+    return -1
+  end
+  return 1
+end
+
 --- Three-way compare of two epochs by tree position. Equal branch indices mean
 --- one epoch is an ancestor of the other, which the shallower one wins.
 function EpochCursor.compare(a, b)
@@ -52,9 +61,9 @@ function EpochCursor.compare(a, b)
   component_a, component_b = climb_to_common_ancestor(a, b, component_a, component_b)
 
   if component_a ~= component_b then
-    return component_a < component_b and -1 or 1
+    return order_by(component_a < component_b)
   end
-  return depth_a < depth_b and -1 or 1
+  return order_by(depth_a < depth_b)
 end
 
 --- The epoch's own coordinate, derived from its parent and branch index.

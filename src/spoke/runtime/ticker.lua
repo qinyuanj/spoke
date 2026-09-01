@@ -20,6 +20,10 @@ TickerPorts.__index = TickerPorts
 local TickContext = {}
 TickContext.__index = TickContext
 
+local function identity(value)
+  return value
+end
+
 function Ticker.extend(name, definition)
   return EpochClass.define(Ticker, name, definition, Epoch.__tostring)
 end
@@ -30,6 +34,52 @@ end
 
 function Ticker:bootstrap()
   error("Ticker subclasses must implement bootstrap", 2)
+end
+
+local function run_on_tick_callbacks(ticker)
+  for _, callback in ipairs(ticker._on_tick) do
+    if not ticker._paused then
+      callback(setmetatable({ _ticker = ticker }, TickContext))
+    end
+  end
+end
+
+-- A pass must either advance the queue (tick_next) or park it (pause).
+local function assert_pass_advanced(ticker)
+  if not ticker._did_continue and not ticker._paused then
+    error("Ticker must tick_next() or pause() during on_tick")
+  end
+end
+
+local function request_next_pass(ticker)
+  if ticker:has_pending() and not ticker._paused then
+    ticker:_request_upstream()
+  end
+end
+
+-- One pass of the ticker's on_tick callbacks.
+local function run_on_tick_pass(ticker)
+  run_on_tick_callbacks(ticker)
+  assert_pass_advanced(ticker)
+  request_next_pass(ticker)
+end
+
+local function make_tick_block(ticker)
+  return function()
+    if ticker._paused or not ticker:has_pending() then
+      return
+    end
+    ticker._did_continue = false
+    -- _is_ticking is set by Epoch:_tick for the whole tick frame (upstream
+    -- isTicking), so rollback-phase schedules are absorbed by this pass;
+    -- _in_on_tick guards tick_next()'s "must be inside on_tick" rule.
+    ticker._in_on_tick = true
+    local tick_ok, tick_error = xpcall(run_on_tick_pass, identity, ticker)
+    ticker._in_on_tick = false
+    if not tick_ok then
+      error(tick_error, 0)
+    end
+  end
 end
 
 function Ticker:init(builder)
@@ -47,9 +97,7 @@ function Ticker:init(builder)
   }, TickerBuilder)
   local ok, root = xpcall(function()
     return self:bootstrap(ticker_builder)
-  end, function(error_value)
-    return error_value
-  end)
+  end, identity)
   self._bootstrap_active = false
   if not ok then
     error(root, 0)
@@ -59,36 +107,7 @@ function Ticker:init(builder)
   end
   builder:call(root)
 
-  return function()
-    if self._paused or not self:has_pending() then
-      return
-    end
-    self._did_continue = false
-    -- _is_ticking is set by Epoch:_tick for the whole tick frame (upstream
-    -- isTicking), so rollback-phase schedules are absorbed by this pass;
-    -- _in_on_tick guards tick_next()'s "must be inside on_tick" rule.
-    self._in_on_tick = true
-    local callbacks = self._on_tick
-    local tick_ok, tick_error = xpcall(function()
-      for _, callback in ipairs(callbacks) do
-        if not self._paused then
-          callback(setmetatable({ _ticker = self }, TickContext))
-        end
-      end
-      if not self._did_continue and not self._paused then
-        error("Ticker must tick_next() or pause() during on_tick")
-      end
-      if self:has_pending() and not self._paused then
-        self:_request_upstream()
-      end
-    end, function(error_value)
-      return error_value
-    end)
-    self._in_on_tick = false
-    if not tick_ok then
-      error(tick_error, 0)
-    end
-  end
+  return make_tick_block(self)
 end
 
 function Ticker:_request_upstream()
@@ -110,13 +129,26 @@ function Ticker:_request_upstream()
   end
 end
 
+local function is_live(node)
+  return not (node.is_detached or node.fault)
+end
+
+-- Only the first pending epoch has to wake the ticker upstream: later ones join
+-- a pass that is already scheduled, and a ticking or paused ticker will drain
+-- them itself.
+local function should_request_upstream(ticker, had_pending)
+  return not ticker._is_ticking
+    and not had_pending
+    and not ticker._paused
+end
+
 function Ticker:_schedule(epoch)
-  if self.is_detached or self.fault or epoch.is_detached or epoch.fault then
+  if not (is_live(self) and is_live(epoch)) then
     return
   end
   local had_pending = self:has_pending()
   self._pending:insert(epoch)
-  if not self._is_ticking and not had_pending and not self._paused then
+  if should_request_upstream(self, had_pending) then
     self:_request_upstream()
   end
 end
