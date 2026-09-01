@@ -131,8 +131,18 @@ local function run_step(registry, world, step, example)
   matches[1].handler(world, context, table.unpack(matches[1].captures))
 end
 
+local function build_world(registry)
+  if not registry.world_factory then
+    return {}
+  end
+  return registry.world_factory() or {}
+end
+
 local function run_execution(registry, execution)
-  local world = registry.world_factory and registry.world_factory() or {}
+  local built, world = pcall(build_world, registry)
+  if not built then
+    return string.format("world setup failed: %s", message_of(world))
+  end
 
   local failure
   for _, step in ipairs(execution.steps) do

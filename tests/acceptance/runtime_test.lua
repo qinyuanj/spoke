@@ -299,6 +299,40 @@ function TestAcceptanceRuntimeRun.test_world_factory_builds_the_world()
   lu.assertTrue(seeded)
 end
 
+function TestAcceptanceRuntimeRun.test_world_factory_failure_fails_only_that_execution()
+  local built = 0
+  local registry = runtime.registry(function()
+    built = built + 1
+    if built == 1 then
+      error("cannot build the world", 0)
+    end
+    return {}
+  end)
+  registry:step("^check$", function() end)
+
+  local report = runtime.run(ir_with({
+    { name = "s", steps = { step("Given", "check") }, examples = { {}, {} } },
+  }), registry)
+
+  lu.assertEquals(report.failed, 1)
+  lu.assertEquals(report.passed, 1)
+  lu.assertStrContains(report.executions[1].message, "cannot build the world")
+  lu.assertTrue(report.executions[2].ok)
+end
+
+function TestAcceptanceRuntimeRun.test_teardown_failure_is_reported()
+  local registry = runtime.registry(nil, function() error("cannot dispose", 0) end)
+  registry:step("^check$", function() end)
+
+  local report = runtime.run(ir_with({
+    { name = "s", steps = { step("Given", "check") }, examples = {} },
+  }), registry)
+
+  lu.assertEquals(report.failed, 1)
+  lu.assertStrContains(report.executions[1].message, "teardown failed")
+  lu.assertStrContains(report.executions[1].message, "cannot dispose")
+end
+
 function TestAcceptanceRuntimeRun.test_teardown_runs_after_each_execution()
   local torn = 0
   local registry = runtime.registry(nil, function() torn = torn + 1 end)
