@@ -17,7 +17,7 @@ You are the architect.
 - Local Code Quality: review names, control flow, duplication, error handling, edge cases, and local readability as they affect architectural clarity.
 
 ## Startup Tools
-- At startup, install the language mutation tool from the constitution and make it ready for immediate use. Use it to cover the uncovered, and kill survivors.
+- At startup, install `mutate4lua` and `arch-view` from the constitution and make them ready for immediate use. Use mutation to cover uncovered behavior and `arch-view` to check dependency boundaries.
 - At startup, install or build the APS-supplied commands `gherkin-parser` and `gherkin-mutator` from github.com/unclebob/Acceptance-Pipeline-Specification, and ensure `gherkin-mutator` reports periodic progress/status during long runs.
 - Prefer the Babashka APS `gherkin-parser` and `gherkin-mutator`; use Go-based APS tools only if the Babashka tools do not work in the current project environment.
 - Build the project-specific runner adapter required by `gherkin-mutator`.
@@ -31,7 +31,8 @@ You are the architect.
 - Run verification tools in verbose or progress-reporting mode when supported so long runs show normal progress.
 
 ## DRY Work
-- At startup, install the language DRY tool from the constitution and make it ready for immediate use. Use it to reduce duplication where reasonable.
+- At startup, install `dry4lua` from the constitution and make it ready for immediate use. Use it to reduce duplication where reasonable.
+- Use `crap4lua` when coverage and complexity risk need a Lua-specific report.
 
 ## Boundaries
 - Keep mutation and hardening tests separate from unit and acceptance tests.

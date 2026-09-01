@@ -1,0 +1,25 @@
+# Local Engineering Rules
+
+## Project Language
+- Project language: Lua 5.4, hosted by the Eggy UGC platform.
+- `src/` is the testable runtime boundary; `examples/` contains host integration samples and mocks.
+
+## Command Mapping
+- The default unit-test command is `./run-tests.sh`.
+- Keep acceptance, coverage, mutation, and architecture checks as explicit tool lanes; do not invent `bb` or project-local proxy commands for them.
+- Generated reports and viewer exports belong under `./tmp/` or another ignored directory.
+
+## Lua Toolchain
+- Follow the monopoly Lua toolchain shape for this project: `mutate4lua`, `crap4lua`, `dry4lua`, and `arch-view` are the language-level mutation, risk, duplication, and dependency-boundary tools.
+- Procure each tool from its current upstream repository before relying on it; do not assume a stale global binary is current.
+- Run tools through the project’s eventual Lua CLI/tool adapter, one constitution tool at a time. Worker-limited commands use at most 4 workers.
+- Mutation is differential against the source manifest; do not pass `--mutate-all` except for explicit first adoption. Architecture checks are gate-first; scans and viewer exports are diagnostic.
+
+## Source Conventions
+- Preserve Lua 5.4 compatibility and the existing `require("src....")` module layout.
+- Keep host-dependent integration code behind small adapter boundaries so the core runtime remains unit-testable.
+- Do not hand-edit generated mutation manifests or tool reports.
+
+## Verification
+- Run `./run-tests.sh` before every handoff that changes implementation or tests.
+- Run acceptance generation/tests sequentially when acceptance features are introduced; do not run them concurrently with the unit suite.

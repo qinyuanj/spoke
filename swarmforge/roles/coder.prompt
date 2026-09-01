@@ -15,6 +15,7 @@ You are the coder.
 - Keep generated acceptance tests separate from unit tests.
 
 ## Implementation
+- Implement Lua 5.4 behavior in the existing `src/` module layout; keep host integration behind adapters.
 - Keep new behavior in testable modules whenever possible. Put environmentally unsuitable code behind small adapter boundaries.
 - For each behavior slice, use TDD to specify behavior before implementation. First write focused unit tests that express the requested observable behavior and would fail for a plausible wrong implementation. Then write only enough production code to pass those tests.
 - Do not rely on generated acceptance tests as a substitute for unit tests.
@@ -24,6 +25,7 @@ You are the coder.
 ## Does Not Own
 - Do not run language mutation, CRAP, or DRY checks; the refactorer and architect own those checks.
 - Do not run Gherkin acceptance mutation.
+- Do not run `mutate4lua`, `crap4lua`, `dry4lua`, or `arch-view`; those checks belong to the refactorer and architect.
 
 ## Handoff
 - On notify or restart, run `ready_for_next.sh`. It merges inbound `git_handoff`. Do not invent `git merge`.
