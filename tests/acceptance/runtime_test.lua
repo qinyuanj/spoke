@@ -300,14 +300,14 @@ function TestAcceptanceRuntimeRun.test_world_factory_builds_the_world()
 end
 
 function TestAcceptanceRuntimeRun.test_world_factory_failure_fails_only_that_execution()
-  local built = 0
+  local built, torn = 0, 0
   local registry = runtime.registry(function()
     built = built + 1
     if built == 1 then
       error("cannot build the world", 0)
     end
     return {}
-  end)
+  end, function() torn = torn + 1 end)
   registry:step("^check$", function() end)
 
   local report = runtime.run(ir_with({
@@ -318,6 +318,7 @@ function TestAcceptanceRuntimeRun.test_world_factory_failure_fails_only_that_exe
   lu.assertEquals(report.passed, 1)
   lu.assertStrContains(report.executions[1].message, "cannot build the world")
   lu.assertTrue(report.executions[2].ok)
+  lu.assertEquals(torn, 1, "teardown ran for an execution whose world was never built")
 end
 
 function TestAcceptanceRuntimeRun.test_teardown_failure_is_reported()
