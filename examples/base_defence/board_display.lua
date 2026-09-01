@@ -68,6 +68,36 @@ function BoardDisplay.mount(s, opts)
     return board_area
   end
 
+  -- 把“某类型覆盖圈”挂成一个分支 effect（key 为 effect 名，path 为节点前缀）。
+  -- zone 为 nil 时什么都不画（hover_info 没有对应 zone 的类型）。
+  local function draw_coverage_zone(s3, key, path, zone, filter, coverage)
+    if zone == nil then
+      return
+    end
+    s3:effect(key, function(s4)
+      CoverageDisplay.draw_zone(s4, {
+        host = host,
+        zone = zone,
+        path = path,
+        area = board_area_fn,
+        filter = filter,
+        colour = coverage_colour(coverage),
+      })
+    end)
+  end
+
+  -- 把“单个圆信号”挂成一个分支 effect（高亮环 / 放置 footprint）。
+  local function draw_ring(s3, key, path, circle, colour)
+    s3:effect(key, function(s4)
+      CoverageDisplay.draw_circle(s4, {
+        host = host,
+        path = path,
+        circle = circle,
+        colour = colour,
+      })
+    end)
+  end
+
   -- 无悬停且无放置：显示电网完整生成树。
   s:effect("BoardInteractions.idle_links", function(s3)
     if s3:d(hovering) ~= nil or s3:d(placing) ~= nil then
@@ -89,18 +119,7 @@ function BoardDisplay.mount(s, opts)
 
     local info = s3:d(hovered.hover_info)
     local zone, filter = zone_for(game_state, info.coverage)
-    if zone then
-      s3:effect("BoardInteractions.hover_coverage", function(s4)
-        CoverageDisplay.draw_zone(s4, {
-          host = host,
-          zone = zone,
-          path = "board/hover_coverage",
-          area = board_area_fn,
-          filter = filter,
-          colour = coverage_colour(info.coverage),
-        })
-      end)
-    end
+    draw_coverage_zone(s3, "BoardInteractions.hover_coverage", "board/hover_coverage", zone, filter, info.coverage)
 
     if info.power_node then
       s3:effect("BoardInteractions.hover_link", function(s4)
@@ -120,14 +139,7 @@ function BoardDisplay.mount(s, opts)
         center = circle.center,
         radius = circle.radius * 1.5,
       }
-      s3:effect("BoardInteractions.hover_ring", function(s4)
-        CoverageDisplay.draw_circle(s4, {
-          host = host,
-          path = "board/hover_ring",
-          circle = ring,
-          colour = UNIT_RING_COLOUR,
-        })
-      end)
+      draw_ring(s3, "BoardInteractions.hover_ring", "board/hover_ring", ring, UNIT_RING_COLOUR)
     end
   end, hovering, hovering_circle)
 
@@ -153,18 +165,7 @@ function BoardDisplay.mount(s, opts)
 
     if item.coverage and item.coverage ~= "Power" then
       local zone, filter = zone_for(game_state, item.coverage)
-      if zone then
-        s3:effect("BoardInteractions.placement_coverage", function(s4)
-          CoverageDisplay.draw_zone(s4, {
-            host = host,
-            zone = zone,
-            path = "board/placement_coverage",
-            area = board_area_fn,
-            filter = filter,
-            colour = coverage_colour(item.coverage),
-          })
-        end)
-      end
+      draw_coverage_zone(s3, "BoardInteractions.placement_coverage", "board/placement_coverage", zone, filter, item.coverage)
     end
 
     local footprint = s3:memo(function(m)
@@ -184,14 +185,7 @@ function BoardDisplay.mount(s, opts)
       return INVALID_PLACEMENT_COLOUR
     end)
 
-    s3:effect("BoardInteractions.placement_footprint", function(s4)
-      CoverageDisplay.draw_circle(s4, {
-        host = host,
-        path = "board/placement_footprint",
-        circle = footprint,
-        colour = footprint_colour,
-      })
-    end)
+    draw_ring(s3, "BoardInteractions.placement_footprint", "board/placement_footprint", footprint, footprint_colour)
   end, placing)
 end
 

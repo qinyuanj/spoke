@@ -36,6 +36,20 @@ local function attach(world, key, epoch)
   world.dock:call(key, epoch)
 end
 
+-- Every observing step mounts one named Effect over the world's state, under
+-- the world's dock. The block receives the effect scope and that state.
+local function attach_state_effect(world, name, block)
+  local state = require_state(world)
+  attach(world, name, Effect.new(name, function(s)
+    return block(s, state)
+  end))
+end
+
+local function assert_count(actual, expected, label)
+  assert(actual == expected,
+    string.format("expected %d %s but saw %d", expected, label, actual))
+end
+
 local function set_state(world, value)
   require_state(world):set(value)
 end
@@ -60,32 +74,29 @@ function M.registry()
   end)
 
   registry:step("^an effect that observes the state$", function(world)
-    local state = require_state(world)
-    attach(world, "observer", Effect.new("observer", function(s)
+    attach_state_effect(world, "observer", function(s, state)
       world.effect_runs = world.effect_runs + 1
       world.last_value = s:d(state)
-    end))
+    end)
   end)
 
   registry:step("^a memo that doubles the state$", function(world)
-    local state = require_state(world)
-    attach(world, "memo-host", Effect.new("memo-host", function(s)
+    attach_state_effect(world, "memo-host", function(s, state)
       world.memo = s:memo(function(m)
         world.memo_computes = world.memo_computes + 1
         return m:d(state) * 2
       end)
-    end))
+    end)
   end)
 
   registry:step("^an effect that logs mount and cleanup$", function(world)
-    local state = require_state(world)
-    attach(world, "logger", Effect.new("logger", function(s)
+    attach_state_effect(world, "logger", function(s, state)
       local value = s:d(state)
       world.log[#world.log + 1] = "mount:" .. tostring(value)
       s:on_cleanup(function()
         world.log[#world.log + 1] = "cleanup:" .. tostring(value)
       end)
-    end))
+    end)
   end)
 
   registry:step("^the state is set to <([%w_]+)>$", function(world, ctx, value_key)
@@ -97,9 +108,7 @@ function M.registry()
   end)
 
   registry:step("^the effect has run <([%w_]+)> times$", function(world, ctx, runs_key)
-    local expected = ctx:number(runs_key)
-    assert(world.effect_runs == expected,
-      string.format("expected %d effect runs but saw %d", expected, world.effect_runs))
+    assert_count(world.effect_runs, ctx:number(runs_key), "effect runs")
   end)
 
   registry:step("^the effect last observed <([%w_]+)>$", function(world, ctx, value_key)
@@ -117,9 +126,7 @@ function M.registry()
   end)
 
   registry:step("^the memo has computed <([%w_]+)> times$", function(world, ctx, count_key)
-    local expected = ctx:number(count_key)
-    assert(world.memo_computes == expected,
-      string.format("expected %d memo computations but saw %d", expected, world.memo_computes))
+    assert_count(world.memo_computes, ctx:number(count_key), "memo computations")
   end)
 
   registry:step("^the effect log is <([%w_]+)>$", function(world, ctx, log_key)

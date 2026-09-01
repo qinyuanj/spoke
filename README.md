@@ -12,6 +12,9 @@ Requires a Lua 5.4 interpreter (`brew install lua@5.4`; the script finds it on
 PATH or in brew's keg). [LuaUnit](https://github.com/bluebird75/luaunit) is
 vendored at `tests/vendor/luaunit.lua` — no other environment dependencies.
 
+The acceptance, property, coverage, CRAP, duplication and architecture lanes
+are listed in `docs/toolchain.md`.
+
 Test files mirror the source tree (`tests/runtime/epoch_test.lua`) and are
 discovered automatically by `tests/run.lua` (`tests/**/*_test.lua`).
 

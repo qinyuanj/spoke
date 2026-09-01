@@ -33,6 +33,17 @@ function CollisionBody.circles_equal(a, b)
     and a.radius == b.radius
 end
 
+--- 按 XZ 距离近→远排序 overlaps 候选（{body=, dist2=} 条目数组，原地排序），
+--- 并列时按插入序号决胜（确定性次序，见文件头注释）。
+function CollisionBody.sort_by_distance(sorted)
+  table.sort(sorted, function(lhs, rhs)
+    if lhs.dist2 ~= rhs.dist2 then
+      return lhs.dist2 < rhs.dist2
+    end
+    return lhs.body._serial < rhs.body._serial
+  end)
+end
+
 --- 拷贝 circle 为自有快照。
 function CollisionBody.copy_circle(c)
   return {
@@ -91,12 +102,7 @@ function Body:_recompute()
     end
   end
 
-  table.sort(sorted, function(lhs, rhs)
-    if lhs.dist2 ~= rhs.dist2 then
-      return lhs.dist2 < rhs.dist2
-    end
-    return lhs.body._serial < rhs.body._serial
-  end)
+  CollisionBody.sort_by_distance(sorted)
 
   local current = self._published
   local same = #current == #sorted

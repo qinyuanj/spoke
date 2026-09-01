@@ -76,20 +76,27 @@ function CollisionWorld:_each_cell(circle, fn)
   end
 end
 
+--- 遍历 circle 覆盖的所有格子：先调 fn(key)，再把该格标脏（重插/移除共用）。
+function CollisionWorld:_each_dirty_cell(circle, fn)
+  self:_each_cell(circle, function(_, _, key)
+    fn(key)
+    self._dirty[key] = true
+  end)
+end
+
 function CollisionWorld:_insert(body)
-  self:_each_cell(body.circle, function(_, _, key)
+  self:_each_dirty_cell(body.circle, function(key)
     local list = self._cells[key]
     if not list then
       list = {}
       self._cells[key] = list
     end
     list[#list + 1] = body
-    self._dirty[key] = true
   end)
 end
 
 function CollisionWorld:_remove(body)
-  self:_each_cell(body.circle, function(_, _, key)
+  self:_each_dirty_cell(body.circle, function(key)
     local list = self._cells[key]
     if list then
       for i, b in ipairs(list) do
@@ -99,7 +106,6 @@ function CollisionWorld:_remove(body)
         end
       end
     end
-    self._dirty[key] = true
   end)
 end
 
@@ -163,12 +169,7 @@ function CollisionWorld:query(area)
     end
   end
 
-  table.sort(sorted, function(lhs, rhs)
-    if lhs.dist2 ~= rhs.dist2 then
-      return lhs.dist2 < rhs.dist2
-    end
-    return lhs.body._serial < rhs.body._serial
-  end)
+  CollisionBody.sort_by_distance(sorted)
 
   local result = {}
   for i, item in ipairs(sorted) do

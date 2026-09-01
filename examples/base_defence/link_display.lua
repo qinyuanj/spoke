@@ -9,35 +9,16 @@
 -- 线段集合变化时重建本 effect 拥有的节点，并在 effect 卸载时全部销毁。
 
 local PowerNode = require("examples.base_defence.power_node")
+local render_util = require("examples.base_defence.render_util")
 
 local LinkDisplay = {}
-
-local function copy_colour(c)
-  if type(c) == "table" then
-    return {
-      r = c.r or c[1] or 1,
-      g = c.g or c[2] or 1,
-      b = c.b or c[3] or 1,
-      a = c.a or c[4] or 1,
-    }
-  end
-  return { r = 1, g = 1, b = 1, a = 1 }
-end
-
-local function read_colour(s, colour)
-  if type(colour) == "table" and type(colour.now) == "function" then
-    return s:d(colour)
-  end
-  return colour
-end
 
 local function segment_key(node, index)
   return node._serial or tostring(node)
 end
 
 -- 在当前 effect block 中渲染 segments 并登记本轮的 cleanup。
-local function render_segments(s, host, path_prefix, segments, colour)
-  local colour_now = copy_colour(read_colour(s, colour))
+local function render_segments(s, host, path_prefix, segments, colour_now)
   local created = {}
   for index, segment in ipairs(segments) do
     local node_path = ("%s_%s_%d"):format(path_prefix, segment_key(segment.node, index), index)
@@ -48,14 +29,7 @@ local function render_segments(s, host, path_prefix, segments, colour)
     created[node_path] = true
   end
 
-  s:on_cleanup(function()
-    for node_path in pairs(created) do
-      local node = host.eui.nodes[node_path]
-      if node then
-        host.eui.destroy(node)
-      end
-    end
-  end)
+  render_util.destroy_created(s, host, created)
 end
 
 --- 画出 PowerNode.all 里所有 parent 非空的链段。
@@ -75,7 +49,7 @@ function LinkDisplay.draw_all(s, opts)
         }
       end
     end
-    render_segments(sb, host, path, segments, opts.colour)
+    render_segments(sb, host, path, segments, render_util.colour_value(sb, opts.colour))
   end)
 end
 
@@ -102,7 +76,7 @@ function LinkDisplay.draw_chain(s, opts)
       }
       node = parent
     end
-    render_segments(sb, host, path, segments, opts.colour)
+    render_segments(sb, host, path, segments, render_util.colour_value(sb, opts.colour))
   end)
 end
 

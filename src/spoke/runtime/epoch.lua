@@ -1,6 +1,7 @@
 local SpokeError = require("src.spoke.runtime.spoke_error")
 local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
 local EpochAttach = require("src.spoke.runtime.epoch_attach")
+local EpochBuilder = require("src.spoke.runtime.epoch_builder")
 local EpochClass = require("src.spoke.runtime.epoch_class")
 local EpochCursor = require("src.spoke.runtime.epoch_cursor")
 local EpochFrame = require("src.spoke.runtime.epoch_frame")
@@ -20,6 +21,11 @@ end
 local function fallback_log(message, error_value)
   Epoch._log_error(message, error_value)
 end
+
+-- The builder emits structural logs through Epoch's own hook.
+EpochBuilder.set_log_sink(function(message)
+  Epoch._log(message)
+end)
 
 function Epoch.new(name)
   return EpochClass.new_instance(Epoch, name)

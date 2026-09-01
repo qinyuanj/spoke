@@ -5,10 +5,23 @@
 -- Split out of epoch.lua so the builder surface and the epoch lifecycle can be
 -- read and tested apart from each other.
 local SpokeHandle = require("src.spoke.runtime.spoke_handle")
+local SpokeError = require("src.spoke.runtime.spoke_error")
 local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
 
 local EpochBuilder = {}
 EpochBuilder.__index = EpochBuilder
+
+-- Where a structural log goes when the tree exports no logger. Epoch re-points
+-- this at its own overridable Epoch._log hook when it loads; keeping it as a
+-- registered sink rather than a require means this module does not depend on
+-- the epoch lifecycle it serves.
+local log_sink = function(message)
+  SpokeError.log(message)
+end
+
+function EpochBuilder.set_log_sink(fn)
+  log_sink = fn
+end
 
 local Ports = {}
 Ports.__index = Ports
@@ -97,11 +110,10 @@ end
 
 -- Port of upstream EpochBuilder.Log: mount a LambdaEpoch child so the log is a
 -- visible structural node in the tree, and emit the message together with the
--- current tree trace. The requires are lazy because LambdaEpoch extends Epoch,
+-- current tree trace. LambdaEpoch is required lazily because it extends Epoch,
 -- which loads this module.
 local function emit_log(log_s, message)
   local SpokeIntrospect = require("src.spoke.runtime.spoke_introspect")
-  local Epoch = require("src.spoke.runtime.epoch")
   local found, logger = log_s:try_import("logger")
   local text = tostring(message) .. "\n\n"
     .. SpokeIntrospect.tree_trace(SpokeRuntime.snapshot_frames())
@@ -111,7 +123,7 @@ local function emit_log(log_s, message)
     if found and type(logger) == "table" and type(logger.log) == "function" then
       logger:log(text)
     else
-      Epoch._log(text)
+      log_sink(text)
     end
   end)
   return nil
