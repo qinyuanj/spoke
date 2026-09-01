@@ -1,8 +1,9 @@
 local Epoch = require("src.spoke.runtime.epoch")
 local Ticker = require("src.spoke.runtime.ticker")
-local SpokeException = require("src.spoke.runtime.spoke_exception")
 local SpokeError = require("src.spoke.runtime.spoke_error")
 local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
+local Ordering = require("src.spoke.runtime.ordering")
+local TreeFlush = require("src.spoke.runtime.spoke_tree_flush")
 
 local SpokeTree = {}
 SpokeTree.__index = SpokeTree
@@ -16,17 +17,10 @@ local function identity(value)
   return value
 end
 
-local function create(name, root, mode, layer, services)
-  if type(root) ~= "table" or type(root._attach) ~= "function" then
-    error("SpokeTree.spawn expects an unattached Epoch root", 2)
-  end
-  local tree = Epoch._new_instance(
-    SpokeTree,
-    name,
-    root,
-    mode,
-    layer,
-    services)
+-- Bootstrap runs inside its own runtime frame so anything the root attaches can
+-- see a Bootstrap frame on the stack. An Auto tree flushes once inside that
+-- frame (when the root attached cleanly) and again after it pops.
+local function run_bootstrap(tree, mode, services)
   tree._bootstrapping = true
   tree._timestamp = SpokeRuntime.next_timestamp()
   SpokeRuntime.try_scoped_layer_boost(tree)
@@ -43,6 +37,21 @@ local function create(name, root, mode, layer, services)
     SpokeRuntime.try_flush()
   end
   SpokeRuntime.pop()
+  return ok, error_value
+end
+
+local function create(name, root, mode, layer, services)
+  if type(root) ~= "table" or type(root._attach) ~= "function" then
+    error("SpokeTree.spawn expects an unattached Epoch root", 2)
+  end
+  local tree = Epoch._new_instance(
+    SpokeTree,
+    name,
+    root,
+    mode,
+    layer,
+    services)
+  local ok, error_value = run_bootstrap(tree, mode, services)
   if not ok then
     tree:_log_error("[SpokeTree] uncaught error in bootstrap", error_value)
   end
@@ -50,6 +59,15 @@ local function create(name, root, mode, layer, services)
     SpokeRuntime.try_flush()
   end
   return tree
+end
+
+-- Every spawn entrypoint takes an optional leading name; without one the
+-- variant's own default name is used.
+local function named_args(default_name, first, second, third)
+  if type(first) == "string" then
+    return first, second, third
+  end
+  return default_name, first, second
 end
 
 function SpokeTree:constructor(root, mode, layer, services)
@@ -70,39 +88,27 @@ function SpokeTree:constructor(root, mode, layer, services)
 end
 
 function SpokeTree.new(first, second, third, fourth, fifth)
+  local name, root, mode, layer, services
   if type(first) == "string" then
-    return create(first, second, third or "Auto", fourth or 0, fifth)
+    name, root, mode, layer, services = first, second, third, fourth, fifth
+  else
+    name, root, mode, layer, services = "SpokeTree", first, second, third, fourth
   end
-  return create("SpokeTree", first, second or "Auto", third or 0, fourth)
+  return create(name, root, mode or "Auto", layer or 0, services)
 end
 
 function SpokeTree.spawn(first, second, third)
-  local name, root, services
-  if type(first) == "string" then
-    name, root, services = first, second, third
-  else
-    name, root, services = "SpokeTree", first, second
-  end
+  local name, root, services = named_args("SpokeTree", first, second, third)
   return create(name, root, "Auto", 0, services)
 end
 
 function SpokeTree.spawn_eager(first, second, third)
-  local name, root, services
-  if type(first) == "string" then
-    name, root, services = first, second, third
-  else
-    name, root, services = "SpokeTree (Eager)", first, second
-  end
+  local name, root, services = named_args("SpokeTree (Eager)", first, second, third)
   return create(name, root, "Auto", -1, services)
 end
 
 function SpokeTree.spawn_manual(first, second, third)
-  local name, root, services
-  if type(first) == "string" then
-    name, root, services = first, second, third
-  else
-    name, root, services = "SpokeTree (Manual)", first, second
-  end
+  local name, root, services = named_args("SpokeTree (Manual)", first, second, third)
   return create(name, root, "Manual", -math.maxinteger, services)
 end
 
@@ -118,14 +124,14 @@ function SpokeTree:bootstrap(s)
   return self.main
 end
 
+-- Trees are ordered by flush layer, then by the order they were created; the
+-- runtime's own comparator adds the scoped-boost tier on top of this.
 function SpokeTree:compare_to(other)
-  if self._flush_layer ~= other._flush_layer then
-    return self._flush_layer < other._flush_layer and -1 or 1
+  local by_layer = Ordering.compare(self._flush_layer, other._flush_layer)
+  if by_layer ~= 0 then
+    return by_layer
   end
-  if self._timestamp ~= other._timestamp then
-    return self._timestamp < other._timestamp and -1 or 1
-  end
-  return 0
+  return Ordering.compare(self._timestamp, other._timestamp)
 end
 
 function SpokeTree:_log_error(message, error_value)
@@ -140,45 +146,7 @@ function SpokeTree:_log_error(message, error_value)
 end
 
 function SpokeTree:_drive_pending(context)
-  if not self._command then
-    return
-  end
-  local previous = nil
-  local pass_count = 0
-  while self:has_pending() do
-    if pass_count >= 1000 then
-      local fault = SpokeException.new(
-        "Exceed oscillation limit - possible infinite loop",
-        "tree flush guard",
-        self,
-        "Tick",
-        SpokeRuntime.snapshot_frames())
-      self.fault = fault
-      self:_clear_pending()
-      self:_log_error("[SpokeTree] flush stopped", fault)
-      return
-    end
-    local next_epoch = self:peek_next()
-    if previous and previous:compare_to(next_epoch) > 0 then
-      pass_count = pass_count + 1
-    end
-    previous = next_epoch
-    local ok, error_value = xpcall(function()
-      context:tick_next()
-    end, identity)
-    if not ok then
-      if SpokeException.is(error_value) then
-        self.fault = error_value
-        self:_clear_pending()
-        self:_log_error("[SpokeTree] flush error", error_value)
-        return
-      end
-      error(error_value, 0)
-    end
-    if self._command == "tick" then
-      return
-    end
-  end
+  TreeFlush.drive(self, context)
 end
 
 function SpokeTree:_drive_manual(command)

@@ -1,0 +1,9 @@
+-- Thin crap4lua entrypoint. crap4lua ships no executable of its own: the host
+-- supplies this script and the analyzer runs from the installed rock.
+-- Invoked by ./run-crap.sh, which puts the tool tree on the Lua path.
+os.exit(require("crap4lua.cli").run(arg, {
+  command_name = "run-crap.sh",
+  default_config = "tools/crap4lua.config.lua",
+  default_report_out = "tmp/crap_report.json",
+  tmp_root = "tmp",
+}))

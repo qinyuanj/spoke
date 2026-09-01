@@ -88,13 +88,19 @@ end
 -- The Effect/Reaction/Memo/Phase modules are required lazily because they are
 -- ported after this module.
 
+-- Memo and Reaction share one argument shape: (block [, triggers]) or
+-- (name, block [, triggers]).
+local function call_block_factory(builder, class, a, b, ...)
+  if type(a) == "string" then
+    return builder:call(class.new(a, b, collect_triggers(...)))
+  end
+  return builder:call(class.new(a, collect_triggers(b, ...)))
+end
+
 function EffectBuilder:memo(a, b, ...)
   assert_active(self)
   local Memo = require("src.spoke.reactive.memo")
-  if type(a) == "string" then
-    return self:call(Memo.new(a, b, collect_triggers(...)))
-  end
-  return self:call(Memo.new(a, collect_triggers(b, ...)))
+  return call_block_factory(self, Memo, a, b, ...)
 end
 
 function EffectBuilder:effect(a, b, ...)
@@ -110,10 +116,7 @@ end
 function EffectBuilder:reaction(a, b, ...)
   assert_active(self)
   local Reaction = require("src.spoke.reactive.reaction")
-  if type(a) == "string" then
-    return self:call(Reaction.new(a, b, collect_triggers(...)))
-  end
-  return self:call(Reaction.new(a, collect_triggers(b, ...)))
+  return call_block_factory(self, Reaction, a, b, ...)
 end
 
 function EffectBuilder:phase(a, b, c, ...)

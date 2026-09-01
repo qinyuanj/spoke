@@ -5,6 +5,8 @@
 --
 -- Immutable value object: the 128-bit coordinate is simulated as {hi, lo, depth}
 -- (two 64-bit words + depth byte), capacity unchanged: 16 layers x 256 wide.
+local Ordering = require("src.spoke.runtime.ordering")
+
 local PackedTreeCoords = {}
 PackedTreeCoords.__index = PackedTreeCoords
 
@@ -47,8 +49,7 @@ end
 
 --- The coordinate one layer deeper, at index idx. Invalid if it doesn't fit.
 function PackedTreeCoords:extend(idx)
-  if not self:is_valid() or self.depth == PackedTreeCoords.MAX_DEPTH
-    or idx < 0 or idx > PackedTreeCoords.MAX_INDEX then
+  if not self:can_extend(idx) then
     return PackedTreeCoords.INVALID
   end
   -- Layers fill each word from its most significant byte down, so that
@@ -65,22 +66,29 @@ function PackedTreeCoords:extend(idx)
     self.depth + 1)
 end
 
+--- Whether extending by idx yields a real coordinate rather than Invalid.
+function PackedTreeCoords:can_extend(idx)
+  return self:is_valid()
+    and self.depth ~= PackedTreeCoords.MAX_DEPTH
+    and idx >= 0
+    and idx <= PackedTreeCoords.MAX_INDEX
+end
+
 --- Three-way compare, mirrored from upstream CompareTo: unsigned hi, then
 --- unsigned lo, then depth. The depth tiebreak orders a prefix before its
 --- extensions, so an ancestor always sorts before its descendants. This is the
 --- pure coordinate comparator; deciding what happens when a coordinate is
 --- Invalid belongs to the Epoch-level fallback (upstream Epoch.CompareTo).
 function PackedTreeCoords:compare_to(other)
-  if self.hi ~= other.hi then
-    return math.ult(self.hi, other.hi) and -1 or 1
+  local by_hi = Ordering.compare_unsigned(self.hi, other.hi)
+  if by_hi ~= 0 then
+    return by_hi
   end
-  if self.lo ~= other.lo then
-    return math.ult(self.lo, other.lo) and -1 or 1
+  local by_lo = Ordering.compare_unsigned(self.lo, other.lo)
+  if by_lo ~= 0 then
+    return by_lo
   end
-  if self.depth ~= other.depth then
-    return self.depth < other.depth and -1 or 1
-  end
-  return 0
+  return Ordering.compare(self.depth, other.depth)
 end
 
 return PackedTreeCoords

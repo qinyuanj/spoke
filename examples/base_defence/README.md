@@ -76,6 +76,7 @@ headless 验证与单局重开的薄壳。
 | —（#20 最简 HUD） | `status_ui.lua` | `hud/*` 五节点文本，保留垂直切片 e2e 路径；SideBar 是其完整后继 |
 | —（Unity `Time.deltaTime` / LateUpdate 驱动器） | `game_tick.lua` | 累计游戏时间 + 每 tick 监听器派发 dt；真机用 `EVENT.REPEAT_TIMEOUT` 驱动 |
 | —（宿主适配） | `host_mock.lua` | 在 `examples.host_mock` 上扩展 EUI 颜色/ring/line、实体、输入；真机部署时替换，不搬进宿主 |
+| —（内部辅助） | `render_util.lua` | CoverageDisplay/LinkDisplay 共用：颜色归一化/信号读取、effect 卸载时销毁已建 EUI 节点 |
 
 ## 真机部署要点
 

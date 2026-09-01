@@ -10,34 +10,13 @@
 -- 换成对应 EUI 线框即可。sensor 内成员不变时不会重发，因此移动中的单个
 -- footprint 请使用 draw_circle（读信号），静态建筑覆盖用 draw_zone。
 
+local render_util = require("examples.base_defence.render_util")
+
 local CoverageDisplay = {}
-
-local function copy_colour(c)
-  if type(c) == "table" then
-    return {
-      r = c.r or c[1] or 1,
-      g = c.g or c[2] or 1,
-      b = c.b or c[3] or 1,
-      a = c.a or c[4] or 1,
-    }
-  end
-  return { r = 1, g = 1, b = 1, a = 1 }
-end
-
-local function read_colour(s, colour)
-  if type(colour) == "table" and type(colour.now) == "function" then
-    return s:d(colour)
-  end
-  return colour
-end
-
-local function colour_value(s, colour)
-  return copy_colour(read_colour(s, colour))
-end
 
 -- 把 circles 渲染成 path_prefix_<serial> 的一批 ring 节点。
 -- circles: { {center=..., radius=...}, ... }，本轮结束统一清理。
-local function render_circles(s, host, path_prefix, circles, colour)
+local function render_circles(s, host, path_prefix, circles, colour_now)
   local created = {}
   for index, item in ipairs(circles) do
     local serial = item.serial or item.index or index
@@ -45,18 +24,11 @@ local function render_circles(s, host, path_prefix, circles, colour)
     local node = host.eui.nodes[node_path] or host.eui.node(node_path)
     node:set_visible(true)
     node:set_ring(item.center, item.radius)
-    node:set_color(colour)
+    node:set_color(colour_now)
     created[node_path] = true
   end
 
-  s:on_cleanup(function()
-    for node_path in pairs(created) do
-      local node = host.eui.nodes[node_path]
-      if node then
-        host.eui.destroy(node)
-      end
-    end
-  end)
+  render_util.destroy_created(s, host, created)
 end
 
 --- 渲染一个 CollisionWorld zone 中的 collider 覆盖圈。
@@ -79,7 +51,7 @@ function CoverageDisplay.draw_zone(s, opts)
         radius = body.circle.radius,
       }
     end
-    render_circles(sb, host, path, circles, colour_value(sb, opts.colour))
+    render_circles(sb, host, path, circles, render_util.colour_value(sb, opts.colour))
   end)
 end
 
@@ -107,7 +79,7 @@ function CoverageDisplay.draw_circle(s, opts)
 
     node:set_visible(true)
     node:set_ring(value.center, value.radius)
-    node:set_color(colour_value(sb, opts.colour))
+    node:set_color(render_util.colour_value(sb, opts.colour))
   end)
 
   s:on_cleanup(function()

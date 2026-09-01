@@ -97,16 +97,32 @@ function Trigger:unsubscribe(fn)
   self:_unsub_by_fn(fn)
 end
 
-function Trigger:_dispatch(payload)
-  local dispatch_list = self._dispatch_list
-  if dispatch_list == nil then
-    dispatch_list = {}
-    self._dispatch_list = dispatch_list
-  else
-    for index = 1, #dispatch_list do
-      dispatch_list[index] = nil
-    end
+-- The dispatch list is reused between events to avoid allocating per invoke.
+local function reset_dispatch_list(trigger)
+  local list = trigger._dispatch_list
+  if list == nil then
+    list = {}
+    trigger._dispatch_list = list
+    return list
   end
+  for index = 1, #list do
+    list[index] = nil
+  end
+  return list
+end
+
+-- A throwing subscriber is reported and never stops the remaining subscribers.
+local function invoke_subscriber(fn, payload)
+  local ok, err = pcall(function()
+    fn(payload)
+  end)
+  if not ok then
+    SpokeError.log("Trigger subscriber error", err)
+  end
+end
+
+function Trigger:_dispatch(payload)
+  local dispatch_list = reset_dispatch_list(self)
   -- Snapshot the callable at dispatch start so tombstoning a slot mid-dispatch
   -- does not suppress its call for this event (upstream copies structs by value).
   for _, sub in ipairs(self._subs) do
@@ -114,12 +130,7 @@ function Trigger:_dispatch(payload)
   end
   for _, fn in ipairs(dispatch_list) do
     if fn ~= nil then
-      local ok, err = pcall(function()
-        fn(payload)
-      end)
-      if not ok then
-        SpokeError.log("Trigger subscriber error", err)
-      end
+      invoke_subscriber(fn, payload)
     end
   end
 end

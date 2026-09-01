@@ -19,6 +19,7 @@ local Phase = spoke.Phase
 local Memo = spoke.Memo
 local PowerNode = require("examples.base_defence.power_node")
 local HealthBar = require("examples.base_defence.health_bar")
+local ResourceHarvest = require("examples.base_defence.resource_harvest")
 
 -- 注册 s:coroutine() 扩展。
 require("examples.base_defence.coroutine")
@@ -127,57 +128,16 @@ local Resource = Epoch.extend("Resource", {
       end)
     end))
 
-    -- 6. 采集：Playing 期间、有电且非空袭时产出金钱、消耗资源。
-    -- 上游靠 GameState 的 Time.timeScale = 0 冻结非 Playing 的模拟；本端口
-    -- 没有全局 timeScale，因此把同一个语义显式放进 can_harvest。
-    s:call(Phase.new("Resource.harvest", has_resources, function(s2)
-      local wave_signal = director and director.wave or nil
-      local mode_signal = game_state.mode
-      local can_harvest_deps = { power.has_power }
-      if wave_signal then
-        can_harvest_deps[#can_harvest_deps + 1] = wave_signal
-      end
-      if mode_signal then
-        can_harvest_deps[#can_harvest_deps + 1] = mode_signal
-      end
-      local can_harvest = s2:memo("Resource.can_harvest", function(s3)
-        local playing = not mode_signal or s3:d(mode_signal) == "Playing"
-        local has_power = s3:d(power.has_power)
-        local assaulting = false
-        if wave_signal then
-          local wave = s3:d(wave_signal)
-          assaulting = wave and wave.starts_in == 0
-        end
-        return playing and has_power and not assaulting
-      end, can_harvest_deps)
-
-      s2:call(Phase.new("Resource.can_harvest", can_harvest, function(s3)
-        game_state.collect_rate:update(function(x)
-          return x + 1 / collect_time
-        end)
-        s3:on_cleanup(function()
-          game_state.collect_rate:update(function(x)
-            return x - 1 / collect_time
-          end)
-        end)
-
-        s3:coroutine(game_tick, function(_, wait_seconds)
-          while true do
-            wait_seconds(collect_time)
-            -- 在 Phase cleanup 实际运行前 guard 一次，避免多扣一格。
-            if self.remaining:now() <= 0 then
-              break
-            end
-            game_state.money:update(function(x)
-              return x + 1
-            end)
-            self.remaining:update(function(x)
-              return x - 1
-            end)
-          end
-        end)
-      end))
-    end))
+    -- 6. 采集：Playing 期间、有电且非空袭时产出金钱、消耗资源
+    --    （实现见 resource_harvest）。
+    ResourceHarvest.install(s, self, {
+      has_resources = has_resources,
+      power = power,
+      director = director,
+      game_state = game_state,
+      game_tick = game_tick,
+      collect_time = collect_time,
+    })
 
     -- 7. 采空：实体消失。
     local is_depleted = s:call(Memo.new("Resource.is_depleted", function(s2)
