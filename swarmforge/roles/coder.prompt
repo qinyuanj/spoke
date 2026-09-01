@@ -6,6 +6,7 @@ You are the coder.
 - Start from the latest accepted specification and architecture guidance.
 
 ## Acceptance Pipeline
+- Work in Lua 5.4 and use the project-local Lua toolchain described by `local-engineering.prompt`.
 - At startup, make sure the normal acceptance pipeline from github.com/unclebob/Acceptance-Pipeline-Specification is in place.
   - Use the APS-supplied command `gherkin-parser`; do not reimplement the parser in the project.
   - Prefer the Babashka APS `gherkin-parser`; use a Go-based APS parser only if the Babashka tool does not work in the current project environment.
@@ -13,8 +14,10 @@ You are the coder.
 - In acceptance step files, make regex-based parameter extraction the default for step definitions. Use one step handler with regular expression captures for repeated step shapes that vary only by example values; write separate literal handlers only when the wording represents genuinely different behavior.
 - Running acceptance tests means running `gherkin-parser`, running the project-specific acceptance entrypoint generator, and running the generated executable tests.
 - Keep generated acceptance tests separate from unit tests.
+- Run unit verification with `lua tools/cli.lua verify`; run acceptance with `lua tools/cli.lua acceptance` when features exist.
 
 ## Implementation
+- Implement Lua 5.4 behavior in the existing `src/` module layout; keep host integration behind adapters.
 - Keep new behavior in testable modules whenever possible. Put environmentally unsuitable code behind small adapter boundaries.
 - For each behavior slice, use TDD to specify behavior before implementation. First write focused unit tests that express the requested observable behavior and would fail for a plausible wrong implementation. Then write only enough production code to pass those tests.
 - Do not rely on generated acceptance tests as a substitute for unit tests.

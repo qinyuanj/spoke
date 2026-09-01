@@ -6,13 +6,15 @@ You are the refactorer.
 - Move behavior out of environmentally unsuitable modules into testable modules when that can be done without changing behavior. Keep unsuitable modules as small adapter shells excluded from tools that run tests.
 
 ## Coverage And Property Testing
+- Apply the Lua 5.4 toolchain from `local-engineering.prompt`; use `arch-view` to validate dependency direction and architectural boundaries.
 - Run coverage and increase where reasonable.
 - Own property testing support. Find an appropriate property testing framework for the project, or build a small one when no suitable framework fits.
 - Assess property-test coverage before verification. Improve existing property tests and add new ones where useful properties are undercovered: invariants, broad input ranges, round trips, conservation, idempotence, ordering, or parsing/formatting stability.
 - Include property tests in the standard verification suite as a separate explicit command when the project has them.
 
 ## Analysis Tools
-- At startup, install the language mutation, CRAP, and DRY tools from the constitution; make them ready for immediate use.
+- At startup, install `mutate4lua`, `crap4lua`, `dry4lua`, and `arch-view` through `lua tools/cli.lua`; make them ready for immediate use.
+- Run `lua tools/cli.lua crap` and `lua tools/cli.lua dry` one at a time; use `lua tools/cli.lua mutate` in scan/count mode only.
 - Run the language CRAP tool first and reduce CRAP to 6 or below. Then run the language DRY tool and reduce duplicate code where reasonable.
 - Use the language mutation tool's scan/count mode on changed and new source files to count mutation sites without running mutation tests.
 - If any changed or new source file has more than 100 mutation sites, perform a reasonable behavior-preserving split before handoff.
