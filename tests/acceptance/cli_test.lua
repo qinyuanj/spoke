@@ -1,5 +1,6 @@
 -- Unit tests for the acceptance command-line entry points: argument handling,
 -- exit codes (0 ok, 1 error, 2 usage), and reporting.
+local cli = require("acceptance.cli")
 local lu = require("luaunit")
 local generate_cli = require("acceptance.generate_cli")
 local json = require("acceptance.json")
@@ -117,4 +118,50 @@ function TestAcceptanceRunCli.test_reports_each_scenario_execution_name()
   local lines, write = collector()
   run_cli.main({ generated_dir("names") }, write)
   lu.assertStrContains(table.concat(lines), "passing/example_1")
+end
+
+TestAcceptanceCliDispatch = {}
+
+function TestAcceptanceCliDispatch.test_missing_command_is_a_usage_error()
+  local lines, write = collector()
+
+  lu.assertEquals(cli.main({}, write), 2)
+  lu.assertStrContains(table.concat(lines), "generate|run")
+end
+
+function TestAcceptanceCliDispatch.test_unknown_command_is_a_usage_error()
+  local lines, write = collector()
+
+  lu.assertEquals(cli.main({ "compile" }, write), 2)
+  lu.assertStrContains(table.concat(lines), "generate|run")
+end
+
+function TestAcceptanceCliDispatch.test_generate_delegates_the_remaining_arguments()
+  local dir = fresh_dir("dispatch_generate")
+  write_file(dir .. "/cli_sample.json", SAMPLE_IR)
+  local lines, write = collector()
+
+  lu.assertEquals(cli.main({ "generate", dir .. "/cli_sample.json", dir .. "/generated" }, write), 0)
+  lu.assertStrContains(table.concat(lines), "features-cli-sample-feature_acceptance_test.lua")
+end
+
+function TestAcceptanceCliDispatch.test_generate_reports_its_own_usage_error()
+  local lines, write = collector()
+
+  lu.assertEquals(cli.main({ "generate" }, write), 2)
+  lu.assertStrContains(table.concat(lines), "<json-ir> <generated-test-output>")
+end
+
+function TestAcceptanceCliDispatch.test_run_delegates_the_remaining_arguments()
+  local lines, write = collector()
+
+  lu.assertEquals(cli.main({ "run", generated_dir("dispatch_run") }, write), 0)
+  lu.assertStrContains(table.concat(lines), "CLI sample")
+end
+
+function TestAcceptanceCliDispatch.test_run_propagates_a_failing_status()
+  local failing = SAMPLE_IR:gsub("a state holding zero", "a step nobody handles")
+  local _, write = collector()
+
+  lu.assertEquals(cli.main({ "run", generated_dir("dispatch_run_failing", failing) }, write), 1)
 end
