@@ -31,6 +31,48 @@ local function report_execution(write, execution)
   end
 end
 
+-- Runs one generated entry point file and reports its results. Returns
+-- `true` plus the (passed, failed) pair, or nil when the file cannot be loaded.
+local function run_file(write, file)
+  local chunk, load_err = loadfile(file)
+  if not chunk then
+    write(string.format("error: cannot load %s: %s\n", file, load_err))
+    return nil
+  end
+
+  local report = chunk().run()
+  write(string.format("Feature: %s\n", report.feature))
+  for _, execution in ipairs(report.executions) do
+    report_execution(write, execution)
+  end
+  return true, report.passed, report.failed
+end
+
+-- Runs every generated entry point under `dir`; returns the (passed, failed)
+-- counts, or nil on any infrastructure error.
+local function run_all(args, write)
+  local files = generated_files(args[1])
+  if #files == 0 then
+    write(string.format("error: no generated acceptance tests in %s\n", args[1]))
+    return nil
+  end
+
+  local passed, failed = 0, 0
+  for _, file in ipairs(files) do
+    local ok, file_passed, file_failed = run_file(write, file)
+    if not ok then
+      return nil
+    end
+    passed = passed + file_passed
+    failed = failed + file_failed
+  end
+  return passed, failed
+end
+
+local function exit_status(failed)
+  return failed == 0 and 0 or 1
+end
+
 -- Runs every generated entry point under `args[1]`. `write` receives all
 -- output, defaulting to stdout.
 function M.main(args, write)
@@ -41,32 +83,13 @@ function M.main(args, write)
     return 2
   end
 
-  local files = generated_files(args[1])
-  if #files == 0 then
-    write(string.format("error: no generated acceptance tests in %s\n", args[1]))
+  local passed, failed = run_all(args, write)
+  if not passed then
     return 1
   end
 
-  local passed, failed = 0, 0
-  for _, file in ipairs(files) do
-    local chunk, load_err = loadfile(file)
-    if not chunk then
-      write(string.format("error: cannot load %s: %s\n", file, load_err))
-      return 1
-    end
-
-    local entrypoint = chunk()
-    local report = entrypoint.run()
-    write(string.format("Feature: %s\n", report.feature))
-    for _, execution in ipairs(report.executions) do
-      report_execution(write, execution)
-    end
-    passed = passed + report.passed
-    failed = failed + report.failed
-  end
-
   write(string.format("%d passed, %d failed\n", passed, failed))
-  return failed == 0 and 0 or 1
+  return exit_status(failed)
 end
 
 return M

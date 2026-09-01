@@ -60,6 +60,30 @@ function TestAcceptanceJsonDecode.test_decode_unicode_escape()
   lu.assertEquals(json.decode([["\u0041\u00e9"]]), "A\u{e9}")
 end
 
+function TestAcceptanceJsonDecode.test_decode_rejects_invalid_unicode_escape()
+  lu.assertErrorMsgContains("invalid unicode escape", json.decode, [["\u00zz"]])
+end
+
+function TestAcceptanceJsonDecode.test_decode_rejects_invalid_escape()
+  lu.assertErrorMsgContains("invalid escape", json.decode, [["\q"]])
+end
+
+function TestAcceptanceJsonDecode.test_decode_recombines_surrogate_pairs()
+  lu.assertEquals(json.decode([["\uD83D\uDE00"]]), "\u{1F600}")
+end
+
+function TestAcceptanceJsonDecode.test_decode_keeps_a_lone_high_surrogate()
+  lu.assertEquals(json.decode([["\uD83D"]]), utf8.char(0xD83D))
+end
+
+function TestAcceptanceJsonDecode.test_decode_keeps_a_high_surrogate_before_a_non_escape()
+  lu.assertEquals(json.decode([["\uD83Dxyz"]]), utf8.char(0xD83D) .. "xyz")
+end
+
+function TestAcceptanceJsonDecode.test_decode_keeps_a_high_surrogate_before_a_non_low_escape()
+  lu.assertEquals(json.decode([["\uD83D\u0000"]]), utf8.char(0xD83D) .. "\0")
+end
+
 function TestAcceptanceJsonDecode.test_decode_ignores_surrounding_whitespace()
   lu.assertEquals(json.decode("  \n {\"a\": 1} \t "), { a = 1 })
 end
@@ -80,6 +104,22 @@ function TestAcceptanceJsonDecode.test_decode_rejects_unexpected_token()
   lu.assertErrorMsgContains("unexpected", json.decode, "@")
 end
 
+function TestAcceptanceJsonDecode.test_decode_rejects_invalid_number()
+  lu.assertErrorMsgContains("invalid number", json.decode, "[1e]")
+end
+
+function TestAcceptanceJsonDecode.test_decode_rejects_missing_array_separator()
+  lu.assertErrorMsgContains("expected ',' or ']'", json.decode, "[1 2]")
+end
+
+function TestAcceptanceJsonDecode.test_decode_rejects_missing_object_separator()
+  lu.assertErrorMsgContains("expected ',' or '}'", json.decode, '{"a":1 "b":2}')
+end
+
+function TestAcceptanceJsonDecode.test_decode_rejects_non_string_input()
+  lu.assertErrorMsgContains("decode expects a string", json.decode, 42)
+end
+
 TestAcceptanceJsonEncode = {}
 
 function TestAcceptanceJsonEncode.test_encode_string_escapes()
@@ -88,6 +128,14 @@ end
 
 function TestAcceptanceJsonEncode.test_encode_integer_has_no_decimal_point()
   lu.assertEquals(json.encode(1), "1")
+end
+
+function TestAcceptanceJsonEncode.test_encode_float_uses_shortest_form()
+  lu.assertEquals(json.encode(1.5), "1.5")
+end
+
+function TestAcceptanceJsonEncode.test_encode_rejects_non_string_keys()
+  lu.assertErrorMsgContains("non-string key", json.encode, { [true] = 1 })
 end
 
 function TestAcceptanceJsonEncode.test_encode_array()

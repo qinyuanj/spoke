@@ -8,6 +8,9 @@
 --   - 没有单独的 pivot/fireFrom GameObject，entity rotation 即炮塔朝向；
 --   - 光束用 EUI line 节点表达；
 --   - 没有雷达模块，本组件通过 enemy_zone sensor + owner.is_tracked 接口依赖雷达。
+--
+-- 转向/闲逛/攻击行为在 examples.base_defence.turret_behaviour，本组件只负责
+-- 选择目标并按 is_running 挂载行为。
 
 local spoke = require("src.spoke")
 local Epoch = spoke.Epoch
@@ -17,25 +20,10 @@ local Memo = spoke.Memo
 local Phase = require("src.spoke.reactive.phase")
 local Building = require("examples.base_defence.building")
 local PowerNode = require("examples.base_defence.power_node")
+local TurretBehaviour = require("examples.base_defence.turret_behaviour")
 
 -- 注册 s:coroutine() 扩展。
 require("examples.base_defence.coroutine")
-
-local function clamp(x, lo, hi)
-  if x < lo then return lo end
-  if x > hi then return hi end
-  return x
-end
-
-local function normalize_angle(a)
-  while a > math.pi do a = a - 2 * math.pi end
-  while a < -math.pi do a = a + 2 * math.pi end
-  return a
-end
-
-local function angle_diff(current, target)
-  return normalize_angle(target - current)
-end
 
 local Turret
 Turret = Epoch.extend("Turret", {
@@ -71,6 +59,7 @@ Turret = Epoch.extend("Turret", {
     self.health = nil
     self.hover_info = nil
     self.target_direction = nil
+    self.beam_node = nil
   end,
 
   init = function(self, s)
@@ -140,7 +129,7 @@ Turret = Epoch.extend("Turret", {
           local now = self.game_tick:time()
           local dt = now - last_time
           last_time = now
-          self:_rotate_towards(dt)
+          TurretBehaviour.rotate(self, dt)
           yield()
         end
       end)
@@ -180,9 +169,9 @@ Turret = Epoch.extend("Turret", {
       s2:call(Effect.new("Turret.behaviour", function(s3)
         local t = s3:d(target)
         if t then
-          self:_attack_behaviour(s3, t)
+          TurretBehaviour.attack(self, s3, t)
         else
-          self:_idle_behaviour(s3)
+          TurretBehaviour.idle(self, s3)
         end
       end, target))
 
@@ -193,101 +182,6 @@ Turret = Epoch.extend("Turret", {
 
     s:on_cleanup(function()
       host.eui.destroy(beam_node)
-    end)
-  end,
-
-  _rotate_towards = function(self, dt)
-    local entity = self.entity
-    local dir = self.target_direction
-    if not dir then
-      return
-    end
-    local dx, dz = dir.x, dir.z
-    local sq = dx * dx + dz * dz
-    if sq < 1e-8 then
-      return
-    end
-    local target_angle = math.atan(dz, dx)
-    local current = entity:get_rotation()
-    local diff = angle_diff(current, target_angle)
-    local step = self.rotation_speed * dt
-    if math.abs(diff) <= step then
-      entity:set_rotation(target_angle)
-    else
-      entity:set_rotation(current + (diff > 0 and step or -step))
-    end
-  end,
-
-  _idle_behaviour = function(self, s)
-    s:coroutine(self.game_tick, function(yield, wait_seconds)
-      while true do
-        wait_seconds(self.rng(1, 3))
-        local angle = self.rng(0, 2 * math.pi)
-        self.target_direction = { x = math.cos(angle), z = math.sin(angle) }
-      end
-    end)
-  end,
-
-  _attack_behaviour = function(self, s, target)
-    local entity = self.entity
-    -- 复用 init 阶段创建并捕获的光束节点。
-    local beam_node = self.beam_node
-
-    s:coroutine(self.game_tick, function(yield, wait_seconds)
-      local cooldown = 0
-      local last_time = self.game_tick:time()
-      while true do
-        local now = self.game_tick:time()
-        local dt = now - last_time
-        last_time = now
-
-        local target_entity = target.entity
-        if not target_entity then
-          break
-        end
-
-        local target_pos = target_entity:get_position()
-        local pos = entity:get_position()
-        local dx = target_pos.x - pos.x
-        local dz = target_pos.z - pos.z
-        self.target_direction = { x = dx, z = dz }
-
-        cooldown = cooldown - dt
-        local current_rot = entity:get_rotation()
-        local muzzle_x = math.cos(current_rot)
-        local muzzle_z = math.sin(current_rot)
-        local aim_sq = dx * dx + dz * dz
-        local aim_x, aim_z
-        if aim_sq > 1e-8 then
-          local inv = 1 / math.sqrt(aim_sq)
-          aim_x = dx * inv
-          aim_z = dz * inv
-        else
-          aim_x, aim_z = muzzle_x, muzzle_z
-        end
-        local dot = muzzle_x * aim_x + muzzle_z * aim_z
-        -- clamp for acos safety
-        dot = clamp(dot, -1, 1)
-        local angle = math.acos(dot)
-
-        if cooldown <= 0 and angle <= self.fire_angle then
-          cooldown = 1 / self.fire_rate
-          beam_node:set_line(pos, target_pos)
-          beam_node:set_visible(true)
-          wait_seconds(self.beam_flash_time)
-          beam_node:set_visible(false)
-          if target.health then
-            target.health:damage(self.damage)
-          end
-        end
-        yield()
-      end
-    end)
-
-    s:on_cleanup(function()
-      if beam_node then
-        beam_node:set_visible(false)
-      end
     end)
   end,
 })

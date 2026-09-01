@@ -2,3 +2,6 @@
 .worktrees/
 tmp/
 acceptance/generated/
+.toolcache/
+luacov.stats.out
+luacov.report.out

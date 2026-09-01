@@ -1,5 +1,11 @@
 local Heap = require("src.spoke.runtime.heap")
 local SpokeError = require("src.spoke.runtime.spoke_error")
+local RuntimeFrames = require("src.spoke.runtime.runtime_frames")
+local TreeQueue = require("src.spoke.runtime.tree_queue")
+
+-- Oscillation guards: how many times a flush may go backwards in queue order
+-- before the runtime decides it is looping and clears what is pending.
+local MAX_FLUSH_PASSES = 100
 
 local SpokeRuntime = {
   frames = {},
@@ -19,27 +25,11 @@ SpokeRuntime.FrameKind = {
   Bootstrap = "Bootstrap",
 }
 
-local Handle = {}
-Handle.__index = Handle
-
 local function identity(value)
   return value
 end
 
-local function tree_compare(a, b)
-  if a._flush_layer ~= b._flush_layer then
-    return a._flush_layer < b._flush_layer and -1 or 1
-  end
-  local a_boosted = SpokeRuntime._boosted_trees[a] == true
-  local b_boosted = SpokeRuntime._boosted_trees[b] == true
-  if a_boosted ~= b_boosted then
-    return a_boosted and -1 or 1
-  end
-  if a._timestamp ~= b._timestamp then
-    return a._timestamp < b._timestamp and -1 or 1
-  end
-  return 0
-end
+local tree_compare = TreeQueue.make_comparator(SpokeRuntime)
 
 SpokeRuntime._scheduled_trees = Heap.new(tree_compare)
 
@@ -49,99 +39,25 @@ function SpokeRuntime.next_timestamp()
   return timestamp
 end
 
+-- Frame stack ----------------------------------------------------------------
+
 function SpokeRuntime.push(frame)
-  frame = frame or {}
-  frame.type = frame.type or frame.kind or "None"
-  frame.kind = frame.kind or frame.type
-  local index = #SpokeRuntime.frames + 1
-  local version = SpokeRuntime._clock
-  SpokeRuntime._clock = version + 1
-  SpokeRuntime.frames[index] = frame
-  SpokeRuntime._frame_aux[index] = {
-    version = version,
-    on_pop = nil,
-  }
-  return setmetatable({
-    _runtime = SpokeRuntime,
-    _index = index,
-    _version = version,
-  }, Handle)
+  return RuntimeFrames.push(SpokeRuntime, frame)
 end
 
 function SpokeRuntime.pop()
-  local frames = SpokeRuntime.frames
-  local index = #frames
-  if index == 0 then
-    error("SpokeRuntime frame stack is empty", 2)
-  end
-  local aux = SpokeRuntime._frame_aux[index]
-  frames[index] = nil
-  SpokeRuntime._frame_aux[index] = nil
-  local actions = aux.on_pop
-  if actions then
-    for _, action in ipairs(actions) do
-      action()
-    end
-  end
+  return RuntimeFrames.pop(SpokeRuntime)
 end
 
 function SpokeRuntime.snapshot_frames()
-  local snapshot = {}
-  for index, frame in ipairs(SpokeRuntime.frames) do
-    snapshot[index] = {
-      epoch = frame.epoch,
-      type = frame.type,
-      kind = frame.kind,
-      phase = frame.phase,
-    }
-  end
-  return snapshot
+  return RuntimeFrames.snapshot(SpokeRuntime)
 end
 
 function SpokeRuntime.current_handle()
-  local index = #SpokeRuntime.frames
-  if index == 0 then
-    return nil
-  end
-  local aux = SpokeRuntime._frame_aux[index]
-  return setmetatable({
-    _runtime = SpokeRuntime,
-    _index = index,
-    _version = aux.version,
-  }, Handle)
+  return RuntimeFrames.current_handle(SpokeRuntime)
 end
 
-function Handle:is_alive()
-  local runtime = self._runtime
-  local aux = runtime._frame_aux[self._index]
-  return aux ~= nil
-    and aux.version == self._version
-    and runtime.frames[self._index] ~= nil
-end
-
-function Handle:is_top()
-  return self:is_alive() and self._index == #self._runtime.frames
-end
-
-function Handle:frame()
-  if self:is_alive() then
-    return self._runtime.frames[self._index]
-  end
-  return nil
-end
-
-function Handle:on_pop_self(fn)
-  if type(fn) ~= "function" then
-    error("SpokeRuntime frame action must be a function", 2)
-  end
-  if not self:is_alive() then
-    fn()
-    return
-  end
-  local aux = self._runtime._frame_aux[self._index]
-  aux.on_pop = aux.on_pop or {}
-  aux.on_pop[#aux.on_pop + 1] = fn
-end
+-- Scheduling -----------------------------------------------------------------
 
 function SpokeRuntime.batch(fn)
   if type(fn) ~= "function" then
@@ -163,22 +79,11 @@ function SpokeRuntime._log(message, cause)
 end
 
 function SpokeRuntime._has_pending()
-  local queue = SpokeRuntime._scheduled_trees
-  while queue:count() > 0 do
-    local tree = queue:peek_min()
-    if tree.is_detached or tree.fault then
-      queue:remove_min()
-      tree._runtime_pending = false
-      if type(tree._discard_pending) == "function" then
-        tree:_discard_pending()
-      end
-    else
-      return true
-    end
-  end
-  return false
+  return TreeQueue.has_live_head(SpokeRuntime._scheduled_trees)
 end
 
+-- A tree may only flush inside a strictly higher layer than the one currently
+-- flushing; a boosted tree is allowed to flush at its own layer.
 local function may_flush_tree(tree)
   if tree._bootstrapping then
     return false
@@ -231,6 +136,21 @@ function SpokeRuntime.tick_tree(tree)
   end
 end
 
+-- Flushing -------------------------------------------------------------------
+
+local function abandon_flush(tree)
+  SpokeRuntime._log(
+    "SpokeRuntime exceeded oscillation limit; pending trees were cleared",
+    tree)
+  TreeQueue.drain(SpokeRuntime._scheduled_trees)
+end
+
+local function take_next_tree()
+  local tree = SpokeRuntime._scheduled_trees:remove_min()
+  tree._runtime_pending = false
+  return tree
+end
+
 function SpokeRuntime.try_flush()
   if SpokeRuntime._hold_count > 0 then
     return
@@ -242,30 +162,17 @@ function SpokeRuntime.try_flush()
   while SpokeRuntime._has_pending() do
     local tree = SpokeRuntime._scheduled_trees:peek_min()
     if not may_flush_tree(tree) then
-      SpokeRuntime._flush_depth = SpokeRuntime._flush_depth - 1
-      return
+      break
     end
     if previous and tree_compare(previous, tree) > 0 then
       pass_count = pass_count + 1
     end
-    if pass_count >= 100 then
-      SpokeRuntime._log(
-        "SpokeRuntime exceeded oscillation limit; pending trees were cleared",
-        tree)
-      while SpokeRuntime._scheduled_trees:count() > 0 do
-        local pending = SpokeRuntime._scheduled_trees:remove_min()
-        pending._runtime_pending = false
-        if type(pending._discard_pending) == "function" then
-          pending:_discard_pending()
-        end
-      end
-      SpokeRuntime._flush_depth = SpokeRuntime._flush_depth - 1
-      return
+    if pass_count >= MAX_FLUSH_PASSES then
+      abandon_flush(tree)
+      break
     end
     previous = tree
-    SpokeRuntime._scheduled_trees:remove_min()
-    tree._runtime_pending = false
-    SpokeRuntime.tick_tree(tree)
+    SpokeRuntime.tick_tree(take_next_tree())
   end
   SpokeRuntime._flush_depth = SpokeRuntime._flush_depth - 1
 end
@@ -276,13 +183,7 @@ function SpokeRuntime._reset_for_tests()
   SpokeRuntime.frames = {}
   SpokeRuntime._frame_aux = {}
   SpokeRuntime._clock = 0
-  while SpokeRuntime._scheduled_trees:count() > 0 do
-    local tree = SpokeRuntime._scheduled_trees:remove_min()
-    tree._runtime_pending = false
-    if type(tree._discard_pending) == "function" then
-      tree:_discard_pending()
-    end
-  end
+  TreeQueue.drain(SpokeRuntime._scheduled_trees)
   SpokeRuntime._boosted_trees = {}
   SpokeRuntime._hold_count = 0
   SpokeRuntime._flush_layer = math.huge

@@ -1,0 +1,20 @@
+-- LuaCov configuration for spoke-lua.
+--
+-- Coverage is measured for the library (src/) and the acceptance pipeline
+-- (acceptance/) only. Tests, vendored LuaUnit, examples and generated
+-- acceptance entrypoints are not production surface and stay out of the report.
+--
+-- Artifacts land under tmp/coverage/ so they never pollute the tree.
+return {
+  statsfile = "tmp/coverage/luacov.stats.out",
+  reportfile = "tmp/coverage/luacov.report.out",
+  include = {
+    "^src/spoke",
+    "^acceptance/",
+  },
+  exclude = {
+    "^tests/",
+    "^examples/",
+    "^acceptance/generated/",
+  },
+}

@@ -120,6 +120,15 @@ function TestAcceptanceRunCli.test_reports_each_scenario_execution_name()
   lu.assertStrContains(table.concat(lines), "passing/example_1")
 end
 
+function TestAcceptanceRunCli.test_unloadable_generated_test_is_an_error()
+  local dir = fresh_dir("unloadable")
+  write_file(dir .. "/broken_acceptance_test.lua", "this is not lua")
+  local lines, write = collector()
+
+  lu.assertEquals(run_cli.main({ dir }, write), 1)
+  lu.assertStrContains(table.concat(lines), "cannot load")
+end
+
 TestAcceptanceCliDispatch = {}
 
 function TestAcceptanceCliDispatch.test_missing_command_is_a_usage_error()

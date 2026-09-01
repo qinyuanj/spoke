@@ -194,3 +194,24 @@ function TestAcceptanceGeneratorErrors.test_ir_without_feature_name_reports_an_e
   lu.assertNil(metadata)
   lu.assertStrContains(err, "feature name")
 end
+
+function TestAcceptanceGeneratorErrors.test_empty_feature_name_reports_an_error()
+  local dir = fresh_dir("empty_name")
+  write_file(dir .. "/empty.json", '{"name": "", "scenarios": []}')
+
+  local metadata, err = generator.generate(dir .. "/empty.json", dir .. "/generated")
+
+  lu.assertNil(metadata)
+  lu.assertStrContains(err, "feature name")
+end
+
+function TestAcceptanceGeneratorErrors.test_unwritable_output_reports_an_error()
+  local dir = fresh_dir("unwritable")
+  write_file(dir .. "/source.json", SAMPLE_IR)
+  write_file(dir .. "/blocked", "a regular file blocks the output directory")
+
+  local metadata, err = generator.generate(dir .. "/source.json", dir .. "/blocked")
+
+  lu.assertNil(metadata)
+  lu.assertStrContains(err, "cannot write")
+end

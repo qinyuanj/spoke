@@ -1,4 +1,5 @@
 local Epoch = require("src.spoke.runtime.epoch")
+local EpochClass = require("src.spoke.runtime.epoch_class")
 local Heap = require("src.spoke.runtime.heap")
 local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
 
@@ -19,28 +20,12 @@ TickerPorts.__index = TickerPorts
 local TickContext = {}
 TickContext.__index = TickContext
 
-local function new_class(parent, name, definition)
-  local class = {
-    _default_name = name,
-    __tostring = Epoch.__tostring,
-  }
-  class.__index = class
-  setmetatable(class, { __index = parent })
-  for key, value in pairs(definition or {}) do
-    class[key] = value
-  end
-  function class.new(...)
-    return Epoch._new_instance(class, ...)
-  end
-  return class
-end
-
 function Ticker.extend(name, definition)
-  return new_class(Ticker, name, definition)
+  return EpochClass.define(Ticker, name, definition, Epoch.__tostring)
 end
 
 function Ticker.new(...)
-  return Epoch._new_instance(Ticker, ...)
+  return EpochClass.new_instance(Ticker, ...)
 end
 
 function Ticker:bootstrap()
