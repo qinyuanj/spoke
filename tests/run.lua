@@ -3,7 +3,7 @@
 --
 -- Optional filter argument:
 --   (none)      run all tests under tests/
---   core        run only tests/{runtime,reactive,init_test,sanity_test}
+--   core        run only tests/{runtime,reactive,acceptance,init_test,sanity_test}
 --   examples    run only tests/examples/
 --
 -- package.path strategy (local toolchain only — the 蛋仔 host sandbox removes
@@ -33,8 +33,9 @@ local files = {}
 local pipe = io.popen("find tests -name '*_test.lua' 2>/dev/null")
 for line in pipe:lines() do
   if filter == "core" then
-    -- Only tests/{runtime,reactive} plus init_test and sanity_test.
+    -- Only tests/{runtime,reactive,acceptance} plus init_test and sanity_test.
     if line:match("^tests/reactive/") or line:match("^tests/runtime/")
+       or line:match("^tests/acceptance/")
        or line == "tests/init_test.lua" or line == "tests/sanity_test.lua" then
       files[#files + 1] = line
     end

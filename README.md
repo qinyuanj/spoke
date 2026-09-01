@@ -15,6 +15,35 @@ vendored at `tests/vendor/luaunit.lua` — no other environment dependencies.
 Test files mirror the source tree (`tests/runtime/epoch_test.lua`) and are
 discovered automatically by `tests/run.lua` (`tests/**/*_test.lua`).
 
+## Acceptance tests
+
+```sh
+./run-acceptance.sh                 # every feature under features/
+./run-acceptance.sh reactive_core   # one feature, by file stem
+```
+
+The pipeline follows the [Acceptance Pipeline
+Specification](https://github.com/unclebob/Acceptance-Pipeline-Specification):
+each `features/*.feature` file is parsed to JSON IR by the APS-supplied
+`gherkin-parser`, `./acceptance-entrypoint-generator` turns that IR into a
+generated entry point under `acceptance/generated/`, and the generated tests run
+against the library through the acceptance runtime and the project step
+handlers.
+
+| Path | Role |
+| --- | --- |
+| `features/` | Gherkin features |
+| `acceptance/generator.lua` | IR → generated entry point plus metadata |
+| `acceptance/runtime.lua` | scenario expansion and step dispatch |
+| `acceptance/steps.lua` | project step handlers |
+| `acceptance/generated/` | generated tests (regenerated on every run, not committed) |
+
+Step patterns capture placeholder *names* (`the state is set to <new_value>`)
+and read the value for that name from the current example row, so one handler
+covers every example of a step shape. Generated acceptance tests are kept out of
+the unit suite; the acceptance modules themselves are unit-tested under
+`tests/acceptance/`.
+
 ### require paths
 
 Library modules resolve repo-root-relative (`require("src.spoke.runtime.epoch")`
