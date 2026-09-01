@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# APS acceptance entrypoint generator for spoke-lua.
+#
+#   ./acceptance-entrypoint-generator <json-ir> <generated-test-output>
+#
+# Exit codes: 0 generated, 1 input/output or generation error, 2 usage error.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+. ./scripts/pick-lua.sh
+
+exec "$(pick_lua)" acceptance/main.lua generate "$@"
