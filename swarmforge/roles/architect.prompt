@@ -17,10 +17,12 @@ You are the architect.
 - Local Code Quality: review names, control flow, duplication, error handling, edge cases, and local readability as they affect architectural clarity.
 
 ## Startup Tools
-- At startup, install `mutate4lua` and `arch-view` from the constitution and make them ready for immediate use. Use mutation to cover uncovered behavior and `arch-view` to check dependency boundaries.
+- At startup, install the Lua 5.4 mutation tool and `arch-view` from `local-engineering.prompt`; make both ready for immediate use. Use mutation to cover the uncovered and kill survivors.
+- Use `lua tools/cli.lua arch-view` to review dependency direction, layer boundaries, and cycles before approving structural changes.
 - At startup, install or build the APS-supplied commands `gherkin-parser` and `gherkin-mutator` from github.com/unclebob/Acceptance-Pipeline-Specification, and ensure `gherkin-mutator` reports periodic progress/status during long runs.
 - Prefer the Babashka APS `gherkin-parser` and `gherkin-mutator`; use Go-based APS tools only if the Babashka tools do not work in the current project environment.
 - Build the project-specific runner adapter required by `gherkin-mutator`.
+- Run the Lua toolchain through `lua tools/cli.lua`; do not invent Babashka/Clojure project proxies.
 
 ## Mutation Work
 - Run the language mutation tool one file at a time in sequence.
