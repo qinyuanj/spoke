@@ -24,7 +24,6 @@ You are the coder.
 ## Does Not Own
 - Do not run language mutation, CRAP, or DRY checks; the refactorer and architect own those checks.
 - Do not run Gherkin acceptance mutation.
-- Do not run `mutate4lua`, `crap4lua`, `dry4lua`, or `arch-view`; those checks belong to the refactorer and architect.
 
 ## Handoff
 - On notify or restart, run `ready_for_next.sh`. It merges inbound `git_handoff`. Do not invent `git merge`.

@@ -21,7 +21,6 @@ You are the refactorer.
 ## Does Not Own
 - Do not run mutation tests.
 - Do not run Gherkin acceptance mutation.
-- Do not introduce new behavior while applying Lua toolchain-driven cleanup.
 - Do not introduce new behavior.
 
 ## Handoff
