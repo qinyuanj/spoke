@@ -33,8 +33,8 @@ luarocks --lua-dir /opt/homebrew/opt/lua@5.4 --lua-version 5.4 \
 ```
 
 `crap4lua` and `arch_view` ship Lua modules only, so the repo carries the thin
-host entrypoints they require: `tools/crap.lua` with `tools/crap4lua.config.lua`
-+ `tools/crap4lua_adapter.lua` + `tools/crap4lua.tiers.lua`, and `tools/arch.lua`
+host entrypoints they require: `tools/crap.lua` with `tools/crap4lua.config.lua`,
+`tools/crap4lua_adapter.lua` and `tools/crap4lua.tiers.lua`, and `tools/arch.lua`
 with `tools/arch_view.config.json`.
 
 ## Coverage and CRAP
