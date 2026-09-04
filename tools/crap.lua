@@ -5,5 +5,6 @@ os.exit(require("crap4lua.cli").run(arg, {
   command_name = "lua tools/cli.lua crap",
   default_config = "tools/crap4lua.config.lua",
   default_report_out = "tmp/crap_report.json",
+  default_gate_threshold = 10,
   tmp_root = "tmp",
 }))

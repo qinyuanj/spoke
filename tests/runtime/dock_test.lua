@@ -32,6 +32,41 @@ function TestDock.test_call_attaches_epoch()
   lu.assertTrue(ticked)
 end
 
+function TestDock.test_call_rejects_non_epoch()
+  local dock
+  local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+    dock = s:call(Dock.new())
+    return nil
+  end))
+
+  lu.assertErrorMsgContains("Dock:call expects an Epoch", function()
+    dock:call("k", {})
+  end)
+  lu.assertErrorMsgContains("Dock:call expects an Epoch", function()
+    dock:call("k", { _attach = "not a function" })
+  end)
+
+  tree:dispose()
+end
+
+function TestDock.test_call_rejects_already_attached_epoch()
+  local epoch = LambdaEpoch.new(function(s)
+    return nil
+  end)
+  local dock
+  local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+    dock = s:call(Dock.new())
+    return nil
+  end))
+
+  dock:call("k", epoch)
+  lu.assertErrorMsgContains("Dock:call expects an unattached Epoch", function()
+    dock:call("m", epoch)
+  end)
+
+  tree:dispose()
+end
+
 function TestDock.test_call_children_tick_in_attach_order()
   local ticked = {}
   local dock

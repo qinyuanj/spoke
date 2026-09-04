@@ -57,6 +57,14 @@ signal about the library.
 
 Coverage goals per tier live in `tools/crap4lua.tiers.lua` and are enforced by
 `lua tools/cli.lua crap summary --tier-config tools/crap4lua.tiers.lua --gate`.
+The gate's max-CRAP threshold is 10, matching the constitution's CRAP rule;
+`--gate-threshold` overrides it.
+
+Known-good residuals: a few fully covered complexity-6 functions sit above the
+tool's 5.0 default but at or below the constitution's 10. Each answers one
+question (e.g. the ported `Heap._heapify_down`, `SpokeError.log`'s error-class
+chain), so they are not split into helpers that take booleans the caller
+already knew.
 
 ## Known-good residuals
 
@@ -69,6 +77,10 @@ Findings that were assessed and deliberately left as they are:
 - **dry4lua: the three effect-mounting step handlers in `acceptance/steps.lua`.**
   Each registers a different Gherkin step; the shared shape is the registration
   itself. Merging them would hide what each step means.
+- **dry4lua: the count-assert step pair in `acceptance/steps.lua`**
+  (`effect_ran_times` vs `memo_computed_times`). Both parse a number from their
+  step text and compare it; the step text, field and labels are the only
+  differences, and each stays next to the step it implements.
 - **dry4lua: `ticker.make_tick_block` vs `tree_queue.make_comparator`.** Both
   are closure factories, which is all they have in common — an artifact of
   structural matching, not shared behavior.

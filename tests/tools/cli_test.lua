@@ -7,6 +7,23 @@ local cli = require("cli")
 local lua54 = require("foundation.lua54")
 local shell = require("foundation.shell")
 
+-- The suite can run as `lua tests/run.lua` (arg[-1] is the interpreter) or as
+-- `lua -lluacov tests/run.lua` under coverage (arg[-1] is the -l flag). Walk
+-- arg backward past option tokens to find the interpreter, so spawned
+-- subprocesses reuse the same Lua binary.
+local function suite_lua()
+  for i = -1, -16, -1 do
+    local token = arg[i]
+    if token == nil then
+      break
+    end
+    if token:sub(1, 1) ~= "-" then
+      return token
+    end
+  end
+  return "lua"
+end
+
 local function with_captured_io(fn)
   local out, err = {}, {}
   local old_write = io.write
@@ -85,7 +102,7 @@ function TestToolsCli.test_command_help_exits_zero_without_running_the_lane()
 end
 
 function TestToolsCli.test_script_help_exits_zero()
-  local lua = arg[-1] or "lua"
+  local lua = suite_lua()
   local pipe = io.popen(shell.quote(lua) .. " tools/cli.lua --help")
   local out = pipe:read("a")
   local ok, kind, code = pipe:close()
@@ -95,7 +112,7 @@ function TestToolsCli.test_script_help_exits_zero()
 end
 
 function TestToolsCli.test_script_unknown_command_exits_two()
-  local lua = arg[-1] or "lua"
+  local lua = suite_lua()
   local pipe = io.popen(shell.quote(lua) .. " tools/cli.lua not-a-command 2>&1")
   local out = pipe:read("a")
   local ok, kind, code = pipe:close()
