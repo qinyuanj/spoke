@@ -6,6 +6,11 @@
 -- Also owns deriving an epoch's coordinate and tick cursor from its position.
 local PackedTreeCoords = require("src.spoke.runtime.packed_tree_coords")
 
+-- SE server Lua sandbox may not expose the standard `rawequal` function.
+-- Epoch identity is what matters here; epochs never overload __eq, so `==`
+-- behaves as raw equality in practice.
+local rawequal = rawequal or function(a, b) return a == b end
+
 local EpochCursor = {}
 
 -- The component an epoch contributes at its own depth: its tick index while it
