@@ -88,10 +88,15 @@ function WaveCycle.lull(director, s)
   end)
 end
 
--- 来袭期：按 spawn_interval 在 chosen front 外生成 enemy_count 个敌人，每个
--- 敌人挂一个 tracker effect，全部死亡时发布 wave_defeated 并进入下一波。
+-- 来袭期：按当前波次配置在 chosen front 外生成敌人，每个敌人挂一个 tracker
+-- effect，全部死亡时发布 wave_defeated 并进入下一波。
 function WaveCycle.assault(director, s)
   local config = director._config
+  local wave_cfg = director:wave_enemy_config()
+  local enemy_count = wave_cfg.enemy_count or 1
+  local spawn_interval = wave_cfg.spawn_interval or 1
+  local enemy_cfg = wave_cfg
+
   local done_spawning = State.new(false)
   local remaining = State.new(0)
   local dock = s:dock()
@@ -99,10 +104,10 @@ function WaveCycle.assault(director, s)
 
   s:coroutine(config.game_tick, function(yield, wait_seconds)
     yield()
-    for _ = 1, config.enemy_count do
+    for _ = 1, enemy_count do
       local front = director.wave:now().front
       local position = WaveCycle.edge_point(director, front)
-      local handle = config.spawn_enemy(front, position)
+      local handle = config.spawn_enemy(front, position, enemy_cfg)
       remaining:update(function(x) return x + 1 end)
 
       spawn_serial = spawn_serial + 1
@@ -119,7 +124,7 @@ function WaveCycle.assault(director, s)
         end
       end))
 
-      wait_seconds(config.spawn_interval)
+      wait_seconds(spawn_interval)
     end
     done_spawning:set(true)
   end)

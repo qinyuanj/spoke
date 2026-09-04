@@ -24,14 +24,41 @@ local WaveCycle = require("examples.base_defence.wave_cycle")
 local WaveDirector = Epoch.extend("WaveDirector", {
   constructor = function(self, config)
     config = config or {}
+    -- 规范化默认值，供 wave_cycle 与 wave_enemy_config 读取。
+    config.lull_duration = config.lull_duration or 8
+    config.front_reveal_time = config.front_reveal_time or 5
+    config.spawn_interval = config.spawn_interval or 1
+    config.enemy_count = config.enemy_count or 4
+    config.spawn_margin = config.spawn_margin or 2
     self._config = config
+    self._waves = config.waves
     self.wave = State.new("wave", {
       number = 1,
       front = "None",
-      starts_in = math.ceil(config.lull_duration or 8),
+      starts_in = math.ceil(config.lull_duration),
     })
     self.wave_started = Trigger.new("wave_started")
     self.wave_defeated = Trigger.new("wave_defeated")
+  end,
+
+  -- 当前波次的组合配置：支持全局回退的 per-wave enemy_count/spawn_interval/
+  -- enemy 变体键与敌人属性覆盖。返回表可直接传给 spawn_enemy 的第三参数。
+  wave_enemy_config = function(self)
+    local config = self._config
+    local global_enemy = config.enemy or {}
+    local wave = self._waves and self._waves[self.wave:now().number]
+    local wave_enemy = wave and wave.enemy or {}
+    return {
+      enemy_count = wave and wave.enemy_count or config.enemy_count,
+      spawn_interval = wave and wave.spawn_interval or config.spawn_interval,
+      prefab = wave_enemy.prefab or global_enemy.prefab or "enemy",
+      max_hp = wave_enemy.max_hp or global_enemy.max_hp,
+      move_speed = wave_enemy.move_speed or global_enemy.move_speed,
+      stop_distance = wave_enemy.stop_distance or global_enemy.stop_distance,
+      fire_rate = wave_enemy.fire_rate or global_enemy.fire_rate,
+      damage = wave_enemy.damage or global_enemy.damage,
+      radius = wave_enemy.radius or global_enemy.radius,
+    }
   end,
 
   init = function(self, s)

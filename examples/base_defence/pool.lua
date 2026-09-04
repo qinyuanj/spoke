@@ -128,9 +128,10 @@ function Pool:spawn(spec, position)
     entity = entity,
     spec = spec,
     dock_key = dock_key,
+    epoch = epoch,
   }
 
-  return { entity = entity, spec = spec }
+  return { entity = entity, spec = spec, epoch = epoch }
 end
 
 function Pool:despawn(inst)

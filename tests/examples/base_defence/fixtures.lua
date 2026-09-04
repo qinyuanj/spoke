@@ -61,6 +61,7 @@ function M.game_config(opts)
       enemy_count = opts.enemy_count or 1,
       spawn_margin = opts.spawn_margin or 2,
       pick_front = opts.pick_front or function() return "South" end,
+      waves = opts.waves,
     },
     enemy = {
       max_hp = opts.enemy_max_hp or 10,

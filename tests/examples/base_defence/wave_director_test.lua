@@ -55,6 +55,8 @@ local function make_tree(opts)
     spawn_margin = opts.spawn_margin or 2,
     spawn_enemy = spawn_enemy,
     pick_front = opts.pick_front or function() return "South" end,
+    enemy = opts.enemy,
+    waves = opts.waves,
   })
   local tree = SpokeTree.spawn("root", director)
   return {
@@ -250,4 +252,104 @@ function TestWaveDirector.test_wave_starts_with_none_front_when_reveal_window_sk
   lu.assertEquals(started[1].front, "None")
 
   ctx.tree:dispose()
+end
+
+function TestWaveDirector.test_wave_enemy_config_uses_global_fallback()
+  local ctx = make_tree({
+    mode = "Playing",
+    lull_duration = 1,
+    front_reveal_time = 1,
+    spawn_interval = 1,
+    enemy_count = 3,
+    enemy = { prefab = "standard", max_hp = 20 },
+  })
+  ctx.game_tick:advance(1)
+
+  local cfg = ctx.director:wave_enemy_config()
+  lu.assertEquals(cfg.enemy_count, 3)
+  lu.assertEquals(cfg.spawn_interval, 1)
+  lu.assertEquals(cfg.prefab, "standard")
+  lu.assertEquals(cfg.max_hp, 20)
+
+  ctx.tree:dispose()
+end
+
+function TestWaveDirector.test_wave_enemy_config_uses_per_wave_overrides()
+  local ctx = make_tree({
+    mode = "Playing",
+    lull_duration = 1,
+    front_reveal_time = 1,
+    spawn_interval = 1,
+    enemy_count = 1,
+    enemy = { prefab = "standard", max_hp = 20, move_speed = 2 },
+    waves = {
+      { enemy_count = 3, spawn_interval = 0.2, enemy = { prefab = "small", max_hp = 10 } },
+      { enemy_count = 1, enemy = { prefab = "heavy", max_hp = 50, move_speed = 1 } },
+    },
+  })
+  ctx.game_tick:advance(1)
+
+  -- Wave 1 使用覆盖值，未覆盖字段回退全局。
+  local cfg1 = ctx.director:wave_enemy_config()
+  lu.assertEquals(cfg1.enemy_count, 3)
+  lu.assertEquals(cfg1.spawn_interval, 0.2)
+  lu.assertEquals(cfg1.prefab, "small")
+  lu.assertEquals(cfg1.max_hp, 10)
+  lu.assertEquals(cfg1.move_speed, 2)
+
+  -- 推进到波 2：等波 1 敌人生成后清场。
+  ctx.game_tick:advance(1)
+  lu.assertEquals(#ctx.spawned, 3)
+  for _, e in ipairs(ctx.spawned) do
+    e.health.is_alive:set(false)
+  end
+  ctx.game_tick:advance(1.5)
+  lu.assertEquals(ctx.director.wave:now().number, 2)
+
+  local cfg2 = ctx.director:wave_enemy_config()
+  lu.assertEquals(cfg2.enemy_count, 1)
+  lu.assertEquals(cfg2.spawn_interval, 1) -- 全局回退
+  lu.assertEquals(cfg2.prefab, "heavy")
+  lu.assertEquals(cfg2.max_hp, 50)
+  lu.assertEquals(cfg2.move_speed, 1)
+
+  ctx.tree:dispose()
+end
+
+function TestWaveDirector.test_spawn_enemy_receives_wave_enemy_config()
+  local received = {}
+  local function spawn_enemy(front, position, wave_cfg)
+    local handle = {
+      front = front,
+      position = position,
+      wave_cfg = wave_cfg,
+      health = { is_alive = State.new("enemy_alive", true) },
+      drop = function() end,
+    }
+    received[#received + 1] = handle
+    return handle
+  end
+
+  local game_state = make_game_state({ mode = "Playing" })
+  local game_tick = GameTick.new(1)
+  local director = WaveDirector.new({
+    game_state = game_state,
+    game_tick = game_tick,
+    lull_duration = 1,
+    front_reveal_time = 1,
+    spawn_interval = 1,
+    enemy_count = 1,
+    spawn_enemy = spawn_enemy,
+    waves = {
+      { enemy = { prefab = "heavy", max_hp = 99 } },
+    },
+  })
+  local tree = SpokeTree.spawn("root", director)
+
+  game_tick:advance(2)
+  lu.assertEquals(#received, 1)
+  lu.assertEquals(received[1].wave_cfg.prefab, "heavy")
+  lu.assertEquals(received[1].wave_cfg.max_hp, 99)
+
+  tree:dispose()
 end
