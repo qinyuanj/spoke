@@ -1,12 +1,13 @@
 -- 05_BaseDefence 游戏节拍驱动器（示例本地，不进核心库）。
 --
 -- 职责：维护累计游戏时间，向每 tick 监听器派发 dt。无头测试可以手动 step；
--- 真机部署时由 EVENT.REPEAT_TIMEOUT 驱动，典型接线如下（与 frame_pacing.lua
--- 的 userland 驱动器一致，只是这里把 tree:flush() 换成 tick:tick(dt)）：
+-- 真机部署时由宿主的周期性帧回调驱动（user land 驱动器范式见
+-- examples/frame_pacing.lua；SE 宿主为 RunService.Heartbeat 固定步长积累，
+-- 不存在 EVENT.REPEAT_TIMEOUT 这类 FS 宿主事件），示意接线如下：
 --
 --   local tick = GameTick.new(1 / 30)
---   host.register_trigger_event({ EVENT.REPEAT_TIMEOUT, tick:default_interval() }, function()
---     tick:tick(tick:default_interval())
+--   host.on_frame(function(dt)  -- 宿主帧回调，注册方式与签名随宿主而定
+--     tick:tick(dt)
 --     for _, tree in ipairs(manual_trees) do
 --       if tree:has_pending() then tree:flush() end
 --     end
