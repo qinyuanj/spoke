@@ -7,6 +7,7 @@ wrapper tasks that stand in for the real tools.
 |---|---|---|
 | Unit tests | `lua tools/cli.lua tests [core\|examples]` | LuaUnit suite under `tests/` |
 | Acceptance | `lua tools/cli.lua acceptance [feature]` | `features/*.feature` → acceptance4lua parser → generated tests → run |
+| Acceptance mutation | `./gherkin-mutator --feature <feature> --steps-module acceptance.steps --runner-worker ./acceptance-runner-worker --level soft` | APS example-value mutation against generated tests |
 | Property tests | `lua tools/cli.lua property` | randomized invariants under `tests/property/`, kept out of the normal suite |
 | Coverage | `lua tools/cli.lua coverage [core\|examples]` | LuaCov over `src/` and `acceptance/` |
 | CRAP | `lua tools/cli.lua crap report \| summary` | crap4lua risk scores; re-runs coverage first |
@@ -44,6 +45,12 @@ reports when it is missing.
 host entrypoints they require: `tools/crap.lua` with `tools/crap4lua.config.lua`,
 `tools/crap4lua_adapter.lua` and `tools/crap4lua.tiers.lua`, and `tools/arch.lua`
 with `tools/arch_view.config.json`. The public face is `lua tools/cli.lua`.
+
+The acceptance mutation lane uses `acceptance-runner-worker` as its persistent
+JSON-lines runner adapter. It reuses the generated
+`feature_acceptance_spec.lua` entrypoint and passes each mutation's IR through
+`ACCEPTANCE_FEATURE_JSON`, so generated test logic remains unchanged across
+mutations.
 
 ## Coverage and CRAP
 

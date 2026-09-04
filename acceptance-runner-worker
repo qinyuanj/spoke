@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Persistent acceptance4lua runner adapter for gherkin-mutator.
+#
+# The adapter reads newline-delimited JSON jobs from stdin and writes one
+# newline-delimited JSON outcome for each job on stdout.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+. ./scripts/pick-lua.sh
+
+exec "$(pick_lua)" tools/acceptance_cli/runner_worker_main.lua "$@"

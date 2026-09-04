@@ -38,6 +38,8 @@ function TestAcceptanceStepsProtocol.test_all_feature_step_texts_have_handlers()
     "a state named <state_name> holding <initial_value>",
     "a state named counter holding <initial_value>",
     "a state holding zero",
+    "the state is named <expected_state_name>",
+    "the state initially holds <expected_initial_value>",
     "an effect that observes the state",
     "a memo that doubles the state",
     "an effect that logs mount and cleanup",
@@ -61,6 +63,8 @@ function TestAcceptanceStepsBehavior.test_effect_reruns_when_the_state_changes()
   local steps_list = {
     "a spoke tree",
     "a state named <state_name> holding <initial_value>",
+    "the state is named <expected_state_name>",
+    "the state initially holds <expected_initial_value>",
     "an effect that observes the state",
     "the state is set to <new_value>",
     "the effect has run <expected_runs> times",
@@ -69,6 +73,8 @@ function TestAcceptanceStepsBehavior.test_effect_reruns_when_the_state_changes()
   run(steps_list, {
     state_name = "counter",
     initial_value = "0",
+    expected_state_name = "counter",
+    expected_initial_value = "0",
     new_value = "7",
     expected_runs = "2",
     expected_value = "7",
@@ -121,6 +127,7 @@ function TestAcceptanceStepsBehavior.test_memo_recomputes_only_when_dependency_c
   local steps_list = {
     "a spoke tree",
     "a state named counter holding <initial_value>",
+    "the state initially holds <expected_initial_value>",
     "a memo that doubles the state",
     "the state is set to <new_value>",
     "the memo value is <expected_memo>",
@@ -128,12 +135,14 @@ function TestAcceptanceStepsBehavior.test_memo_recomputes_only_when_dependency_c
   }
   run(steps_list, {
     initial_value = "2",
+    expected_initial_value = "2",
     new_value = "5",
     expected_memo = "10",
     expected_computes = "2",
   })
   run(steps_list, {
     initial_value = "4",
+    expected_initial_value = "4",
     new_value = "4",
     expected_memo = "8",
     expected_computes = "1",

@@ -56,6 +56,25 @@ local function register()
     world.state = State.new("counter", 0)
   end
 
+  local state_is_named = function(world, _, _, resolved_text)
+    local expected = resolved_text:match("^the state is named (%S+)$")
+    assert(expected ~= nil, "cannot parse state name step from: " .. resolved_text)
+    local actual = require_state(world).name
+    assert(actual == expected,
+      string.format("expected state name %s but saw %s", expected, tostring(actual)))
+  end
+
+  local state_initially_holds = function(world, _, _, resolved_text)
+    local expected = number_from(
+      resolved_text,
+      "^the state initially holds (%S+)$",
+      "initial state value step"
+    )
+    local actual = require_state(world):now()
+    assert(actual == expected,
+      string.format("expected initial state value %s but saw %s", expected, tostring(actual)))
+  end
+
   local observe_state = function(world)
     attach_state_effect(world, "observer", function(s, state)
       world.effect_runs = (world.effect_runs or 0) + 1
@@ -151,6 +170,8 @@ local function register()
     ["a state named <state_name> holding <initial_value>"] = state_named_holding,
     ["a state named counter holding <initial_value>"] = state_named_holding,
     ["a state holding zero"] = state_holding_zero,
+    ["the state is named <expected_state_name>"] = state_is_named,
+    ["the state initially holds <expected_initial_value>"] = state_initially_holds,
     ["an effect that observes the state"] = observe_state,
     ["a memo that doubles the state"] = memo_doubles_state,
     ["an effect that logs mount and cleanup"] = log_mount_cleanup,

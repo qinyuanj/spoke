@@ -47,11 +47,26 @@ the library through the acceptance4lua runtime and the project step handlers.
 | `./acceptance-entrypoint-generator` | JSON IR → generated entry point |
 | `./gherkin-ir-dry-checker` | advisory duplicate report over a JSON IR |
 | `./gherkin-mutator` | Gherkin example-value mutation |
+| `./acceptance-runner-worker` | persistent runner adapter for mutation jobs |
 
 Handlers are keyed by the exact step text with `<placeholders>` intact and
 receive the example row plus the resolved text, so one handler covers every
 example of a step shape. Generated acceptance tests are kept out of the unit
 suite; the step handler module is unit-tested under `tests/acceptance/`.
+
+Acceptance mutation uses the persistent adapter with the APS JSON-lines worker
+protocol:
+
+```sh
+./gherkin-mutator --feature features/reactive_core.feature \
+  --steps-module acceptance.steps \
+  --runner-worker ./acceptance-runner-worker \
+  --level soft
+```
+
+The adapter reuses the generated entrypoint and supplies each mutation's IR via
+`ACCEPTANCE_FEATURE_JSON`; protocol responses are the only data written to
+standard output.
 
 ### require paths
 
