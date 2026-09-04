@@ -5,6 +5,11 @@
 -- render names the same way.
 local IntrospectLabels = {}
 
+-- SE server Lua sandbox may not expose the standard `rawequal` function.
+-- Frame/epoch identity is what matters here; epochs never overload __eq, so
+-- `==` behaves as raw equality in practice.
+local rawequal = rawequal or function(a, b) return a == b end
+
 function IntrospectLabels.frame_kind(frame)
   return frame.type or frame.kind or "None"
 end
