@@ -34,6 +34,10 @@ local BoardInteractions = Epoch.extend("BoardInteractions", {
     self.game_state = config.game_state or error("BoardInteractions requires game_state", 2)
     self.input_signals = config.input_signals or error("BoardInteractions requires input_signals", 2)
     self.pool = config.pool or error("BoardInteractions requires pool", 2)
+    -- 可选覆盖：宿主/完整组合根可在 spawn 后补填 pool_instance 等元数据。
+    self.spawn = config.spawn or function(spec, position)
+      return self.pool:spawn(spec, position)
+    end
 
     if not self.game_state.ground_zone then
       error("BoardInteractions requires game_state.ground_zone", 2)
@@ -139,7 +143,7 @@ local BoardInteractions = Epoch.extend("BoardInteractions", {
         if item == nil then
           return
         end
-        self.pool:spawn(item, { x = p.x, y = 0, z = p.z })
+        self.spawn(item, { x = p.x, y = 0, z = p.z })
         game_state.money:update(function(m)
           return m - item.cost
         end)
