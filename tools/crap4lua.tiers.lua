@@ -1,4 +1,4 @@
--- Coverage tiers for `./run-crap.sh summary --gate`.
+-- Coverage tiers for `lua tools/cli.lua crap summary --gate`.
 --
 -- threshold is the minimum line coverage for the tier; --gate fails when a
 -- tier misses its goal or when any function's CRAP exceeds --gate-threshold.

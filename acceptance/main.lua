@@ -3,8 +3,9 @@
 --   lua5.4 acceptance/main.lua run <generated-test-dir>
 --
 -- Normally invoked through ./acceptance-entrypoint-generator and
--- ./run-acceptance.sh, which locate the Lua 5.4 interpreter first. Everything
--- except interpreter setup and the process exit lives in acceptance/cli.lua.
+-- `lua tools/cli.lua acceptance`, which locate the Lua 5.4 interpreter first.
+-- Everything except interpreter setup and the process exit lives in
+-- acceptance/cli.lua.
 
 package.path = table.concat({ "./?.lua", "./?/init.lua", package.path }, ";")
 

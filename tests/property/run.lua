@@ -1,5 +1,5 @@
 -- Property-test runner for spoke-lua. Usage: lua5.4 tests/property/run.lua
--- (from the repo root, normally via ./run-property.sh which locates a Lua 5.4
+-- (from the repo root, normally via `lua tools/cli.lua property` which locates a Lua 5.4
 -- interpreter).
 --
 -- Deliberately separate from tests/run.lua: properties are excluded from the

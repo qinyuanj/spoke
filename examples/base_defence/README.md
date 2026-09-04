@@ -11,10 +11,10 @@ GameObject/prefab/粒子等表现层换成 host-mock 的 EUI 节点、实体状�
 
 ```sh
 # 从 repo 根跑全量测试（含本示例的全部 LuaUnit 测试）
-./run-tests.sh
+lua tools/cli.lua tests
 
 # 只跑本示例的收尾战役端到端测试
-# （keg-only 安装时 lua5.4 不在 PATH，用 /opt/homebrew/opt/lua@5.4/bin/lua5.4 或先跑 ./run-tests.sh）
+# （keg-only 安装时 lua5.4 不在 PATH，用 /opt/homebrew/opt/lua@5.4/bin/lua5.4 或先跑 lua tools/cli.lua tests）
 lua5.4 -e 'package.path="./?.lua;./?/init.lua;./tests/vendor/?.lua;"..package.path; arg=nil; local lu=require("luaunit"); require("tests.examples.base_defence.e2e_campaign_test"); os.exit(lu.LuaUnit.run())'
 ```
 

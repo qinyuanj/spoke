@@ -5,14 +5,14 @@ wrapper tasks that stand in for the real tools.
 
 | Lane | Command | What it does |
 |---|---|---|
-| Unit tests | `./run-tests.sh [core\|examples]` | LuaUnit suite under `tests/` |
-| Acceptance | `./run-acceptance.sh [feature]` | `features/*.feature` → APS `gherkin-parser` → generated tests → run |
-| Property tests | `./run-property.sh` | randomized invariants under `tests/property/`, kept out of the normal suite |
-| Coverage | `./run-coverage.sh [core\|examples]` | LuaCov over `src/` and `acceptance/` |
-| CRAP | `./run-crap.sh report \| summary` | crap4lua risk scores; re-runs coverage first |
+| Unit tests | `lua tools/cli.lua tests [core\|examples]` | LuaUnit suite under `tests/` |
+| Acceptance | `lua tools/cli.lua acceptance [feature]` | `features/*.feature` → APS `gherkin-parser` → generated tests → run |
+| Property tests | `lua tools/cli.lua property` | randomized invariants under `tests/property/`, kept out of the normal suite |
+| Coverage | `lua tools/cli.lua coverage [core\|examples]` | LuaCov over `src/` and `acceptance/` |
+| CRAP | `lua tools/cli.lua crap report \| summary` | crap4lua risk scores; re-runs coverage first |
 | Duplication | dry4lua over `src acceptance` and `examples` | structural duplicate detection |
 | Mutation sites | mutate4lua `--scan` per file | counts mutation sites without running mutation tests |
-| Architecture | `./run-arch.sh check` | arch_view dependency gate; `scan`/`viewer` are diagnostics |
+| Architecture | `lua tools/cli.lua arch-view check` | arch_view dependency gate; `scan`/`viewer` are diagnostics |
 
 Run one constitution tool at a time. Worker-limited tools take at most 4
 workers. Mutation runs are differential against the source manifest.
@@ -20,8 +20,9 @@ workers. Mutation runs are differential against the source manifest.
 ## Installing the Lua tools
 
 The analysis tools are Lua rocks installed into a per-worktree tree at
-`.toolcache/luarocks` (git-ignored). `scripts/pick-tools.sh` puts that tree on
-`LUA_PATH`; override the location with `SPOKE_LUA_TOOLS`.
+`.toolcache/luarocks` (git-ignored). `lua tools/cli.lua` puts that tree on
+`LUA_PATH` for coverage/crap/arch-view; override the location with
+`SPOKE_LUA_TOOLS`.
 
 Sources: `mutate4lua`, `crap4lua`, `dry4lua` and `arch-view` from
 `http://lzxsvn:3000/eggy/<name>`, each built at its current upstream HEAD:
@@ -35,20 +36,20 @@ luarocks --lua-dir /opt/homebrew/opt/lua@5.4 --lua-version 5.4 \
 `crap4lua` and `arch_view` ship Lua modules only, so the repo carries the thin
 host entrypoints they require: `tools/crap.lua` with `tools/crap4lua.config.lua`,
 `tools/crap4lua_adapter.lua` and `tools/crap4lua.tiers.lua`, and `tools/arch.lua`
-with `tools/arch_view.config.json`.
+with `tools/arch_view.config.json`. The public face is `lua tools/cli.lua`.
 
 ## Coverage and CRAP
 
 CRAP is `complexity² × (1 − coverage)³ + complexity`, so a score is only
-meaningful with fresh coverage; `./run-crap.sh report` re-runs the suite under
-LuaCov before scoring. The measured surface is `src/` plus `acceptance/` — the
-library and the pipeline that ships with it. `examples/` is demo code verified
-by `./run-tests.sh examples`; it is excluded because instrumenting its
-long-running simulation tests costs minutes per run for no signal about the
-library.
+meaningful with fresh coverage; `lua tools/cli.lua crap report` re-runs the suite
+under LuaCov before scoring. The measured surface is `src/` plus `acceptance/` —
+the library and the pipeline that ships with it. `examples/` is demo code
+verified by `lua tools/cli.lua tests examples`; it is excluded because
+instrumenting its long-running simulation tests costs minutes per run for no
+signal about the library.
 
 Coverage goals per tier live in `tools/crap4lua.tiers.lua` and are enforced by
-`./run-crap.sh summary --tier-config tools/crap4lua.tiers.lua --gate`.
+`lua tools/cli.lua crap summary --tier-config tools/crap4lua.tiers.lua --gate`.
 
 ## Known-good residuals
 

@@ -706,7 +706,7 @@ Every implementation ticket must add LuaUnit tests under the mirrored `tests/` t
 these commands passing:
 
 ```sh
-./run-tests.sh
+lua tools/cli.lua tests
 ```
 
 The test suite must port the relevant upstream tests, including the following minimum groups:

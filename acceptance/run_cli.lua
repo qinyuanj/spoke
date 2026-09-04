@@ -6,7 +6,7 @@
 
 local M = {}
 
-local USAGE = "usage: run-acceptance <generated-test-dir>\n"
+local USAGE = "usage: acceptance/main.lua run <generated-test-dir>\n"
 
 local function generated_files(dir)
   local pipe = io.popen(string.format("ls -1 '%s'/*_acceptance_test.lua 2>/dev/null", dir))

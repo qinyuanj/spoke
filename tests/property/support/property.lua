@@ -2,7 +2,7 @@
 --
 -- Not a LuaUnit test: this lives under tests/property/support/ and files under
 -- tests/property/ are excluded from tests/run.lua's *_test.lua discovery by
--- name; tests/property/run.lua (via ./run-property.sh) runs them here.
+-- name; tests/property/run.lua (via `lua tools/cli.lua property`) runs them here.
 --
 -- API:
 --   property.forall(name, generators, predicate)

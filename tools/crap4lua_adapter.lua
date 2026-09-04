@@ -1,8 +1,8 @@
 -- crap4lua adapter: bridges the analyzer to this project's test runner.
 --
 -- The adapter's only coverage obligation is to run the suite under LuaCov and
--- leave a standard luacov report at opts.report_path. ./run-coverage.sh owns
--- that wiring, so the adapter shells out to it rather than duplicating the
+-- leave a standard luacov report at opts.report_path. `lua tools/cli.lua coverage`
+-- owns that wiring, so the adapter shells out to it rather than duplicating the
 -- LuaCov setup.
 local COVERAGE_REPORT = "tmp/coverage/luacov.report.out"
 
@@ -33,7 +33,10 @@ return {
 
   run = function(suites, opts)
     local lane = suites[1] and suites[1].name or "core"
-    local ok = os.execute("./run-coverage.sh " .. lane .. " >/dev/null 2>&1")
+    local lua = (arg and arg[-1]) or "lua"
+    local quoted_lua = "'" .. tostring(lua):gsub("'", "'\\''") .. "'"
+    local quoted_lane = "'" .. tostring(lane):gsub("'", "'\\''") .. "'"
+    local ok = os.execute(quoted_lua .. " tools/cli.lua coverage " .. quoted_lane .. " >/dev/null 2>&1")
     local report = read_all(COVERAGE_REPORT)
     if report and opts and opts.report_path and opts.report_path ~= COVERAGE_REPORT then
       write_all(opts.report_path, report)
@@ -41,7 +44,7 @@ return {
     return {
       total = 1,
       failed = not ok,
-      failures = ok and {} or { "run-coverage.sh failed for lane " .. lane },
+      failures = ok and {} or { "lua tools/cli.lua coverage failed for lane " .. lane },
     }
   end,
 

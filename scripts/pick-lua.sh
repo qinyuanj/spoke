@@ -2,7 +2,8 @@
 # Locate a Lua 5.4 interpreter: PATH candidates first (verified by version),
 # then brew's keg-only lua@5.4.
 #
-# Sourced by run-tests.sh, run-acceptance.sh and acceptance-entrypoint-generator.
+# Sourced by acceptance-entrypoint-generator. Quality lanes go through
+# `lua tools/cli.lua`, which locates Lua 5.4 itself.
 pick_lua() {
   local cand
   for cand in lua5.4 lua-5.4 lua; do

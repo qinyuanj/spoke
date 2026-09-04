@@ -5,10 +5,10 @@ Port of the [Spoke](https://github.com/Adam4lexander/Spoke) C# reactive runtime 
 ## Running tests
 
 ```sh
-./run-tests.sh
+lua tools/cli.lua tests
 ```
 
-Requires a Lua 5.4 interpreter (`brew install lua@5.4`; the script finds it on
+Requires a Lua 5.4 interpreter (`brew install lua@5.4`; the CLI finds it on
 PATH or in brew's keg). [LuaUnit](https://github.com/bluebird75/luaunit) is
 vendored at `tests/vendor/luaunit.lua` — no other environment dependencies.
 
@@ -21,8 +21,8 @@ discovered automatically by `tests/run.lua` (`tests/**/*_test.lua`).
 ## Acceptance tests
 
 ```sh
-./run-acceptance.sh                 # every feature under features/
-./run-acceptance.sh reactive_core   # one feature, by file stem
+lua tools/cli.lua acceptance                 # every feature under features/
+lua tools/cli.lua acceptance reactive_core   # one feature, by file stem
 ```
 
 The pipeline follows the [Acceptance Pipeline
