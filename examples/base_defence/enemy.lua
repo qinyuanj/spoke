@@ -26,6 +26,7 @@ local Enemy = Epoch.extend("Enemy", {
     self.game_tick = config.game_tick
     self.game_state = config.game_state
     self.position = config.position or { x = 0, y = 0, z = 0 }
+    self.prefab = config.prefab or "enemy"
     self.max_hp = config.max_hp or 10
     self.move_speed = config.move_speed or 2
     self.stop_distance = config.stop_distance or 1.2
@@ -43,7 +44,7 @@ local Enemy = Epoch.extend("Enemy", {
   end,
 
   init = function(self, s)
-    self.entity = self.host.entity.spawn("enemy", self.position)
+    self.entity = self.host.entity.spawn(self.prefab, self.position)
     self.health = Health.attach(s, { max_hp = self.max_hp })
 
     -- 血条：与上游 Enemy.cs 的 healthBar 对应，死亡/满血时隐藏。
