@@ -4,7 +4,6 @@
   (:require [babashka.fs :as fs]
             [clojure.java.io :as io]
             [clojure.java.shell :refer [sh]]
-            [clojure.set :as set]
             [clojure.string :as str]))
 
 (def poll-ms 1000)
@@ -178,53 +177,6 @@
 (defn non-forwarding? [headers]
   (= "true" (get headers "non-forwarding")))
 
-(defn master-info [roles]
-  (some (fn [[_role info]]
-          (when (= "master" (:worktree-name info))
-            info))
-        roles))
-
-(defn commit-in-master? [roles commit]
-  (let [wt (some-> (master-info roles) :worktree-path str)]
-    (boolean (and (not (str/blank? wt))
-                  (not (str/blank? commit))
-                  (zero? (:exit (sh "git" "-C" wt "merge-base" "--is-ancestor"
-                                    commit "HEAD")))))))
-
-;; A non-forwarding replay (priority 00, review-only) never moves master, so it
-;; must not complete a card either. Gate: forwarding, or the commit is already
-;; an ancestor of master HEAD.
-(defn done-gate-open? [roles headers]
-  (or (not (non-forwarding? headers))
-      (commit-in-master? roles (get headers "commit"))))
-
-(defn gaps-file []
-  (fs/path project-root ".swarmforge" "board" "master_gaps.tsv"))
-
-(defn read-gaps []
-  (->> (read-lines (gaps-file))
-       (remove str/blank?)
-       (mapv #(str/split % #"\t" -1))))
-
-(defn write-gaps! [rows]
-  (fs/create-dirs (fs/parent (gaps-file)))
-  (spit (str (gaps-file))
-        (if (seq rows)
-          (str (str/join "\n" (mapv #(str/join "\t" %) rows)) "\n")
-          "")))
-
-(defn clear-gaps! [ids]
-  (when (fs/exists? (gaps-file))
-    (let [ids (set (remove str/blank? ids))]
-      (write-gaps! (remove #(seq (set/intersection ids (set (take 2 %))))
-                           (read-gaps))))))
-
-(defn record-gap! [key name commit]
-  (write-gaps! (conj (filterv #(not (or (= key (first %))
-                                        (and (not (str/blank? name)) (= name (second %)))))
-                              (read-gaps))
-                     [key (or name "") (or commit "") (now)])))
-
 (defn pack-role-names []
   (->> (read-lines roles-file)
        (remove str/blank?)
@@ -316,19 +268,10 @@
              (seq (recipient-list headers)))
     (cond
       (terminal-handoff? roles headers)
-      (let [pairs (->> (terminal-task-keys roles headers)
-                       (map (fn [key] [key (or (board-name-for-key key)
-                                               (get headers "task"))]))
-                       (remove #(str/blank? (second %)))
-                       vec)]
-        (if (done-gate-open? roles headers)
-          (do (doseq [[_key name] pairs]
-                (pack-board! "done" "--name" name))
-              (clear-gaps! (mapcat identity pairs)))
-          (do (doseq [[key name] pairs]
-                (record-gap! key name (get headers "commit")))
-              (log! "held-not-in-master" (get headers "from")
-                    (str (map second pairs))))))
+      (doseq [key (terminal-task-keys roles headers)
+              :let [name (or (board-name-for-key key) (get headers "task"))]]
+        (when-not (str/blank? name)
+          (pack-board! "done" "--name" name)))
 
       (non-forwarding? headers)
       nil
@@ -337,8 +280,7 @@
       (let [key (task-key headers)
             task (or (board-name-for-key key) (get headers "task"))]
         (when-not (str/blank? task)
-          (pack-board! "move" "--name" task "--lane" (first (recipient-list headers)))
-          (clear-gaps! [key task]))))))
+          (pack-board! "move" "--name" task "--lane" (first (recipient-list headers))))))))
 
 (defn single-recipient? [headers]
   (let [recipients (recipient-list headers)]

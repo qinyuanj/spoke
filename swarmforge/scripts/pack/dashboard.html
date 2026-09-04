@@ -154,7 +154,6 @@ header.top h1{margin:0;font-size:15px}.meta{color:var(--muted);font-size:12px}.m
     <div class="tag">Attention</div>
     <div id="attention-rows">
       <div id="attention-approvals"></div>
-      <div id="attention-master-gaps"></div>
       <div id="attention-clarifications"></div>
     </div>
   </div>
@@ -847,9 +846,6 @@ function chimeNewAttention(data) {
   (data.approvals || []).forEach((item) => {
     if (item && item.id) keys.push("a:" + item.id);
   });
-  (data.master_gaps || []).forEach((item) => {
-    if (item) keys.push("g:" + (item.task_id || item.task));
-  });
   (data.clarifications || []).forEach((item) => {
     if (item && item.id && item.status === "pending") keys.push("c:" + item.id);
   });
@@ -999,31 +995,9 @@ function renderClarifications(items) {
   });
 }
 
-function masterGapRow(item) {
-  const row = document.createElement("div");
-  row.className = "att-row";
-  const pill = document.createElement("span");
-  pill.className = "pill pill-warn";
-  pill.textContent = "成果未入 master";
-  const summary = document.createElement("span");
-  const bits = [];
-  if (item.commit) bits.push("commit " + item.commit.slice(0, 8));
-  if (item.updated_at) bits.push(item.updated_at);
-  summary.textContent = bits.length ? "(" + bits.join(" · ") + ")" : "";
-  row.append(pill, attentionWorkPair(item.project, item.task || item.task_id), summary);
-  return row;
-}
-
-function renderMasterGaps(items) {
-  const box = $("attention-master-gaps");
-  box.replaceChildren();
-  (items || []).forEach((item) => box.appendChild(masterGapRow(item)));
-}
-
 function renderAttention(data) {
   chimeNewAttention(data);
   renderApprovals(data.approvals);
-  renderMasterGaps(data.master_gaps);
   renderClarifications(data.clarifications);
 }
 

@@ -508,21 +508,6 @@
 (defn approvals [root]
   (mapv #(approval-entry root %) (pending-files root)))
 
-;; Rows handoffd leaves when a terminal non-forwarding handoff tried to
-;; complete a card whose commit never reached master: key, name, commit, ts.
-(defn master-gaps [root]
-  (let [f (fs/path root ".swarmforge" "board" "master_gaps.tsv")]
-    (if (fs/exists? f)
-      (->> (str/split-lines (slurp (str f)))
-           (remove str/blank?)
-           (mapv (fn [line]
-                   (let [[key name commit updated] (str/split line #"\t" -1)]
-                     {:task_id key
-                      :task (or (not-empty name) key)
-                      :commit (or commit "")
-                      :updated_at (or updated "")}))))
-      [])))
-
 (defn listed [dir pred]
   (if (fs/directory? dir)
     (->> (fs/list-dir dir)
@@ -768,7 +753,6 @@
      :lanes (lanes root)
      :tasks (tasks root)
      :approvals (approvals root)
-     :master_gaps (master-gaps root)
      :work_in_flight (work-in-flight root)
      :chat (list-chat root)
      :clarifications (list-clarifications root)}))
@@ -810,11 +794,6 @@
                                  (tagged name (approvals (open-project-root root name)))
                                  (catch Exception _ [])))
                              open))
-     :master_gaps (vec (mapcat (fn [name]
-                                 (try
-                                   (tagged name (master-gaps (open-project-root root name)))
-                                   (catch Exception _ [])))
-                               open))
      :clarifications (vec (mapcat (fn [name]
                                     (try
                                       (tagged name (list-clarifications (open-project-root root name)))
