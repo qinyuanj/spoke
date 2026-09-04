@@ -71,11 +71,40 @@ function M.require_bin(opts)
   return nil, "error: no Lua 5.4 interpreter found (brew install lua@5.4)"
 end
 
+-- The interpreter that started this process, walking arg backward past
+-- option tokens: under `lua -lluacov script.lua` arg[-1] is the -l flag, not
+-- the interpreter. Returns nil when it cannot be determined. Accepts an arg
+-- table for testing; defaults to the global arg.
+local function arg_interpreter(args)
+  args = args or arg
+  if type(args) ~= "table" then
+    return nil
+  end
+  for i = -1, -16, -1 do
+    local token = args[i]
+    if token == nil then
+      break
+    end
+    if token:sub(1, 1) ~= "-" then
+      return token
+    end
+  end
+  return nil
+end
+
+function M.interpreter(args)
+  return arg_interpreter(args)
+end
+
 -- Prefer the current interpreter when it already is 5.4, so subprocesses
--- match the process that dispatched them.
+-- match the process that dispatched them. Skip option tokens: under
+-- `lua -lluacov script.lua` arg[-1] is a flag, not the interpreter.
 function M.current_or_detect(opts)
-  if _VERSION == "Lua 5.4" and arg and arg[-1] then
-    return arg[-1]
+  if _VERSION == "Lua 5.4" then
+    local bin = arg_interpreter()
+    if bin then
+      return bin
+    end
   end
   return M.require_bin(opts)
 end

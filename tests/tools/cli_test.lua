@@ -8,20 +8,11 @@ local lua54 = require("foundation.lua54")
 local shell = require("foundation.shell")
 
 -- The suite can run as `lua tests/run.lua` (arg[-1] is the interpreter) or as
--- `lua -lluacov tests/run.lua` under coverage (arg[-1] is the -l flag). Walk
--- arg backward past option tokens to find the interpreter, so spawned
--- subprocesses reuse the same Lua binary.
+-- `lua -lluacov tests/run.lua` under coverage (arg[-1] is the -l flag); use the
+-- shared arg walk from foundation.lua54 so spawned subprocesses reuse the same
+-- Lua binary in both modes.
 local function suite_lua()
-  for i = -1, -16, -1 do
-    local token = arg[i]
-    if token == nil then
-      break
-    end
-    if token:sub(1, 1) ~= "-" then
-      return token
-    end
-  end
-  return "lua"
+  return lua54.interpreter() or "lua"
 end
 
 local function with_captured_io(fn)
@@ -121,6 +112,14 @@ function TestToolsCli.test_script_unknown_command_exits_two()
 end
 
 TestToolsLua54 = {}
+
+function TestToolsLua54.test_interpreter_skips_option_tokens()
+  lu.assertEquals(lua54.interpreter({ [-2] = "lua", [-1] = "-lluacov", [0] = "tests/run.lua" }), "lua")
+  lu.assertEquals(lua54.interpreter({ [-2] = "lua5.4", [-1] = "-E", [0] = "tests/run.lua" }), "lua5.4")
+  lu.assertEquals(lua54.interpreter({ [-1] = "/opt/homebrew/opt/lua@5.4/bin/lua", [0] = "tests/run.lua" }),
+    "/opt/homebrew/opt/lua@5.4/bin/lua")
+  lu.assertNil(lua54.interpreter({}))
+end
 
 function TestToolsLua54.test_detect_prefers_lua54_bin()
   local bin = lua54.detect({

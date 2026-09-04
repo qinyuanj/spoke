@@ -5,6 +5,7 @@
 -- owns that wiring, so the adapter shells out to it rather than duplicating the
 -- LuaCov setup.
 local COVERAGE_REPORT = "tmp/coverage/luacov.report.out"
+local lua54 = require("foundation.lua54")
 
 local function read_all(path)
   local handle = io.open(path, "rb")
@@ -33,7 +34,7 @@ return {
 
   run = function(suites, opts)
     local lane = suites[1] and suites[1].name or "core"
-    local lua = (arg and arg[-1]) or "lua"
+    local lua = lua54.interpreter() or "lua"
     local quoted_lua = "'" .. tostring(lua):gsub("'", "'\\''") .. "'"
     local quoted_lane = "'" .. tostring(lane):gsub("'", "'\\''") .. "'"
     local ok = os.execute(quoted_lua .. " tools/cli.lua coverage " .. quoted_lane .. " >/dev/null 2>&1")
