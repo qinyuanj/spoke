@@ -10,9 +10,20 @@
 package.path = table.concat({
   "./?.lua",
   "./?/init.lua",
+  "./tools/?.lua",
   "./tests/vendor/?.lua",
   package.path,
 }, ";")
+
+-- The acceptance pipeline (pinned by the json/sha256 properties) ships as a
+-- rock in the tool tree; put that tree on package.path when it exists so the
+-- whole property lane still starts without the analysis tools installed.
+local ok_tree, assigns = pcall(function()
+  return require("foundation.tool_path").env_assigns()
+end)
+if ok_tree and type(assigns) == "table" then
+  package.path = table.concat({ assigns.LUA_PATH, package.path }, ";")
+end
 
 local files = {}
 local pipe = io.popen("find tests/property -name '*_property.lua' 2>/dev/null")

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# APS acceptance entrypoint generator for spoke-lua.
+# acceptance4lua-backed APS acceptance entrypoint generator for spoke-lua.
 #
-#   ./acceptance-entrypoint-generator <json-ir> <generated-test-output>
+#   ./acceptance-entrypoint-generator [--steps-module <name>] <json-ir> <generated-test-output>
 #
 # Exit codes: 0 generated, 1 input/output or generation error, 2 usage error.
+# The project's step handlers live under acceptance/, so this wrapper defaults
+# --steps-module to that namespace.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 . ./scripts/pick-lua.sh
 
-exec "$(pick_lua)" acceptance/main.lua generate "$@"
+exec "$(pick_lua)" tools/acceptance_cli/generator.lua --steps-module acceptance.steps "$@"

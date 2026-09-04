@@ -26,26 +26,32 @@ lua tools/cli.lua acceptance reactive_core   # one feature, by file stem
 ```
 
 The pipeline follows the [Acceptance Pipeline
-Specification](https://github.com/unclebob/Acceptance-Pipeline-Specification):
-each `features/*.feature` file is parsed to JSON IR by the APS-supplied
-`gherkin-parser`, `./acceptance-entrypoint-generator` turns that IR into a
-generated entry point under `acceptance/generated/`, and the generated tests run
-against the library through the acceptance runtime and the project step
-handlers.
+Specification](https://github.com/unclebob/Acceptance-Pipeline-Specification)
+through its Lua implementation
+[acceptance4lua](http://lzxsvn:3000/eggy/acceptance4lua), installed as a rock
+into `.toolcache/luarocks` (see `docs/toolchain.md`). `acceptance4lua`
+normalizes Chinese Gherkin keywords (`功能`/`背景`/`假如`/`当`/`那么`/
+`场景大纲`/`场景`/`例子`) before parsing, so feature files under `features/`
+must start with `# language: zh-CN`. Each `features/*.feature` file is parsed to
+JSON IR, `./acceptance-entrypoint-generator` turns that IR into a generated
+entry point under `acceptance/generated/`, and the generated tests run against
+the library through the acceptance4lua runtime and the project step handlers.
 
 | Path | Role |
 | --- | --- |
-| `features/` | Gherkin features |
-| `acceptance/generator.lua` | IR → generated entry point plus metadata |
-| `acceptance/runtime.lua` | scenario expansion and step dispatch |
-| `acceptance/steps.lua` | project step handlers |
+| `features/` | Gherkin features (`# language: zh-CN`) |
+| `acceptance/steps.lua` | project step handlers (`handlers()` keyed by step text) |
 | `acceptance/generated/` | generated tests (regenerated on every run, not committed) |
+| `tools/acceptance_cli/` | host wrappers for the acceptance4lua commands |
+| `./gherkin-parser` | one feature → JSON IR |
+| `./acceptance-entrypoint-generator` | JSON IR → generated entry point |
+| `./gherkin-ir-dry-checker` | advisory duplicate report over a JSON IR |
+| `./gherkin-mutator` | Gherkin example-value mutation |
 
-Step patterns capture placeholder *names* (`the state is set to <new_value>`)
-and read the value for that name from the current example row, so one handler
-covers every example of a step shape. Generated acceptance tests are kept out of
-the unit suite; the acceptance modules themselves are unit-tested under
-`tests/acceptance/`.
+Handlers are keyed by the exact step text with `<placeholders>` intact and
+receive the example row plus the resolved text, so one handler covers every
+example of a step shape. Generated acceptance tests are kept out of the unit
+suite; the step handler module is unit-tested under `tests/acceptance/`.
 
 ### require paths
 

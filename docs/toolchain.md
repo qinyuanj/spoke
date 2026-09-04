@@ -6,7 +6,7 @@ wrapper tasks that stand in for the real tools.
 | Lane | Command | What it does |
 |---|---|---|
 | Unit tests | `lua tools/cli.lua tests [core\|examples]` | LuaUnit suite under `tests/` |
-| Acceptance | `lua tools/cli.lua acceptance [feature]` | `features/*.feature` → APS `gherkin-parser` → generated tests → run |
+| Acceptance | `lua tools/cli.lua acceptance [feature]` | `features/*.feature` → acceptance4lua parser → generated tests → run |
 | Property tests | `lua tools/cli.lua property` | randomized invariants under `tests/property/`, kept out of the normal suite |
 | Coverage | `lua tools/cli.lua coverage [core\|examples]` | LuaCov over `src/` and `acceptance/` |
 | CRAP | `lua tools/cli.lua crap report \| summary` | crap4lua risk scores; re-runs coverage first |
@@ -24,14 +24,21 @@ The analysis tools are Lua rocks installed into a per-worktree tree at
 `LUA_PATH` for coverage/crap/arch-view; override the location with
 `SPOKE_LUA_TOOLS`.
 
-Sources: `mutate4lua`, `crap4lua`, `dry4lua` and `arch-view` from
-`http://lzxsvn:3000/eggy/<name>`, each built at its current upstream HEAD:
+Sources: `acceptance4lua`, `mutate4lua`, `crap4lua`, `dry4lua` and `arch-view`
+from `http://lzxsvn:3000/eggy/<name>`, each built at its current upstream HEAD:
 
 ```sh
 git clone http://lzxsvn:3000/eggy/<name> .toolcache/src/<name>
+cd .toolcache/src/<name>
 luarocks --lua-dir /opt/homebrew/opt/lua@5.4 --lua-version 5.4 \
-  --tree .toolcache/luarocks make .toolcache/src/<name>/<name>-<version>.rockspec
+  --tree .toolcache/luarocks make <name>-<version>.rockspec
 ```
+
+Run `luarocks make` from the rockspec's own directory: the builtin encoder
+copies modules relative to the current working directory, so invoking it from
+the repo root fails on the first nested module. `acceptance4lua` is the
+acceptance pipeline runtime; `lua tools/cli.lua acceptance` requires it and
+reports when it is missing.
 
 `crap4lua` and `arch_view` ship Lua modules only, so the repo carries the thin
 host entrypoints they require: `tools/crap.lua` with `tools/crap4lua.config.lua`,
@@ -43,7 +50,7 @@ with `tools/arch_view.config.json`. The public face is `lua tools/cli.lua`.
 CRAP is `complexity² × (1 − coverage)³ + complexity`, so a score is only
 meaningful with fresh coverage; `lua tools/cli.lua crap report` re-runs the suite
 under LuaCov before scoring. The measured surface is `src/` plus `acceptance/` —
-the library and the pipeline that ships with it. `examples/` is demo code
+the library and the project step handlers. `examples/` is demo code
 verified by `lua tools/cli.lua tests examples`; it is excluded because
 instrumenting its long-running simulation tests costs minutes per run for no
 signal about the library.

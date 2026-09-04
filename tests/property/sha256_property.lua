@@ -1,10 +1,10 @@
--- Property tests for acceptance/sha256.lua (FIPS 180-4 in pure Lua 5.4).
+-- Property tests for acceptance4lua.spec_hash.sha256 (FIPS 180-4 in pure Lua 5.4).
 --
--- The deterministic hex digest is what the acceptance generator bakes into
+-- The deterministic hex digest is what the acceptance4lua generator bakes into
 -- implementation hashes, so shape, determinism, collision-freedom (for short
 -- inputs) and exact FIPS vectors are all pinned here.
 local property = require("tests.property.support.property")
-local sha256 = require("acceptance.sha256")
+local sha256 = require("acceptance4lua.spec_hash")
 
 local gen = property.gen
 local rng_int = gen.integer(1, 1) -- placeholder so forall has a generator
@@ -31,7 +31,7 @@ local KNOWN_ANSWERS = {
 -- The digest of any input is 64 lowercase hex characters.
 property.forall("hexdigest_is_64_lowercase_hex", { gen.string(200) },
   function(input)
-    local digest = sha256.hexdigest(input)
+    local digest = sha256.sha256(input)
     if #digest ~= 64 then
       return string.format("digest length is %d, expected 64", #digest)
     end
@@ -44,13 +44,13 @@ property.forall("hexdigest_is_64_lowercase_hex", { gen.string(200) },
 -- Repeated calls on the same input agree.
 property.forall("hexdigest_is_deterministic", { gen.string(200) },
   function(input)
-    local first = sha256.hexdigest(input)
-    if sha256.hexdigest(input) ~= first then
+    local first = sha256.sha256(input)
+    if sha256.sha256(input) ~= first then
       return "repeated digests differ for the same input"
     end
     -- Interleave unrelated digests to catch state carried between calls.
-    sha256.hexdigest("churn-" .. input)
-    if sha256.hexdigest(input) ~= first then
+    sha256.sha256("churn-" .. input)
+    if sha256.sha256(input) ~= first then
       return "digest changed after hashing other inputs"
     end
     return true
@@ -86,7 +86,7 @@ property.forall("distinct_short_inputs_have_distinct_digests",
   { distinct_short_strings_gen }, function(strings)
     local by_digest = {}
     for _, input in ipairs(strings) do
-      local digest = sha256.hexdigest(input)
+      local digest = sha256.sha256(input)
       if by_digest[digest] then
         return string.format("distinct inputs collided: %q and %q",
           input, by_digest[digest])
@@ -100,7 +100,7 @@ property.forall("distinct_short_inputs_have_distinct_digests",
 property.forall("matches_fips_180_4_known_answer_vectors", { rng_int },
   function()
     for _, vector in ipairs(KNOWN_ANSWERS) do
-      local actual = sha256.hexdigest(vector[1])
+      local actual = sha256.sha256(vector[1])
       if actual ~= vector[2] then
         return string.format("digest mismatch for %q: got %s",
           vector[1], actual)
@@ -113,7 +113,7 @@ property.forall("matches_fips_180_4_known_answer_vectors", { rng_int },
     end
     local binary = table.concat(all_bytes)
     local expected = "40aff2e9d2d8922e47afd4648e6967497158785fbd1da870e7110266bf944880"
-    local actual = sha256.hexdigest(binary)
+    local actual = sha256.sha256(binary)
     if actual ~= expected then
       return "digest mismatch for bytes 0..255: got " .. actual
     end

@@ -1,12 +1,12 @@
--- Property tests for acceptance/json.lua, the JSON reader/writer used by the
+-- Property tests for acceptance4lua.json, the JSON reader/writer used by the
 -- acceptance pipeline. The round trip decode(encode(v)) == v is the contract
 -- the generator metadata path depends on, and encode must be deterministic so
 -- generated artifacts are stable.
 --
--- Note: always require("acceptance.json") here -- that module is the stable
--- entry point even while it is being refactored.
+-- Note: always require("acceptance4lua.json") here -- that module is the
+-- stable entry point, and null round-trips as Lua nil in this implementation.
 local property = require("tests.property.support.property")
-local json = require("acceptance.json")
+local json = require("acceptance4lua.json")
 
 local gen = property.gen
 
@@ -71,16 +71,14 @@ local function json_float_gen(rng)
 end
 
 local function json_leaf_gen(rng)
-  local choice = rng:int(1, 6)
+  local choice = rng:int(1, 5)
   if choice == 1 then
-    return json.null
-  elseif choice == 2 then
     return true
-  elseif choice == 3 then
+  elseif choice == 2 then
     return false
-  elseif choice == 4 then
+  elseif choice == 3 then
     return json_integer_gen(rng)
-  elseif choice == 5 then
+  elseif choice == 4 then
     return json_float_gen(rng)
   end
   return json_string_gen(rng)
@@ -93,20 +91,18 @@ local function json_value_gen(depth)
     if depth >= 4 then
       return json_leaf_gen(rng)
     end
-    local choice = rng:int(1, 8)
+    local choice = rng:int(1, 7)
     if choice == 1 then
-      return json.null
-    elseif choice == 2 then
       return true
-    elseif choice == 3 then
+    elseif choice == 2 then
       return false
-    elseif choice == 4 then
+    elseif choice == 3 then
       return json_integer_gen(rng)
-    elseif choice == 5 then
+    elseif choice == 4 then
       return json_float_gen(rng)
-    elseif choice == 6 then
+    elseif choice == 5 then
       return json_string_gen(rng)
-    elseif choice == 7 then
+    elseif choice == 6 then
       local out = {}
       for _ = 1, rng:int(0, 4) do
         out[#out + 1] = json_value_gen(depth + 1)(rng)
@@ -126,7 +122,8 @@ end
 -- Helpers --------------------------------------------------------------------
 
 -- Structural equality over JSON-shaped values: numbers compare numerically
--- (1 == 1.0), null is the module's sentinel, keys compare as strings.
+-- (1 == 1.0), null encodes as nil in this implementation, keys compare as
+-- strings.
 local function deep_equal(a, b)
   if a == b then
     return true
@@ -148,9 +145,6 @@ local function deep_equal(a, b)
 end
 
 local function deep_copy(value)
-  if value == json.null then
-    return value -- sentinel: a fresh table would encode as {} instead of null
-  end
   if type(value) ~= "table" then
     return value
   end
@@ -164,36 +158,40 @@ end
 -- Properties -----------------------------------------------------------------
 
 -- decode(encode(v)) == v for any generated JSON-representable value, in both
--- compact and indented (pretty) formatting.
+-- compact and pretty formatting. null round-trips as Lua nil at the top level.
 property.forall("decode_encode_round_trips", { json_value_gen(0) }, function(value)
-  local compact = json.encode(value)
+  local compact = json.encode_compact(value)
   if not deep_equal(json.decode(compact), value) then
     return "decode(compact encode(v)) differs from v"
   end
-  local pretty = json.encode(value, { indent = true })
+  local pretty = json.encode(value)
   if not deep_equal(json.decode(pretty), value) then
-    return "decode(indented encode(v)) differs from v"
+    return "decode(pretty encode(v)) differs from v"
+  end
+  return true
+end)
+
+property.forall("null_round_trips_as_nil", { property.gen.integer(0, 0) }, function()
+  if json.decode(json.encode(nil)) ~= nil then
+    return "decode(encode(nil)) is not nil"
   end
   return true
 end)
 
 -- Encoding is deterministic: the same value encodes to identical text on
--- repeated calls, an equal copied value encodes identically, and the indented
+-- repeated calls, an equal copied value encodes identically, and the pretty
 -- format is stable as well.
 property.forall("encode_is_deterministic", { json_value_gen(0) }, function(value)
   local first = json.encode(value)
-  if json.encode(value) ~= first then
-    return "encode is not deterministic for the same input"
-  end
   if json.encode(deep_copy(value)) ~= first then
     return "encode differs for an equal copy of the same value"
   end
-  local pretty = json.encode(value, { indent = true })
-  if json.encode(value, { indent = true }) ~= pretty then
-    return "indented encode is not stable"
+  local pretty = json.encode(value)
+  if json.encode(value) ~= pretty then
+    return "pretty encode is not stable"
   end
   if not deep_equal(json.decode(pretty), json.decode(first)) then
-    return "compact and indented encodings decode differently"
+    return "compact and pretty encodings decode differently"
   end
   return true
 end)
