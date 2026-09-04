@@ -33,7 +33,7 @@ lua5.4 -e 'package.path="./?.lua;./?/init.lua;./tests/vendor/?.lua;"..package.pa
   `game_state.mode == "Playing"`（上游等价物是 `Time.timeScale = 0`）。
 - 波次清场只推进 `wave.number`，不再直接判胜。
 
-`session.lua` 提供无场景重载的 **Restart**：
+`session.lua` 提供无场景重载的 **Restart**（组合根缺省 `GameRoot`，`Session.spawn(config, mode, root_class)` 可换 `GameRootFull`）：
 
 ```
 旧树 tree:dispose()  →  host:reset_scene()  →  用同一 config 新建 GameRoot + SpokeTree

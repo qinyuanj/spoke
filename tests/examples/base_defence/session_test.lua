@@ -137,3 +137,34 @@ function TestSession:test_restart_after_victory_rebuilds_tree()
   lu.assertEquals(session.root.resources[1].remaining:now(), 1)
   lu.assertEquals(self.host.eui.nodes["hud/mode"].text, "Mode: Pregame")
 end
+
+-- root_class 可选：用 GameRootFull（四建筑 + 放置流）重开，同样回到 Pregame 且
+-- 实体/EUI 全部重建；restart 后仍用同一组合根（不退回 GameRoot）。
+function TestSession:test_restart_keeps_custom_root_class()
+  local GameRootFull = require("examples.base_defence.game_root_full")
+  local game_tick = GameTick.new(0.05)
+  local cfg = fixtures.game_config({ core_max_hp = 30, front_reveal_time = 1 })
+  local session = Session.spawn_manual({
+    host = self.host,
+    game_tick = game_tick,
+    game_state = cfg.game_state,
+    wave_director = cfg.wave_director,
+    enemy = cfg.enemy,
+    resources = cfg.resources,
+  }, GameRootFull)
+  self.session = session
+  lu.assertNotNil(session.root.board_interactions, "GameRootFull 组合根生效")
+
+  session:start_game()
+  session.game_state.core.health:damage(1000)
+  session.tree:flush()
+  lu.assertEquals(session.game_state.mode:now(), "GameOver")
+
+  local old_root = session.root
+  session:restart()
+  lu.assertNotIs(session.root, old_root)
+  lu.assertNotNil(session.root.board_interactions, "重开后仍是 GameRootFull")
+  lu.assertEquals(session.game_state.mode:now(), "Pregame")
+  lu.assertEquals(self.host.eui.nodes["hud/mode"].text, "Mode: Pregame")
+  lu.assertEquals(#session.root.resources, #cfg.resources)
+end
