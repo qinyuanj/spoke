@@ -102,4 +102,4 @@ state.Set(v)
 
 4. **坐标系简化程度**：PackedTreeCoords128 可以直接用整数数组+字典序比较替代（性能差一些但实现简单），或者用Lua的位操作模拟packed。
 
-5. **`mutate4lua-manifest` 块**：spoke-lua要跟进这个惯例吗？
+5. **`mutate4lua-manifest` 块**：spoke要跟进这个惯例吗？

@@ -1,6 +1,6 @@
 # 不做 SpokePool 式对象池：忠实行为而非分配策略
 
-上游 Spoke 确有 `SpokePool<T>`，但全上游只有 3 个实例，池的都是 `List<T>` 临时容器（`SpokeRuntime` 的 on_pop 回调列表、`Trigger` 按函数退订的 id 收集表、`SpokeIntrospect` 的子节点遍历表）；Epoch、Handle、坐标等核心对象一个都没池化。池的存在理由是 .NET GC（"Zero GC" 宣传针对 struct + 临时容器），其收益不迁移到 Lua 5.4 增量 GC。蛋仔宿主侧没有已知的内存上限、GC 暂停预算或性能验收标准，`docs/spec.md` §4.5 早已把池定位成"有具体性能需求再做"的可选优化。据此拍板：**spoke-lua 现在不做任何对象池**；"忠实全量移植"忠实的是行为语义，不是分配策略——照搬上游那 3 个池属于 cargo cult。
+上游 Spoke 确有 `SpokePool<T>`，但全上游只有 3 个实例，池的都是 `List<T>` 临时容器（`SpokeRuntime` 的 on_pop 回调列表、`Trigger` 按函数退订的 id 收集表、`SpokeIntrospect` 的子节点遍历表）；Epoch、Handle、坐标等核心对象一个都没池化。池的存在理由是 .NET GC（"Zero GC" 宣传针对 struct + 临时容器），其收益不迁移到 Lua 5.4 增量 GC。蛋仔宿主侧没有已知的内存上限、GC 暂停预算或性能验收标准，`docs/spec.md` §4.5 早已把池定位成"有具体性能需求再做"的可选优化。据此拍板：**spoke 现在不做任何对象池**；"忠实全量移植"忠实的是行为语义，不是分配策略——照搬上游那 3 个池属于 cargo cult。
 
 ## Considered Options
 
@@ -14,4 +14,4 @@
 - 若重访：第一优先级是上述小表/闭包，而非 Epoch/State/Trigger 本体——上游也未池化核心对象，重置成本与引用泄漏风险高。
 - `PackedTreeCoords` 虽在热路径，但 (hi, lo, depth) 组合爆炸，简单池化收益不确定，需实测再定。
 
-来源：wayfinder ticket [#14 决定性能与分配策略：Lua 里是否做 SpokePool 式对象池](http://lzxsvn:3000/qinyuanj/spoke-lua/issues/14)。
+来源：wayfinder ticket [#14 决定性能与分配策略：Lua 里是否做 SpokePool 式对象池](http://lzxsvn:3000/qinyuanj/spoke/issues/14)。

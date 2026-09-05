@@ -1,6 +1,6 @@
 # 库分发：源码仓不附带 examples
 
-spoke-lua 以库的形式通过 git submodule 和部署时物理拷贝接入蛋仔宿主（ADR 0005）。消费方
+spoke 以库的形式通过 git submodule 和部署时物理拷贝接入蛋仔宿主（ADR 0005）。消费方
 只需要 `src/spoke/`，但仓库此前还在 `examples/` 携带 BaseDefence 游戏、宿主 mock 和
 集成示例，并连同 `tests/examples/` 一起进入测试与覆盖率配置。这会让库的源码树包含大量
 与本库公共面无关的玩法、EUI 和宿主适配代码。

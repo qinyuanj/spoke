@@ -42,4 +42,4 @@ SpokeRuntime 就在当前调用栈上同步排空——**没有帧驱动器，�
 - 最佳实践落 `docs/integration-best-practices.md`；spec §7 的宿主接入表述改为 Auto-first。
 - 核心库不变：本次决策全部是 userland 组合姿势，不动 `src/`。
 
-来源：wayfinder ticket [#15 编写蛋仔 EUI / 多人 role 场景的 spoke-lua 集成示例与最佳实践](http://lzxsvn:3000/qinyuanj/spoke-lua/issues/15)。
+来源：wayfinder ticket [#15 编写蛋仔 EUI / 多人 role 场景的 spoke 集成示例与最佳实践](http://lzxsvn:3000/qinyuanj/spoke/issues/15)。

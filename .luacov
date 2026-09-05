@@ -1,4 +1,4 @@
--- LuaCov configuration for spoke-lua.
+-- LuaCov configuration for spoke.
 --
 -- Coverage is measured for the library (src/) and the acceptance pipeline
 -- (acceptance/) only. Tests, vendored LuaUnit and generated acceptance

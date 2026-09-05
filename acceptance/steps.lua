@@ -1,4 +1,4 @@
--- Public acceptance step registry for spoke-lua.
+-- Public acceptance step registry for spoke.
 --
 -- Keep the external seam stable while separating runtime behavior from
 -- repository-distribution behavior. The generated acceptance entrypoints and

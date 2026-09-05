@@ -1,4 +1,4 @@
--- Public facade for spoke-lua: require("src.spoke") returns an aggregate table
+-- Public facade for spoke: require("src.spoke") returns an aggregate table
 -- of the 13 public classes (#2 decision). SpokeRuntime and the utility types
 -- (Heap, PackedTreeCoords, SpokeException, ...) stay internal; deep requires
 -- are not blocked — tests and advanced usage can still reach the modules

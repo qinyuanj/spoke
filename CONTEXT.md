@@ -1,11 +1,11 @@
-# CONTEXT — spoke-lua
+# CONTEXT — spoke
 
 Glossary of the domain language for this project. Implementation details do not belong here.
 
 ## The effort
 
 - **Spoke** — the C# reactive runtime being ported (source: <https://github.com/Adam4lexander/Spoke>; local clone: `/Users/billyq/Dev/UnityProjects/Spoke`). The upstream.
-- **spoke-lua** — this repo: the Lua 5.4 port of Spoke, targeting the 蛋仔 host.
+- **spoke** — this repo: the Lua 5.4 port of Spoke, targeting the 蛋仔 host.
 - **蛋仔宿主 (host)** — the Eggy Party UGC Lua environment: Lua 5.4, single-threaded synchronous execution, host globals `GlobalAPI` / `GameAPI` / `SetTimeOut` / `EditorAPI`, EUI node-tree UI.
 - **monopoly** — sister project (`/Users/billyq/Dev/work/gitea/monopoly`) on the same host; the prior art for Lua foundations (scope, memo, class) and conventions.
 
@@ -19,7 +19,7 @@ Glossary of the domain language for this project. Implementation details do not 
 - **FlushLayer** — SpokeRuntime's priority mechanism for scheduling multiple trees.
 - **Dock** — an Epoch that can dynamically Call/Drop keyed child epochs outside the Init/Tick windows.
 - **LambdaEpoch** — an Epoch declared by composing functions, no subclassing.
-- **Tree coordinates** — an epoch's position in its tree, used to sort execution order within an epoch. Upstream: `PackedTreeCoords128` (128-bit, 16 levels × 256 wide). In spoke-lua: the same 128-bit form simulated as an immutable `{hi, lo, depth}` value object compared with `math.ult` — capacity unchanged (ADR 0001).
+- **Tree coordinates** — an epoch's position in its tree, used to sort execution order within an epoch. Upstream: `PackedTreeCoords128` (128-bit, 16 levels × 256 wide). In spoke: the same 128-bit form simulated as an immutable `{hi, lo, depth}` value object compared with `math.ult` — capacity unchanged (ADR 0001).
 
 ## Reactive layer
 
@@ -33,4 +33,4 @@ Glossary of the domain language for this project. Implementation details do not 
 
 ## Cross-cutting
 
-- **Export / Import** — how an epoch exposes values to (and consumes values from) its ancestors. In spoke-lua the key is a **string** (`s:export("key", val)`), not a type.
+- **Export / Import** — how an epoch exposes values to (and consumes values from) its ancestors. In spoke the key is a **string** (`s:export("key", val)`), not a type.

@@ -1,4 +1,4 @@
--- crap4lua host configuration for spoke-lua.
+-- crap4lua host configuration for spoke.
 --
 -- CRAP = cyclomatic complexity squared x (1 - coverage)^3 + complexity, so the
 -- scores are only meaningful with fresh coverage: the adapter re-runs the
@@ -10,7 +10,7 @@
 -- project_root, source_roots, adapter and report are all resolved relative to
 -- this config file's directory, hence ".." for the repo root.
 return {
-  project_name = "spoke-lua",
+  project_name = "spoke",
   project_root = "..",
   source_roots = { "src", "acceptance" },
   coverage = {

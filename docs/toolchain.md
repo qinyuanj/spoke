@@ -1,6 +1,6 @@
 # Toolchain
 
-The quality lanes for spoke-lua. Each one is an explicit command; there are no
+The quality lanes for spoke. Each one is an explicit command; there are no
 wrapper tasks that stand in for the real tools.
 
 | Lane | Command | What it does |

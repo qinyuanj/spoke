@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# acceptance4lua-backed APS Gherkin mutator for spoke-lua.
+# acceptance4lua-backed APS Gherkin mutator for spoke.
 #
 #   ./gherkin-mutator [options]
 #

@@ -1,6 +1,6 @@
 # 蛋仔宿主接入指南
 
-把 spoke-lua 引入一个蛋仔（Eggy Party）UGC 项目的通用步骤。决策依据见
+把 spoke 引入一个蛋仔（Eggy Party）UGC 项目的通用步骤。决策依据见
 `docs/adr/0005-distribution-submodule-deploy-copy.md`；使用姿势（Auto/Manual 树、
 EUI 场景）见 `docs/integration-best-practices.md`。
 
@@ -19,7 +19,7 @@ EUI 场景）见 `docs/integration-best-practices.md`。
 
 ## 落位约束：固定 `src/spoke/`
 
-spoke-lua 内部所有 `require` 硬编码 `src.spoke.` 前缀（repo 根即模块根），所以库在
+spoke 内部所有 `require` 硬编码 `src.spoke.` 前缀（repo 根即模块根），所以库在
 任何消费方都必须落在其 require 根的 `src/spoke/` 处。消费方自己的 `src/` 与库的
 `src/spoke/` 同树共存，互不冲突。
 
@@ -35,11 +35,11 @@ local State = require("src.spoke.reactive.state")  -- 深 require 也不封
 ### 1. 挂 git submodule
 
 ```sh
-git submodule add http://lzxsvn:3000/qinyuanj/spoke-lua.git vendor/spoke-lua
+git submodule add http://lzxsvn:3000/qinyuanj/spoke.git vendor/spoke
 git submodule update --init
 ```
 
-挂在哪个目录无所谓（`vendor/spoke-lua` 只是惯例）——运行时只认部署树里的
+挂在哪个目录无所谓（`vendor/spoke` 只是惯例）——运行时只认部署树里的
 `src/spoke/`，submodule 目录只是拷贝源。
 
 ### 2. 部署脚本加一步拷贝
@@ -72,7 +72,7 @@ end
 
 -- 先清旧树再镜像，保证删除的文件不残留（等价 deploy.lua 的 reset + 递归拷贝）
 os.execute("rm -rf '" .. target .. "/src/spoke'")
-copy_dir("vendor/spoke-lua/src/spoke", target .. "/src/spoke")
+copy_dir("vendor/spoke/src/spoke", target .. "/src/spoke")
 ```
 
 要点只有两条，与具体脚本写法无关：

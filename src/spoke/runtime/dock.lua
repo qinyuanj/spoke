@@ -6,7 +6,7 @@ local DockSlots = require("src.spoke.runtime.dock_slots")
 -- and detached at any time, outside the Init/Tick builder windows.
 --
 -- NOTE: In upstream C#, Dock keys are any object (the docs use game-entity
--- instances, e.g. dock.Effect(unit, Aura(unit))). spoke-lua deliberately
+-- instances, e.g. dock.Effect(unit, Aura(unit))). spoke deliberately
 -- restricts keys to non-empty strings to match Export/Import key semantics
 -- (spec §3.8). When porting C# code that uses entity instances as keys,
 -- assign each entity a stable string id (e.g. tostring(entity.id)) and use

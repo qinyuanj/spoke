@@ -1,4 +1,4 @@
--- Test runner for spoke-lua. Usage: lua5.4 tests/run.lua [filter] (from the repo
+-- Test runner for spoke. Usage: lua5.4 tests/run.lua [filter] (from the repo
 -- root, normally via `lua tools/cli.lua tests` which locates a Lua 5.4 interpreter).
 --
 -- Optional filter argument:

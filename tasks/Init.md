@@ -1,3 +1,3 @@
 # Init
 
-setup repo from http://lzxsvn:3000/qinyuanj/spoke-lua.git
+setup repo from http://lzxsvn:3000/qinyuanj/spoke.git

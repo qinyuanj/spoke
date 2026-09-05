@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# acceptance4lua-backed APS Gherkin parser for spoke-lua.
+# acceptance4lua-backed APS Gherkin parser for spoke.
 #
 #   ./gherkin-parser <feature-file> <json-output>
 #

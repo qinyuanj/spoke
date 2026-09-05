@@ -3,7 +3,7 @@
 -- The acceptance4lua runtime dispatches by exact step text: handlers() returns
 -- a map from the IR step text (placeholders included) to
 -- function(world, example, step, resolved_text). These tests drive that shape
--- directly against real spoke-lua behavior; the dispatch itself is covered by
+-- directly against real spoke behavior; the dispatch itself is covered by
 -- the acceptance pipeline run (see tools/packages/acceptance/cli.lua).
 
 local lu = require("luaunit")

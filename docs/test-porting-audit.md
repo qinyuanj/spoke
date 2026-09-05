@@ -1,4 +1,4 @@
-# spoke-lua test-porting coverage audit (vs upstream Spoke Tests~)
+# spoke test-porting coverage audit (vs upstream Spoke Tests~)
 
 Suite: `lua tools/cli.lua tests` ran **313 tests, 313 successes, 0 failures, OK, exit 0** (Lua 5.4).
 Upstream: 142 [Test] methods in 17 files (48 ReactiveTests + 94 RuntimeTests). Lua: 313 tests after

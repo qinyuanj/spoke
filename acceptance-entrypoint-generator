@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# acceptance4lua-backed APS acceptance entrypoint generator for spoke-lua.
+# acceptance4lua-backed APS acceptance entrypoint generator for spoke.
 #
 #   ./acceptance-entrypoint-generator [--steps-module <name>] <json-ir> <generated-test-output>
 #

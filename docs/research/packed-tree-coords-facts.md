@@ -1,7 +1,7 @@
 # PackedTreeCoords128 — 上游事实提取(移植实施依据)
 
 **来源**:上游 `/Users/billyq/Dev/UnityProjects/Spoke`(C#),逐行提取自 `Spoke.Runtime/PackedTreeCoords.cs`、`Epoch.cs`、`Ticker.cs`、`Dock.cs`、`SpokeTree.cs`、`SpokeRuntime.cs` 及 `Tests~/RuntimeTests/PackedTreeCoordsTests.cs` / `TickerTests.cs` / `DockTests.cs`。
-**服务的 ticket**:[#12 移植 PackedTreeCoords 值类型与坐标测试](http://lzxsvn:3000/qinyuanj/spoke-lua/issues/12)(设计决议见 #3 与 ADR 0001);#7/#8 的 Epoch/Ticker 接线部分同样以此为准。
+**服务的 ticket**:[#12 移植 PackedTreeCoords 值类型与坐标测试](http://lzxsvn:3000/qinyuanj/spoke/issues/12)(设计决议见 #3 与 ADR 0001);#7/#8 的 Epoch/Ticker 接线部分同样以此为准。
 
 ## A. 位预算与布局(PackedTreeCoords.cs:11-47)
 

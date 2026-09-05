@@ -12,4 +12,4 @@
 - 溢出回退（parent 链逐层比较 `coordIndex`/`tickIndex`)、Invalid 吸收语义、Dock 槽位 >255 且半数死亡时的压缩重排，均随容量不变而**原样移植**；上游 depth-24 / width-300 / dock-churn 行为测试可逐条移植。
 - 坐标生命周期镜像上游：Attach 时生成，Init 结束细化 `tickCursor = coords:extend(tickIndex)`,Ticker 最小堆与 SpokeTree flush 循环以坐标比较消费。
 
-来源：wayfinder ticket [#3 设计 Tree Coordinates 的 Lua 位操作 packed 方案](http://lzxsvn:3000/qinyuanj/spoke-lua/issues/3)。
+来源：wayfinder ticket [#3 设计 Tree Coordinates 的 Lua 位操作 packed 方案](http://lzxsvn:3000/qinyuanj/spoke/issues/3)。

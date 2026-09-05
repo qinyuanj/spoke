@@ -1,4 +1,4 @@
-# spoke-lua Port Specification
+# spoke Port Specification
 
 Status: implementation contract for the `Wayfinder Map: Spoke -> Lua 5.4 full faithful port`.
 
@@ -70,7 +70,7 @@ spoke.EffectBuilder
 logger/error helpers remain available through deep requires for the runtime
 and advanced integrations, but are not part of the facade's stable beginner
 surface. Upstream `SpokePool` and `ReadOnlyList` exist but are **not ported**
-in spoke-lua (see §4.5).
+in spoke (see §4.5).
 
 ### 2.2 Lua values in place of C# types
 
@@ -125,9 +125,9 @@ epoch are ignored.
 The observable fields `name`, `is_detached`, and `fault` are read-only by convention. The
 canonical comparison method is `epoch:compare_to(other)`.
 
-`epoch:detach()` is a public spoke-lua extension: upstream C# exposes detach only through the
+`epoch:detach()` is a public spoke extension: upstream C# exposes detach only through the
 internal `Epoch.Friend` interface (via `SpokeTree.Dispose`, `Dock.Drop`, or parent rollback).
-In spoke-lua it is idempotent (calling on an already-detached or never-attached epoch is a
+In spoke it is idempotent (calling on an already-detached or never-attached epoch is a
 no-op), defers the actual disposal to the end of the current frame when called from inside one
 (`_detach_requested` is resolved when the frame pops), and leaves a stale record in the
 parent's attachment list that the parent's rollback skips (child detach is a no-op by then).
@@ -666,7 +666,7 @@ The following scenarios are normative:
 
 ## 7. Intentional Deviations from Upstream C#
 
-| Area | Upstream | spoke-lua contract | Reason |
+| Area | Upstream | spoke contract | Reason |
 | --- | --- | --- | --- |
 | Types | Generic classes, interfaces, delegates | Duck-typed Lua tables and callbacks | Lua 5.4 has no C# type parameters or overloads |
 | Names | PascalCase methods/properties | PascalCase type tables, snake_case methods | Repository Lua convention; behavior is unchanged |

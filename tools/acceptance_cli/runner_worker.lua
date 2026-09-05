@@ -1,4 +1,4 @@
--- Persistent APS runner-worker adapter for spoke-lua.
+-- Persistent APS runner-worker adapter for spoke.
 --
 -- The acceptance4lua mutator sends one JSON job per line. This module keeps
 -- the protocol translation small and delegates test execution to the
