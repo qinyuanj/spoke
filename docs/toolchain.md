@@ -79,13 +79,16 @@ Findings that were assessed and deliberately left as they are:
   three-line adapters over the shared `call_block_factory`; the only difference
   is which class they mount. Collapsing them into a generated method would hide
   where `memo` and `reaction` are defined.
-- **dry4lua: the three effect-mounting step handlers in `acceptance/steps.lua`.**
-  Each registers a different Gherkin step; the shared shape is the registration
-  itself. Merging them would hide what each step means.
-- **dry4lua: the count-assert step pair in `acceptance/steps.lua`**
-  (`effect_ran_times` vs `memo_computed_times`). Both parse a number from their
-  step text and compare it; the step text, field and labels are the only
-  differences, and each stays next to the step it implements.
+- **dry4lua: the two effect-mounting step handlers `observe_state` and
+  `memo_doubles_state` in `acceptance/steps/reactive.lua`.** They both use the
+  shared `attach_state_effect` helper, but one observes a dynamic state value
+  and the other composes a memo. Merging their blocks would hide the distinct
+  reactive behavior.
+- **dry4lua: the count-assert step pair (`effect_ran_times` /
+  `memo_computed_times`) in `acceptance/steps/reactive.lua`**
+  Both parse a number from their step text and compare it; the step text,
+  field and labels are the only differences, and each stays next to the step
+  it implements.
 - **dry4lua: `ticker.make_tick_block` vs `tree_queue.make_comparator`.** Both
   are closure factories, which is all they have in common — an artifact of
   structural matching, not shared behavior.

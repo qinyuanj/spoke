@@ -1,5 +1,8 @@
 # Auto-first：蛋仔宿主的集成范式
 
+> 本文的 Auto-first 集成范式仍有效；其“示例在仓库 `examples/` 中交付”的后果已由
+> [ADR 0007](0007-library-source-tree-excludes-examples.md) 取代。
+
 上游 C# 实战（`Spoke.Unity` + 全部示例游戏，含完整的 05_BaseDefence）100% 用 Auto 树：
 每个 `SpokeBehaviour` 在 `Awake` 里 spawn 自己的 Auto 树，之后任何事件回调里改了状态，
 SpokeRuntime 就在当前调用栈上同步排空——**没有帧驱动器，没有帧的概念**。Manual 树在
@@ -19,9 +22,9 @@ SpokeRuntime 就在当前调用栈上同步排空——**没有帧驱动器，�
   单例树 + export/import（上游 README："it's normal to have lots of small reactive trees"）。
 - **Dock 捕获姿势：upvalue 闭包**。在挂载窗口内把 `s:dock()` 存进模块级/闭包 upvalue，
   宿主事件在窗口外 `call`/`drop`（上游对应物：EffectBlock 局部变量 + 实体引用 key）。
-- **帧驱动器不进核心库**：核心保持零宿主依赖（#11）；需要的项目从
-  `examples/frame_pacing.lua` 复制 userland 片段（一个 `REPEAT_TIMEOUT` 驱动多棵
-  Manual 树）。
+- **帧驱动器不进核心库**：核心保持零宿主依赖（#11）；需要的项目在消费方自行组合
+  userland 片段（一个 `REPEAT_TIMEOUT` 驱动多棵 Manual 树），历史分支中的
+  `examples/frame_pacing.lua` 不再随库分发（ADR 0007）。
 
 ## Considered Options
 

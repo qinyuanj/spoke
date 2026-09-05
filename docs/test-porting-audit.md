@@ -1,7 +1,8 @@
 # spoke-lua test-porting coverage audit (vs upstream Spoke Tests~)
 
-Suite: ./run-tests.sh ran **484 tests, 484 successes, 0 failures, OK, exit 0** (Lua 5.4, ~11.6s).
-Upstream: 142 [Test] methods in 17 files (48 ReactiveTests + 94 RuntimeTests). Lua: 484 tests (136 reactive + 103 runtime + 5 sanity/init + 240 examples/base_defence).
+Suite: `lua tools/cli.lua tests` ran **313 tests, 313 successes, 0 failures, OK, exit 0** (Lua 5.4).
+Upstream: 142 [Test] methods in 17 files (48 ReactiveTests + 94 RuntimeTests). Lua: 313 tests after
+library-only repository trimming removed the example suites.
 
 ## 1. Coverage table (counts per group)
 
@@ -31,7 +32,7 @@ Totals: **117 full matches, 3 partial, 22 fully unported** (of 142).
 
 HeapTests (1): Stress_RandomInserts_RemoveMinIsSorted (HeapTests.cs:44) - random-insert stress; heap_test.lua only covers deterministic insert/peek/empty-throw paths.
 ReadOnlyListTests (16, ReadOnlyListTests.cs:11-121): .NET versioned read-only list wrapper used by State dedup. Count/indexer, enumeration, null-list (count 0 / empty enum / indexer throws), Contains, ToList (copy + storeIn reuse), versioned equality (same list+version equal; same list diff version not; different lists same contents not; default==default), EqualityComparer, hashcode. No Lua module or test exists - the concept was not ported (Lua State dedups by value equality).
-SpokePoolTests (3, SpokePoolTests.cs:10-34): generic object pool - Get returns new when empty; Return then Get returns same instance; Return invokes reset action and clears contents. No Lua equivalent (tests/examples/base_defence/pool_test.lua is a game-level entity pool, unrelated).
+SpokePoolTests (3, SpokePoolTests.cs:10-34): generic object pool - Get returns new when empty; Return then Get returns same instance; Return invokes reset action and clears contents. No Lua equivalent in the trimmed library; the game-level entity pool tests were removed with the examples.
 SpokeHandleTests (2): Equals_AndHashCode_AreConsistent + Equals_DifferentId_AreNotEqual (SpokeHandleTests.cs:24,34) - same-id handles equal with equal hashcode; different-id unequal. Lua SpokeHandle (src/spoke/runtime/spoke_handle.lua) has no __eq metamethod.
 
 ## 3. Partial coverage (3)
@@ -58,7 +59,6 @@ No count-instead-of-order weakening exists anywhere: all ordered-log asserts use
 
 - reactive: computation_test.lua white-box DependencyTracker slot tests (first-read subscribes, slot swap, stale-slot suppression, duplicate reads take 2 slots, dispose drops subs); effect_builder_test.lua full DSL surface plus service/default logger paths and protected log emission (#35/#45); signal-effect lifecycle (mirror, reset-to-nil drops subscription, selector-flip unsubscribes - stronger than upstream); memo named/static-trigger/subscribe constructors; phase spawn-when-gate-true + dynamic-deps-removed-while-unmounted; reaction dynamic-deps-after-first-fire + cleanup ordering; state constructor forms, custom equals, dispatch-set semantics, re-entrant set queuing; trigger tombstone compaction and batched-mutation observation (#38).
 - runtime: lambda_epoch_test.lua (no upstream test file exists for LambdaEpoch); spoke_introspect_test.lua (#45: numbered frame lines, headers, frame-index labels, fault suffix, 50-node truncation); epoch extras (sealed builders, detach deferral during init/tick, coordinate generation + depth/width fallback, exported-nil vs missing, extension ctor name); coords extras (constants match upstream bit budget, value-semantic extend, unsigned high-bit compare); tree extras (auto-fault recording, frame snapshot structure, 1001-epoch flush, drive-mode separation); ticker extras (on_tick sealed after bootstrap, builder sealed during child init); SpokeRuntime eager-scheduling mutation guard (#46).
-- examples/base_defence (240 tests): the entire game-example integration suite (collision, power grid, turret/repair/radar, wave director, economy, e2e campaigns) - no upstream counterpart (upstream has no game tests).
 - sanity_test.lua (2) and init_test.lua (3 facade-surface tests).
 
 ## 6. spec.md section 8 minimum groups - verdict
@@ -71,3 +71,4 @@ The two §8 gaps flagged in #32 are closed: #38 covers batched notifications and
 - No tests/runtime/read_only_list_test.lua, spoke_pool_test.lua, or fault_test.lua (fault coverage is scattered across epoch_test.lua + spoke_tree_test.lua and is complete).
 - spawn_eager is fully covered: all four upstream eager-related SpokeRuntimeTests are ported to spoke_runtime_test.lua, including the mutation verification that changing `spawn_eager` flush layer from -1 to 0 makes the eager tests fail.
 - spoke_runtime_test.lua and spoke_introspect_test.lua now exist (added by #39/#46 and #45 respectively).
+- `examples/` and `tests/examples/` are deliberately absent from the library distribution (ADR 0007).

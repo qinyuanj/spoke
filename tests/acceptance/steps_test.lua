@@ -15,11 +15,10 @@ local function resolve(text, example)
   end))
 end
 
--- Runs the given step texts against one fresh world, exactly the way the
+-- Runs the given step texts against one world, exactly the way the
 -- acceptance4lua runtime would, and returns the world.
-local function run(step_texts, example)
+local function run_with_world(world, step_texts, example)
   local handlers = steps.handlers()
-  local world = {}
   example = example or {}
   for _, text in ipairs(step_texts) do
     local handler = handlers[text]
@@ -27,6 +26,11 @@ local function run(step_texts, example)
     handler(world, example, { text = text }, resolve(text, example))
   end
   return world
+end
+
+-- Runs the given step texts against one fresh world.
+local function run(step_texts, example)
+  return run_with_world({}, step_texts, example)
 end
 
 TestAcceptanceStepsProtocol = {}
@@ -53,6 +57,7 @@ function TestAcceptanceStepsProtocol.test_all_feature_step_texts_have_handlers()
     "every mount has a matching cleanup",
     "the repository is distributed as a library",
     "the path <removed_path> does not exist",
+    "the removed path is <expected_removed_path>",
     "the library facade is loaded",
     "src.spoke is loaded",
   }
@@ -127,6 +132,69 @@ function TestAcceptanceStepsBehavior.test_missing_state_precondition_fails()
   end)
 end
 
+function TestAcceptanceStepsBehavior.test_missing_tree_precondition_fails()
+  lu.assertErrorMsgContains("no spoke tree has been created yet", function()
+    run({
+      "a state named <state_name> holding <initial_value>",
+      "an effect that observes the state",
+    }, {
+      state_name = "counter",
+      initial_value = "1",
+    })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_state_holding_zero_uses_the_expected_state()
+  local world = run({ "a state holding zero" })
+  lu.assertEquals(world.state.name, "counter")
+  lu.assertEquals(world.state:now(), 0)
+end
+
+function TestAcceptanceStepsBehavior.test_state_step_rejects_a_missing_name_or_value()
+  lu.assertErrorMsgContains("cannot parse state step from:", function()
+    run({
+      "a state named <state_name> holding <initial_value>",
+    }, {
+      state_name = "",
+      initial_value = "1",
+    })
+  end)
+  lu.assertErrorMsgContains("cannot parse state step from:", function()
+    run({
+      "a state named <state_name> holding <initial_value>",
+    }, {
+      state_name = "counter",
+      initial_value = "",
+    })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_wrong_state_name_fails_with_a_diagnostic()
+  lu.assertErrorMsgContains("expected state name expected but saw counter", function()
+    run({
+      "a spoke tree",
+      "a state named counter holding <initial_value>",
+      "the state is named <expected_state_name>",
+    }, {
+      initial_value = "1",
+      expected_state_name = "expected",
+    })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_wrong_initial_state_fails_with_a_diagnostic()
+  lu.assertErrorMsgContains("expected initial state value 2 but saw 1", function()
+    run({
+      "a spoke tree",
+      "a state named counter holding <initial_value>",
+      "the state initially holds <expected_initial_value>",
+    }, {
+      initial_value = "1",
+      expected_initial_value = "2",
+    })
+  end)
+end
+
 function TestAcceptanceStepsBehavior.test_memo_recomputes_only_when_dependency_changes()
   local steps_list = {
     "a spoke tree",
@@ -183,6 +251,87 @@ function TestAcceptanceStepsBehavior.test_disposing_the_tree_cleans_up_its_effec
   })
 end
 
+function TestAcceptanceStepsBehavior.test_count_steps_require_an_explicit_run_or_computation()
+  run({ "the effect has run <expected_runs> times" }, { expected_runs = "0" })
+  run({ "the memo has computed <expected_computes> times" }, { expected_computes = "0" })
+end
+
+function TestAcceptanceStepsBehavior.test_wrong_last_observed_value_fails_with_a_diagnostic()
+  lu.assertErrorMsgContains("expected last observed 2 but saw 1", function()
+    run({
+      "a spoke tree",
+      "a state named counter holding <initial_value>",
+      "an effect that observes the state",
+      "the effect last observed <expected_value>",
+    }, {
+      initial_value = "1",
+      expected_value = "2",
+    })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_memo_value_requires_a_memo()
+  lu.assertErrorMsgContains("no memo has been created yet", function()
+    run({
+      "a spoke tree",
+      "the memo value is <expected_memo>",
+    }, { expected_memo = "1" })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_wrong_memo_value_fails_with_a_diagnostic()
+  lu.assertErrorMsgContains("expected memo value 3 but saw 2", function()
+    run({
+      "a spoke tree",
+      "a state named counter holding <initial_value>",
+      "a memo that doubles the state",
+      "the memo value is <expected_memo>",
+    }, {
+      initial_value = "1",
+      expected_memo = "3",
+    })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_wrong_memo_computation_count_fails_with_a_diagnostic()
+  lu.assertErrorMsgContains("memo computations", function()
+    run({
+      "a spoke tree",
+      "a state named counter holding <initial_value>",
+      "a memo that doubles the state",
+      "the memo has computed <expected_computes> times",
+    }, {
+      initial_value = "1",
+      expected_computes = "3",
+    })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_wrong_effect_log_fails_with_a_diagnostic()
+  lu.assertErrorMsgContains("expected effect log", function()
+    run({
+      "a spoke tree",
+      "a state holding zero",
+      "an effect that logs mount and cleanup",
+      "the effect log is <expected_log>",
+    }, { expected_log = "wrong" })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_cleanup_validation_requires_a_mount()
+  lu.assertErrorMsgContains("the effect never mounted", function()
+    run_with_world({}, { "every mount has a matching cleanup" })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_cleanup_validation_reports_unmatched_cleanup()
+  lu.assertErrorMsgContentEquals("1 mounts but 2 cleanups: mount:0,cleanup:0,cleanup:1", function()
+    run_with_world({
+      log = { "mount:0", "cleanup:0", "cleanup:1" },
+    }, { "every mount has a matching cleanup" })
+  end)
+end
+
 function TestAcceptanceStepsBehavior.test_both_state_step_shapes_register_a_handler()
   local shapes = {
     { text = "a state named <state_name> holding <initial_value>", example = { state_name = "counter", initial_value = "1" } },
@@ -197,9 +346,48 @@ end
 function TestAcceptanceStepsBehavior.test_path_absence_step_accepts_missing_and_rejects_existing()
   -- Steps resolve paths from the repository root, which is the working
   -- directory of both the unit suite and the acceptance runner.
-  run({ "the path <removed_path> does not exist" }, { removed_path = "__no_such_path_xyz__" })
+  run({
+    "the repository is distributed as a library",
+    "the path <removed_path> does not exist",
+    "the removed path is <expected_removed_path>",
+  }, {
+    removed_path = "__no_such_path_xyz__",
+    expected_removed_path = "__no_such_path_xyz__",
+  })
   lu.assertErrorMsgContains("expected the path src to not exist", function()
-    run({ "the path <removed_path> does not exist" }, { removed_path = "src" })
+    run({
+      "the repository is distributed as a library",
+      "the path <removed_path> does not exist",
+      "the removed path is <expected_removed_path>",
+    }, {
+      removed_path = "src",
+      expected_removed_path = "src",
+    })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_path_absence_step_requires_library_mode()
+  lu.assertErrorMsgContains("the repository is not in library mode", function()
+    run({
+      "the path <removed_path> does not exist",
+      "the removed path is <expected_removed_path>",
+    }, {
+      removed_path = "__no_such_path_xyz__",
+      expected_removed_path = "__no_such_path_xyz__",
+    })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_removed_path_must_match_the_expected_example()
+  lu.assertErrorMsgContains("expected removed path other but saw examples", function()
+    run({
+      "the repository is distributed as a library",
+      "the path <removed_path> does not exist",
+      "the removed path is <expected_removed_path>",
+    }, {
+      removed_path = "examples",
+      expected_removed_path = "other",
+    })
   end)
 end
 

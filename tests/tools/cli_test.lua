@@ -41,6 +41,7 @@ TestToolsCli = {}
 function TestToolsCli.test_usage_lists_every_closed_command()
   local text = cli.usage()
   lu.assertStrContains(text, "lua tools/cli.lua <command>")
+  lu.assertStrContains(text, "LuaUnit suite under tests/ (core)")
   for _, entry in ipairs(cli.commands) do
     lu.assertStrContains(text, entry.name)
   end
@@ -117,6 +118,9 @@ function TestToolsCli.test_tests_and_coverage_usage_no_longer_advertise_examples
   for _, pkg in ipairs({ "packages.tests.cli", "packages.coverage.cli" }) do
     local ok, cli = pcall(require, pkg)
     lu.assertTrue(ok, tostring(cli))
+    lu.assertStrContains(cli.usage(), pkg == "packages.tests.cli"
+      and "Usage: lua tools/cli.lua tests [core]"
+      or "Usage: lua tools/cli.lua coverage [core]")
     lu.assertNotStrContains(cli.usage(), "examples", false, pkg)
   end
 end

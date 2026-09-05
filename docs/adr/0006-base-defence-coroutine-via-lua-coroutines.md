@@ -1,5 +1,8 @@
 # 05_BaseDefence 移植：s.Coroutine 用 Lua 原生 coroutine 忠实移植
 
+> 本文的 coroutine 方案仍适用于消费方示例；因为 [ADR 0007](0007-library-source-tree-excludes-examples.md)
+> 移除了本仓库的 `examples/`，该扩展不再随 spoke-lua 分发。
+
 05_BaseDefence 的 `s.Coroutine` 不是 Spoke 库的一部分，而是示例自带的 42 行 `EffectBuilder` 扩展（`SpokeExtensions.cs`）：把 Unity 协程挂在宿主 `SpokeBehaviour` 上，effect 卸载时 `StopCoroutine`。全示例 20+ 处使用，yield 模式只有两种——`yield return null`（每帧循环）与 `WaitForSeconds`（定时延迟）。移植决定为**示例本地写 `s:coroutine()` 扩展，用 Lua 原生 coroutine + 轻量 yield 协议**（`yield()` 等一 game tick、`wait_seconds(n)` 定时），effect 卸载经 `on_cleanup` 停止。蛋仔宿主的"无 coroutine 主流程"只约束宿主如何驱动 Lua，不禁止库/示例内部用 Lua coroutine 做协作式状态机。推进节拍：headless 验证由 host-mock 的 ticker 驱动；真机由宿主帧回调驱动（FS 宿主 = `EVENT.REPEAT_TIMEOUT` frame_pacing 模式（#15，驱动器不进核心库）；SE 宿主 = `RunService.Heartbeat` 固定步长积累；生产树形态按 ADR 0004 为 Auto）。
 
 ## Considered Options

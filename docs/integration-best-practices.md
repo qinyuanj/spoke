@@ -2,6 +2,9 @@
 
 范式决策见 `docs/adr/0004-auto-first-integration-paradigm.md`。
 
+本仓库作为库不再附带可运行 `examples/`；集成姿势仍按本文使用，消费方项目可以保留自己的
+演示代码或从历史分支恢复示例实现（ADR 0007）。
+
 ## 范式
 
 - **默认 Auto 树**（`SpokeTree.spawn`）：宿主事件回调里改状态，SpokeRuntime 同步排空，
