@@ -9,7 +9,7 @@ local M = {}
 
 function M.usage()
   return table.concat({
-    "Usage: lua tools/cli.lua coverage [core|examples]",
+    "Usage: lua tools/cli.lua coverage [core]",
     "",
     "Run the suite under LuaCov and write tmp/coverage/luacov.report.out.",
     "crap4lua consumes that report, so this runs before `lua tools/cli.lua crap`.",

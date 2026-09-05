@@ -5,13 +5,13 @@ wrapper tasks that stand in for the real tools.
 
 | Lane | Command | What it does |
 |---|---|---|
-| Unit tests | `lua tools/cli.lua tests [core\|examples]` | LuaUnit suite under `tests/` |
+| Unit tests | `lua tools/cli.lua tests [core]` | LuaUnit suite under `tests/` |
 | Acceptance | `lua tools/cli.lua acceptance [feature]` | `features/*.feature` → acceptance4lua parser → generated tests → run |
 | Acceptance mutation | `./gherkin-mutator --feature <feature> --steps-module acceptance.steps --runner-worker ./acceptance-runner-worker --level soft` | APS example-value mutation against generated tests |
 | Property tests | `lua tools/cli.lua property` | randomized invariants under `tests/property/`, kept out of the normal suite |
-| Coverage | `lua tools/cli.lua coverage [core\|examples]` | LuaCov over `src/` and `acceptance/` |
+| Coverage | `lua tools/cli.lua coverage [core]` | LuaCov over `src/` and `acceptance/` |
 | CRAP | `lua tools/cli.lua crap report \| summary` | crap4lua risk scores; re-runs coverage first |
-| Duplication | dry4lua over `src acceptance` and `examples` | structural duplicate detection |
+| Duplication | dry4lua over `src acceptance` | structural duplicate detection |
 | Mutation sites | mutate4lua `--scan` per file | counts mutation sites without running mutation tests |
 | Architecture | `lua tools/cli.lua arch-view check` | arch_view dependency gate; `scan`/`viewer` are diagnostics |
 
@@ -57,10 +57,8 @@ mutations.
 CRAP is `complexity² × (1 − coverage)³ + complexity`, so a score is only
 meaningful with fresh coverage; `lua tools/cli.lua crap report` re-runs the suite
 under LuaCov before scoring. The measured surface is `src/` plus `acceptance/` —
-the library and the project step handlers. `examples/` is demo code
-verified by `lua tools/cli.lua tests examples`; it is excluded because
-instrumenting its long-running simulation tests costs minutes per run for no
-signal about the library.
+the library and the project step handlers. Tests and generated acceptance
+entrypoints stay out of the report.
 
 Coverage goals per tier live in `tools/crap4lua.tiers.lua` and are enforced by
 `lua tools/cli.lua crap summary --tier-config tools/crap4lua.tiers.lua --gate`.

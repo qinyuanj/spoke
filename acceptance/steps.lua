@@ -45,6 +45,12 @@ local function number_from(text, pattern, label)
   return tonumber(value)
 end
 
+-- os.rename(path, path) is a no-op that reports existence for both files and
+-- directories; io.open alone would misreport directories as absent.
+local function path_exists(path)
+  return os.rename(path, path) ~= nil
+end
+
 local function register()
   local state_named_holding = function(world, _, _, resolved_text)
     local name, value = resolved_text:match("^a state named (%S+) holding (%S+)$")
@@ -160,6 +166,25 @@ local function register()
       string.format("%d mounts but %d cleanups: %s", mounts, cleanups, table.concat(world.log or {}, ",")))
   end
 
+  local repository_is_a_library = function(world)
+    world.repository = "library"
+  end
+
+  local path_does_not_exist = function(world, _, _, resolved_text)
+    local removed = resolved_text:match("^the path (%S+) does not exist$")
+    assert(removed ~= nil, "cannot parse path step from: " .. resolved_text)
+    assert(not path_exists(removed),
+      string.format("expected the path %s to not exist", removed))
+  end
+
+  local load_library_facade = function(world)
+    world.facade = require("src.spoke")
+  end
+
+  local src_spoke_loaded = function(world)
+    assert(world.facade ~= nil, "the library facade has not been loaded")
+  end
+
   return {
     ["a spoke tree"] = function(world)
       world.tree = SpokeTree.spawn(LambdaEpoch.new(function(s)
@@ -183,6 +208,10 @@ local function register()
     ["the memo has computed <expected_computes> times"] = memo_computed_times,
     ["the effect log is <expected_log>"] = effect_log_is,
     ["every mount has a matching cleanup"] = every_mount_has_cleanup,
+    ["the repository is distributed as a library"] = repository_is_a_library,
+    ["the path <removed_path> does not exist"] = path_does_not_exist,
+    ["the library facade is loaded"] = load_library_facade,
+    ["src.spoke is loaded"] = src_spoke_loaded,
   }
 end
 

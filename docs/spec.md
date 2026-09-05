@@ -696,8 +696,7 @@ tree:flush()  -- Manual trees need one initial flush to finish mounting
 tree:flush()
 ```
 
-See `examples/` (runnable locally via `./examples/run.sh`) and
-`docs/integration-best-practices.md` for the full patterns. The core must not register
+See `docs/integration-best-practices.md` for the full patterns. The core must not register
 `EVENT.REPEAT_TIMEOUT`, call `SetTimeOut`, or read host globals.
 
 ## 8. Acceptance and Test Mapping

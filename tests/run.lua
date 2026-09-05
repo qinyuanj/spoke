@@ -4,7 +4,6 @@
 -- Optional filter argument:
 --   (none)      run all tests under tests/
 --   core        run only tests/{runtime,reactive,acceptance,tools,init_test,sanity_test}
---   examples    run only tests/examples/
 --
 -- package.path strategy (local toolchain only — the 蛋仔 host sandbox removes
 -- the package library; there the library is physically placed at src/spoke/
@@ -23,7 +22,7 @@ package.path = table.concat({
 
 -- Consume our own filter argument before luaunit sees it.
 local filter = nil
-if arg and #arg >= 1 and (arg[1] == "core" or arg[1] == "examples") then
+if arg and #arg >= 1 and arg[1] == "core" then
   filter = table.remove(arg, 1)
 end
 
@@ -37,11 +36,6 @@ for line in pipe:lines() do
     if line:match("^tests/reactive/") or line:match("^tests/runtime/")
        or line:match("^tests/acceptance/") or line:match("^tests/tools/")
        or line == "tests/init_test.lua" or line == "tests/sanity_test.lua" then
-      files[#files + 1] = line
-    end
-  elseif filter == "examples" then
-    -- Only tests/examples/.
-    if line:match("^tests/examples/") then
       files[#files + 1] = line
     end
   else

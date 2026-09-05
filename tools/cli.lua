@@ -14,7 +14,7 @@
 local REQUIRED_AS = ...
 
 local commands = {
-  { name = "tests",      pkg = "tests",      summary = "LuaUnit suite under tests/ (core|examples)" },
+  { name = "tests",      pkg = "tests",      summary = "LuaUnit suite under tests/ (core)" },
   { name = "acceptance", pkg = "acceptance", summary = "features/*.feature -> gherkin-parser -> generated tests -> run" },
   { name = "property",   pkg = "property",   summary = "randomized invariants under tests/property/" },
   { name = "coverage",   pkg = "coverage",   summary = "LuaCov over src/ and acceptance/" },

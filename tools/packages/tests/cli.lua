@@ -6,12 +6,11 @@ local M = {}
 
 function M.usage()
   return table.concat({
-    "Usage: lua tools/cli.lua tests [core|examples]",
+    "Usage: lua tools/cli.lua tests [core]",
     "",
     "LuaUnit suite under tests/. Optional filter:",
-    "  (none)     all tests (core + examples)",
+    "  (none)     all tests",
     "  core       tests/{runtime,reactive,acceptance,tools} plus init/sanity",
-    "  examples   tests/examples/ only",
     "",
   }, "\n") .. "\n"
 end

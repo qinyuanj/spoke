@@ -1,15 +1,13 @@
 # 蛋仔宿主集成最佳实践
 
-配套可跑示例在 `examples/`（`./examples/run.sh` 一键运行）；范式决策见
-`docs/adr/0004-auto-first-integration-paradigm.md`。
+范式决策见 `docs/adr/0004-auto-first-integration-paradigm.md`。
 
 ## 范式
 
 - **默认 Auto 树**（`SpokeTree.spawn`）：宿主事件回调里改状态，SpokeRuntime 同步排空，
   EUI 写在回调返回前完成。与上游 C# 实战一致。
 - **Manual 树只用于三个保留场景**：高频写入合并（拖拽/进度动画——一帧内多次写同一
-  状态只渲染一次）、大计算分帧（`tree:tick()` 逐步推进）、调试单步。用法见
-  `examples/frame_pacing.lua` 的可复制帧驱动器片段。
+  状态只渲染一次）、大计算分帧（`tree:tick()` 逐步推进）、调试单步。
 
 ## 树的组织
 
@@ -25,10 +23,10 @@
   `dock:call(id, epoch)` / `dock:drop(id)`。builder 本身在窗口外是密封的，Dock 不是。
 - **结构事件 vs 值变化**：join/leave 这类结构变化不改变任何 State 的值，动态依赖不会
   触发重跑——结构变化走静态 `Trigger`（`s:effect(block, { roster_changed })`），值变化
-  走 `s:d(signal)`。见 `examples/multiplayer_room.lua`。
+  走 `s:d(signal)`。
 - **一次事件写多个状态**：用 `SpokeRuntime.batch(fn)`（深 require
   `src.spoke.runtime.spoke_runtime`）合并成一次 flush，避免同时依赖多个状态的 effect
-  被重跑多次。这是 monopoly `visual_hold` 攒批需求的对应物。见 `examples/eui_hud.lua`。
+  被重跑多次。这是 monopoly `visual_hold` 攒批需求的对应物。
 
 ## 生命周期
 

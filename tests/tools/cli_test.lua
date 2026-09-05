@@ -111,6 +111,16 @@ function TestToolsCli.test_script_unknown_command_exits_two()
   lu.assertStrContains(out, "unknown command: not-a-command")
 end
 
+function TestToolsCli.test_tests_and_coverage_usage_no_longer_advertise_examples()
+  -- The repository is distributed as a library: examples/ and tests/examples/
+  -- are not part of the shipped tree, so the lanes must not advertise them.
+  for _, pkg in ipairs({ "packages.tests.cli", "packages.coverage.cli" }) do
+    local ok, cli = pcall(require, pkg)
+    lu.assertTrue(ok, tostring(cli))
+    lu.assertNotStrContains(cli.usage(), "examples", false, pkg)
+  end
+end
+
 TestToolsLua54 = {}
 
 function TestToolsLua54.test_interpreter_skips_option_tokens()

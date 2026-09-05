@@ -74,9 +74,3 @@ Library modules resolve repo-root-relative (`require("src.spoke.runtime.epoch")`
 → `./src/spoke/runtime/epoch.lua`). In the 蛋仔 host, the library must be
 physically placed at `src/spoke/` under the consumer's script root (the host
 sandbox has no `package.path`) — see `docs/eggy-host-integration-guide.md`.
-
-## Host integration examples
-
-`./examples/run.sh` runs the Eggy host integration examples locally (a mock host
-harness makes them work without the real host). See `examples/README.md`,
-`docs/integration-best-practices.md`, and `docs/adr/0004-auto-first-integration-paradigm.md`.

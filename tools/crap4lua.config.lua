@@ -5,7 +5,7 @@
 -- suite under LuaCov on every collect.
 --
 -- Analyzed surface is the library (src/) plus the acceptance pipeline
--- (acceptance/), matching .luacov. Tests, examples and generated acceptance
+-- (acceptance/), matching .luacov. Tests and generated acceptance
 -- entrypoints are excluded.
 -- project_root, source_roots, adapter and report are all resolved relative to
 -- this config file's directory, hence ".." for the repo root.

@@ -51,6 +51,10 @@ function TestAcceptanceStepsProtocol.test_all_feature_step_texts_have_handlers()
     "the memo has computed <expected_computes> times",
     "the effect log is <expected_log>",
     "every mount has a matching cleanup",
+    "the repository is distributed as a library",
+    "the path <removed_path> does not exist",
+    "the library facade is loaded",
+    "src.spoke is loaded",
   }
   for _, text in ipairs(feature_steps) do
     lu.assertNotNil(handlers[text], "no handler registered for step: " .. text)
@@ -188,4 +192,27 @@ function TestAcceptanceStepsBehavior.test_both_state_step_shapes_register_a_hand
     local world = run({ "a spoke tree", shape.text }, shape.example)
     lu.assertEquals(world.state:now(), 1)
   end
+end
+
+function TestAcceptanceStepsBehavior.test_path_absence_step_accepts_missing_and_rejects_existing()
+  -- Steps resolve paths from the repository root, which is the working
+  -- directory of both the unit suite and the acceptance runner.
+  run({ "the path <removed_path> does not exist" }, { removed_path = "__no_such_path_xyz__" })
+  lu.assertErrorMsgContains("expected the path src to not exist", function()
+    run({ "the path <removed_path> does not exist" }, { removed_path = "src" })
+  end)
+end
+
+function TestAcceptanceStepsBehavior.test_facade_load_steps_expose_src_spoke()
+  local world = run({
+    "the library facade is loaded",
+    "src.spoke is loaded",
+  })
+  lu.assertIs(world.facade, require("src.spoke"))
+end
+
+function TestAcceptanceStepsBehavior.test_src_spoke_step_fails_without_the_facade_load_step()
+  lu.assertErrorMsgContains("the library facade has not been loaded", function()
+    run({ "src.spoke is loaded" })
+  end)
 end
