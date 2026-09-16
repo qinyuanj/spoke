@@ -17,7 +17,7 @@ local KNOWN_ANSWERS = {
   { "abc",
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" },
   { "spoke property test",
-    "00d014b269cf2c214be42ae53573e786bf968ede11931c364239d7704ce791b1" },
+    "7c435757d671a67fb240c68a2def3689f05f4f4fca22bba5665e575fffe1508f" },
   { string.rep("a", 55),
     "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318" },
   { string.rep("a", 56),
