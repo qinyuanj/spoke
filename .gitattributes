@@ -1,0 +1,6 @@
+# Windows-native checkouts: one line-ending policy, no per-machine conversion.
+# Text files are LF in the repository AND in the working tree, so a byte-for-byte
+# deploy copy ships what the tests ran against. Batch files must stay CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
