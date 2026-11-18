@@ -1,19 +1,16 @@
-# Runtime 开发参考
+# 运行时语义
 
-权威契约：`docs/spec.md` §3、§4、§6。术语见 `CONTEXT.md`；坐标、Auto 模式与分配策略分别见 ADR 0001、0002、0003。
+验收契约是 spoke 仓库的 `docs/spec.md` §3、§4、§6；术语见 `CONTEXT.md`，坐标、Auto 模式与分配策略的决策背景见 ADR 0001、0002、0003。
 
-## 模块地图
+## 公共面与深度 require
 
-| 范围 | 源码 | 镜像测试 |
-| --- | --- | --- |
-| Epoch 与 attachment | `runtime/epoch*.lua`、`lambda_epoch.lua` | `tests/runtime/epoch_spec.lua`、`lambda_epoch_spec.lua` |
-| 执行网关与根树 | `ticker.lua`、`spoke_tree*.lua`、`tree_queue.lua` | `ticker_spec.lua`、`spoke_tree_spec.lua` |
-| 跨树调度 | `spoke_runtime.lua`、`runtime_frames.lua` | `spoke_runtime_spec.lua` |
-| 动态 keyed 子树 | `dock.lua`、`dock_slots.lua` | `dock_spec.lua` |
-| 顺序 | `packed_tree_coords.lua`、`ordering.lua`、`heap.lua` | 对应 `*_spec.lua` |
-| 故障与诊断 | `spoke_exception.lua`、`spoke_error.lua`、`spoke_introspect.lua`、`introspect_*.lua` | 对应 specs |
+`require("common.packages.spoke.api")` 返回 13 个类：Epoch、Ticker、SpokeTree、Dock、LambdaEpoch、SpokeHandle、Trigger、State、Effect、Reaction、Memo、Phase、EffectBuilder。
 
-上述路径中的 `runtime/` 位于 `common/packages/spoke/` 下。
+SpokeRuntime 与工具类型不在门面上，需要时深 require：
+
+- `common.packages.spoke.runtime.spoke_runtime`：`SpokeRuntime.batch(fn)`，合并 Auto 树 flush 的稳定入口。
+- `common.packages.spoke.runtime.spoke_exception`：故障时保存的 frame/tree trace。
+- `common.packages.spoke.runtime.spoke_error`：`SpokeError.log`，接管日志。
 
 ## 心智模型与 Epoch 生命周期
 
@@ -22,14 +19,14 @@
 - 普通 Epoch 在 Init frame pop 后自动请求首个 Tick；Ticker 和 Reaction 不自动 arm。重复请求在交付前合并，detached/faulted 后请求为 no-op。
 - Epoch 在 Init 结束记录 attachment 边界。每次 Tick 先逆序拆除边界后的记录，再执行 tick fn；Init 记录跨 Tick 保留，仅在 Detach 时拆除。
 - Detach 逆序处理所有 attachment，因此子 Epoch、cleanup 和资源的混合声明顺序就是可观察的清理顺序。父重跑会先清掉相应子树，pending 队列随后跳过已拆除项。
-- builder 只在当前 Init/Tick/Bootstrap 窗口有效，窗口外使用应报错。跨窗口只捕获 `s:ports()` 或 Dock，不捕获 builder。
+- builder 只在当前 Init/Tick/Bootstrap 窗口有效，窗口外使用报 sealed 错误。跨窗口只捕获 `s:ports()` 或 Dock，不捕获 builder。
 - `epoch:detach()` 幂等；活动 frame 内只标记请求，frame pop 后才真正拆除。树或 Dock 的销毁也遵守这一延迟，不能抽走正在执行的 Epoch。
 
 ## Attachment、export/import 与诊断
 
 - `use` 拥有 handle、disposable 或 cleanup function；`on_cleanup` 添加清理动作。cleanup、dispose、handle teardown 单项失败仍须记录并继续其余清理，不能因此 fault 树。
 - `export` / `import` 使用非空字符串 key 和词法向后查找：先查当前可见 attachment，再逐层查祖先。后声明值遮蔽先前值，早先 sibling 看不到晚声明值。
-- `try_import` 未命中返回 `false, nil`，`import` 未命中抛错。树 services 在 root Init 前导出；本仓按 key 排序，不能依赖 table 枚举顺序。
+- `try_import` 未命中返回 `false, nil`，`import` 未命中抛错。树 services 在 root Init 前导出，按 key 排序，不能依赖 table 枚举顺序。
 - `s:log(message)` 挂载持久的 `Log: <message>` LambdaEpoch，并输出 frame/tree trace；它占 attachment 与坐标位置。logger 可经 `logger` service 替换，logger 错误不得中断用户逻辑。
 
 ## Ticker、SpokeTree 与 SpokeRuntime
@@ -54,14 +51,12 @@
 - key 为非空字符串。replace 通常先拆旧 child 再挂新 child；若旧 child 正在执行，拆除延迟到 frame pop，自替换可表现为 new Init 先于 old cleanup，且 old 不再 Tick。self-drop 同理，清理后不得交付首 Tick。
 - drop nil、空串或缺失 key 是 no-op，其他非字符串 key 抛错；Dock 正在 detaching 时 call 抛错。
 - child Init 抛错后，faulted child 仍占该 key，后续 replace/drop 必须执行其已注册清理，并保证 Dock frame 平衡弹出。
-- slot 超过 255 且至少一半可回收时压缩。重排必须刷新整个移动子树，含嵌套 Dock 及其后代；保持存活 child 的相对顺序。
+- `dock:effect(key, block [, triggers])` 挂一个生命周期跟随该 slot 的 Effect，同 key 再挂先拆旧 Effect。slot 超过 255 且至少一半可回收时压缩；重排刷新整个移动子树（含嵌套 Dock 及其后代），并保持存活 child 的相对顺序。
 
-## 故障、Teardown 与 Performance
+## 故障、Teardown 与性能
 
 - 用户 Init/Tick 错误只包装一次为保存故障时 frame stack 的 `SpokeException`，沿 Ticker 传播。未捕获 fault 到树边界后记录、置 faulted 并停止 flush，最终 Runtime 边界不向宿主 rethrow，树不自动复活。
-- 排障先读 fault 的 frame/tree trace，再用事件日志区分 Init、Tick、frame-pop 调度与 Detach。评审故障修复时同时断言后续 cleanup、pending 工作和树状态。
-- 资源获取与清理由同一 Epoch 所有；宿主应在对象失效前驱动 teardown。核心不读取宿主全局、不注册计时器，宿主集成遵循 ADR 0004 与 `docs/integration-best-practices.md`。
+- 排障先读 fault 的 frame/tree trace，再用事件日志区分 Init、Tick、frame-pop 调度与 Detach。修故障时同时核对后续 cleanup、pending 工作和树状态。
+- 资源获取与清理由同一 Epoch 所有；宿主应在对象失效前驱动 teardown。核心不读取宿主全局、不注册计时器，宿主集成见 `eggy-integration.md`。
 - 优先保持生命周期与顺序清晰。稳定子树避免无谓重建；per-tick builder、闭包、attachment 和动态子树是分配审查点。没有测量与具体需求时不引入池化，核心 Epoch 等对象不池化。
 - Runtime 适合 orchestrate 长寿命行为，不应默认承载高频逐帧计算。需要分帧或单步调试时使用 Manual，由消费方控制节拍。
-
-修改这些区域时，从 `docs/spec.md` §6 的十个规范场景建立测试清单，再补本区列出的重入、失败 Init、深宽坐标和清理错误边界；优先断言事件日志、Tick 次数、pending/fault 状态与坐标顺序。

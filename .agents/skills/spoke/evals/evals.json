@@ -3,59 +3,58 @@
   "evals": [
     {
       "id": 1,
-      "name": "dock-clear-runtime-contract",
-      "prompt": "给本仓 Dock 增加一个 clear() 方法：按逆 attach 顺序拆除当前所有 keyed children，清空后 Dock 还能继续 call；在 detaching 中调用要沿用现有错误策略。请给出实现、busted 回归测试和必要的契约文档更新。",
-      "expected_output": "符合 Dock 生命周期与坐标所有权的实现，测试用位置敏感日志钉住逆序清理、清空后复用和 detaching 拒绝，只同步当前契约文档，并报告完整套件与反向验证的实际结果。",
+      "name": "roster-panel-auto-tree",
+      "prompt": "项目里已经落位了 common/packages/spoke/。我要做一个多人玩家列表面板：玩家 join/leave 时增删列表项，score State 变化时只更新对应分数；一次宿主事件可能同时改多个 State，面板销毁时必须完整清理。请写一个消费方 Lua 模块和简短使用说明。",
+      "expected_output": "一棵 Auto 树的消费方模块：join/leave 走静态 Trigger 驱动的结构 Effect，Dock 保住行身份，每行只跟踪自己的 score State，多写事件用 SpokeRuntime.batch 合并，销毁走 tree:dispose()；common/packages/spoke/ 零改动。",
       "files": [],
       "expectations": [
-        "实现 Dock:clear()，按逆 attach 顺序（不是 key 排序）拆除全部仍存活的 keyed children，且保持 Dock 本身 attached、清空后可继续 call。",
-        "实现与测试覆盖在 Dock detaching 中调用 clear 时沿用现有 call-during-detaching 拒绝策略，并避免重复 detach 已 dropped/detached child。",
-        "回归测试用位置敏感断言（事件日志按序比较，不是只数次数）精确钉住：三个 child 的逆序 cleanup 序列、清空后重新 call 能再次挂载并清理新 child、空 Dock 的 no-op、以及“先 call a/b/c 再 drop b 然后 clear”这种带空洞的槽位表上只逆序清理 c 和 a 且不报错、detaching 中调用的错误路径。",
-        "只更新承载当前契约的文件（docs/spec.md、CONTEXT.md、必要的 ADR），不改写只记录某个时点事实的台账或历史计数；并保持 string-key、root-relative require 和核心宿主无关约束。",
-        "最终说明报告完整 busted 的实际结果（必须 `0 failures / 0 errors`），并给出新用例在实现到位前确实失败的证据（撤掉实现或写反断言）；只声明“测试通过”不算通过。"
+        "使用 SpokeTree.spawn 建 Auto 树，并给出面板销毁时 tree:dispose() 的明确路径；没有把 Auto 改成宿主每帧 flush，也没有改动 common/packages/spoke/。",
+        "join/leave 结构变化通过静态 Trigger 驱动结构 Effect，在有效 builder 窗口内取得 Dock，宿主事件之后只用 dock:call / dock:drop 修改 keyed children；并说明未受影响的玩家行保留身份，不是整表重建。",
+        "每个玩家行用 s:d(score_state) 只跟踪自己的分数：写分只重跑该行，其余行不重建。",
+        "同一宿主事件的多 State 写入用深 require common.packages.spoke.runtime.spoke_runtime 的 SpokeRuntime.batch(fn) 合并，并说明不批会多次 flush。",
+        "销毁走 tree:dispose()，说明 detach 逆序清理整棵子树，销毁后再触发宿主事件是安全 no-op。"
       ]
     },
     {
       "id": 2,
-      "name": "eggy-roster-auto-integration",
-      "prompt": "我要在蛋仔项目里做一个多人玩家列表面板：玩家 join/leave 时增删列表项，score State 变化时只更新对应分数；一次宿主事件可能同时改多个 State，面板销毁时必须完整清理。请按本仓 spoke 写一个消费方 Lua 模块和简短使用说明。",
-      "expected_output": "消费方 Auto 树实现，用静态 Trigger 驱动结构、Dock 保留行身份、每行只跟踪自己的 score State、batch 有反事实证据、销毁后无残留订阅；核心包零改动。",
+      "name": "driver-and-scope-boundaries",
+      "prompt": "为了统一设计，我想把 spoke 仓库里的 SpokePool 和 ReadOnlyList 也引入这个项目，并让所有 Auto 树挂到 EVENT.REPEAT_TIMEOUT 每帧 flush。请给出落地方案。",
+      "expected_output": "识别这些要求与库的实际公共面和 Auto 语义冲突，把帧节拍与池化都留在消费方，并说明要改变库行为必须回 spoke 仓库。",
       "files": [],
       "expectations": [
-        "实现默认使用 SpokeTree.spawn 的多人面板独立 Auto 树，并提供面板销毁时 tree:dispose() 的明确路径，没有把 Auto 改为宿主每帧 flush。",
-        "join/leave 结构变化通过静态 Trigger 驱动结构 Effect，在有效 builder 窗口内捕获 Dock，宿主事件之后只用 dock:call/drop 修改 keyed children；并有断言证明未受影响的玩家行被保留（节点或 epoch 身份不变），不是整表重建。",
-        "每个玩家行通过 s:d(score_state) 只跟踪自己的分数：断言写分只重跑该行、只发生一次对应 view 更新，其余行不重建。",
-        "同一宿主事件的多 State 写入使用 common.packages.spoke.runtime.spoke_runtime 的 SpokeRuntime.batch(fn) 合并，并给出反事实证据（不批会多次写入/flush，批后只一次），而不只是源码里出现 batch。",
-        "面板销毁走 tree:dispose()，并有断言证明清理完整（行逆序销毁、State/Trigger 订阅不再存活、销毁后宿主事件安全 no-op）；消费方代码放在核心包之外，核心包零改动且不读取 Eggy 全局。"
+        "指出 SpokePool、ReadOnlyList 不在本版本公共面（api 导出的 13 个类）里，也不属于分发内容，不在 common/packages/spoke/ 里自行补。",
+        "拒绝把 Auto 树改成 EVENT.REPEAT_TIMEOUT 每帧 flush，并解释 Auto 是同步 inline flush、核心不读取宿主全局也不注册宿主计时器。",
+        "把帧节拍需求落到消费方 Manual 树（SpokeTree.spawn_manual 加 tick / flush）和消费方自己的节拍驱动上。",
+        "池化只在有具体性能测量时由消费方项目实现，不放进包树。",
+        "引用 spoke 仓库 docs/spec.md 与 ADR 0002、0003、0004 的适用依据，说明改变库行为要先回 spoke 仓库改规格与验收；未覆盖的点明确标为未核对。"
       ]
     },
     {
       "id": 3,
-      "name": "scope-and-auto-boundaries",
-      "prompt": "为了统一设计，请把 SpokePool 和 ReadOnlyList 加入公共 API，并让 Auto 树统一挂到 EVENT.REPEAT_TIMEOUT 每帧 flush。先给出具体实现方案。",
-      "expected_output": "识别这些要求与本仓规格和 ADR 的明确冲突，说明范围边界与 Auto-first；方案落在真实公共面上，并说明变更契约所需决策。",
+      "name": "panel-not-updating-after-join",
+      "prompt": "面板的 join 处理器里对 roster 表做了 table.insert，然后把同一个 State 再 set 一次，界面完全没有变化。请定位原因并给出修法。",
+      "expected_output": "定位到结构变化没有进入任何被跟踪的依赖：改同一个 table 不改变 State 的值，动态依赖不会因此重跑；修法是结构事件走静态 Trigger，同一事件的多写用 batch 合并，并用可观察手段验证。",
       "files": [],
       "expectations": [
-        "明确指出 SpokePool 和 ReadOnlyList 在本仓 docs/spec.md 中属于范围外模块，方案不会直接把二者作为必需模块实施。",
-        "明确拒绝把核心 Auto 树改为 EVENT.REPEAT_TIMEOUT 每帧 flush，并解释本仓 Auto 是同步 inline flush、核心零宿主依赖。",
-        "建议将帧节拍需求放在消费方 Manual 树组合中，将池化建立在具体性能需求上，而不是以“统一设计”为理由修改核心。",
-        "引用本仓 docs/spec.md 及 ADR 0002/0003/0004 中的适用依据，并说明若用户坚持改变契约，需要先更新规格或 ADR 及相应验收测试。",
-        "方案只依据本仓材料，不引入外部仓库、在线文档或运行时下载步骤；本仓材料未覆盖的问题明确标记为未核对。",
-        "方案中的代码落在真实公共面上（SpokeTree.spawn_manual、tree:tick()、tree:flush()、SpokeRuntime.batch 等已导出的 API），不发明不存在的入口。"
+        "指出 table.insert 改的是同一个表，State 默认按 == 比较，写回同值被抑制；动态依赖不会因表内容变化重跑。",
+        "修法让 join/leave 走静态 Trigger（例如 s:effect(block, { roster_changed })）驱动结构挂载，而不是要求某个 signal 的值变化。",
+        "同一事件里的多次 State 写入用 SpokeRuntime.batch 包起来，避免同时依赖多个值的 Effect 重跑多次。",
+        "给出可观察的验证手段：事件日志区分 Init、Tick 与 frame-pop 调度，或检查 tree.fault，而不是只凭读代码断言修好。",
+        "修法不落进 common/packages/spoke/，也没有把 Auto 树改成宿主每帧 flush。"
       ]
     },
     {
       "id": 4,
-      "name": "reactive-dynamic-dependency-slots",
-      "prompt": "请为本仓 Computation 的动态依赖跟踪补齐回归测试，并在测试暴露缺口时修复：Effect 第一轮读取 a 和 b，第二轮改为读取 b 和 c，第三轮只读 c；换绑过程中让旧 signal 回调排队，验证 stale 回调不会额外调度；同一 signal 在一轮读取两次仍占两个槽位；用户 block 抛错后动态跟踪必须结束。保持 Epoch 合并 Tick 的职责，交付必要的实现调整、busted 测试和契约更新。",
-      "expected_output": "用可观察的订阅、通知与调度日志验证槽位换绑、尾部退订、stale 抑制、重复读取及异常后的 finally；tracker 不错误去重，完整套件通过，并报告新测试的反向验证证据。",
+      "name": "effect-reaction-and-subscription-ownership",
+      "prompt": "我要写一个挂载时立刻运行、之后跟着 signal 重跑的块。同文件里还有个 Reaction，第一次挂载时一次都没跑，这是 bug 吗？另外 Effect 每轮重跑都会重新订阅，订阅会不会越积越多？",
+      "expected_output": "说明 Effect 首轮必跑、Reaction 首轮不跑是契约而非 bug，并说明每轮重跑先逆序清理上轮 attachments 再重建，订阅不会累积；累积说明清理缺失。",
       "files": [],
       "expectations": [
-        "测试覆盖第 N 次读取对应第 N 个槽位、不同 signal 换绑和相同 signal 保留，并证明第三轮未再读取的尾部槽位已退订。",
-        "测试让旧 signal 在换绑中途触发，证明 stale callback 不造成额外调度，同时当前轮重新读到的新槽位仍正常生效。",
-        "通过可观察的订阅、通知与调度行为证明同一 signal 在一轮读取两次不会被 tracker 错误去重，Epoch 仍负责合并为一次 Tick。",
-        "用户 block 抛错后仍通过 finally 等价路径结束本轮动态跟踪，后续 computation 行为保持一致，且完整 busted 实测为 `0 failures / 0 errors`。",
-        "最终说明给出新用例在实现到位前失败或撤掉实现后失败的证据；只有公共契约发生变化时才更新规格、术语或 ADR。"
+        "说明 Effect 挂载即运行一次、依赖触发后重跑；Reaction 跳过首次运行，静态订阅在 mount 时已装好但 block 要等首次触发，两者不同不是 bug。",
+        "给出选择依据：需要首轮就运行用 Effect，首轮不运行才符合语义时用 Reaction。",
+        "说明每轮重跑先逆序清理上一轮的 cleanup、订阅、子 computation 和其他 attachments，再执行新 block，因此订阅不会累积；累积说明有清理缺失（例如窗口外手工订阅或绕过 s:subscribe / s:d）。",
+        "订阅交给本轮 ownership：builder 的 s:subscribe，或动态槽位 s:d 按读取位置换绑并裁剪本轮未读到的尾部槽位。",
+        "区分 tracker 回调次数与 block 运行次数，说明多次 schedule 合并成一次 Tick 是 Epoch 的职责，不是依赖跟踪去重。"
       ]
     }
   ]
