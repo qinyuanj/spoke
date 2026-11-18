@@ -1,5 +1,6 @@
 tmp/
-acceptance/generated/
 .toolcache/
+.metrics/
+target/
 luacov.stats.out
 luacov.report.out

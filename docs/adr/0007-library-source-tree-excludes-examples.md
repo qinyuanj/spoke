@@ -11,7 +11,8 @@ spoke 以库的形式通过 git submodule 和部署时物理拷贝接入蛋仔�
 - 消费方项目可以保留自己的示例代码，或从历史分支恢复实现；本仓库不再交付可运行玩法。
 - 集成范式文档保留在 `docs/integration-best-practices.md`，ADR 0004 的 Auto-first 姿势
   继续作为用户侧指导。
-- 本地测试、覆盖率和 CRAP 配置只面向 `src/`、`acceptance/` 以及核心测试/工具链。
+- 本地测试只面向 `src/` 与核心测试；覆盖率、CRAP、变异由 dsh-uml-viewer 承担
+  （ADR 0008）。
 
 ## Considered Options
 
@@ -24,10 +25,9 @@ spoke 以库的形式通过 git submodule 和部署时物理拷贝接入蛋仔�
 
 ## Consequences
 
-- 本仓库的默认测试仅运行核心库、接受步骤和工具链测试，不再执行 BaseDefence 的 240 个
-  游戏级测试。
-- `lua tools/cli.lua tests` 目前运行 313 个测试；全量接受测试在 `features/` 下验证
-  `examples/` 与 `tests/examples/` 不存在，并验证 `src.spoke` 门面仍可加载。
+- 本仓库的默认测试只运行核心库的 busted spec，不再执行 BaseDefence 的 240 个游戏级测试。
+- 套件就是 busted 的库 spec（`.toolcache/luarocks/bin/busted`）；接受测试的 feature 文件
+  已随仓内工具链一并删除（ADR 0008）。
 - ADR 0004 中“示例毕业进 main”的交付后果和 ADR 0006 中 `s:coroutine` 位于
   `examples/base_defence/` 的实现位置被本文取代；这两条 ADR 关于消费方用法和架构姿势仍有效。
 - 若未来再次需要仓库内示例，应当重新评估独立示例仓库或子模块，而不是简单把本次删除的

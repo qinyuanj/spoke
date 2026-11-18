@@ -90,7 +90,6 @@ main 分支，没有跨版本协调成本；将来出现多消费方时再议 ta
 ## 第一个实例：monopoly
 
 monopoly（`/Users/billyq/Dev/work/gitea/monopoly`）是本指南的第一个消费方实例：
-它的部署链路（`tools/cli.lua deploy` → `tools/packages/ops/deploy.lua`）已经把
-`src/` 整树 byte 镜像到 Windows 侧 Eggy 目录，接入只需在挂 submodule 后给
-`deploy.lua` 的拷贝清单加一条 `src/spoke/` 镜像。**monopoly 的迁移本身不在本
+它的部署链路已经把 `src/` 整树 byte 镜像到 Windows 侧 Eggy 目录；接入只需在挂
+submodule 后，给自己的部署拷贝清单加一条 `src/spoke/` 镜像。**monopoly 的迁移本身不在本
 effort 范围内**（见 wayfinder map 的 Out of scope），此处仅作为机制示例。

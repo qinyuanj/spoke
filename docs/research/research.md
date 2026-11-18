@@ -73,7 +73,7 @@ state.Set(v)
 | `src/foundation/memo.lua` | ≈ Memo（惰性快照比对，但无trigger依赖追踪，显式调用） |
 | `src/foundation/class.lua` | 极简单继承OOP，`Class(name)` → `ClassName:new(...)` |
 | `src/foundation/ports/runtime_ports.lua` | 依赖注入端口模式 |
-| LuaUnit | 测试框架：`TestFoo = {}; function TestFoo:test_xxx()` |
+| busted | 测试框架：`describe("Foo", function() it("xxx", function() ... end) end)` |
 | mutate4lua-manifest | 每个文件末尾的元数据注释块 |
 
 ### C# → Lua 的核心映射挑战

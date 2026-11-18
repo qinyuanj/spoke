@@ -13,7 +13,7 @@ Runtime and Reactive layers for the Eggy Party Lua host:
 
 - `src/spoke/runtime/` contains the execution tree and scheduler.
 - `src/spoke/reactive/` contains triggers, state, computations, and reactive variants.
-- `tests/` contains LuaUnit tests runnable by the repository's local Lua 5.4 runner.
+- `tests/` contains busted specs runnable by the repository's local tool tree.
 - The core library has no dependency on Eggy host globals, timers, EUI, or Unity.
 
 "Faithful" means preserving lifecycle, cleanup ordering, scheduling order, batching,
@@ -701,11 +701,11 @@ See `docs/integration-best-practices.md` for the full patterns. The core must no
 
 ## 8. Acceptance and Test Mapping
 
-Every implementation ticket must add LuaUnit tests under the mirrored `tests/` tree and keep
-these commands passing:
+Every implementation ticket must add busted specs under the mirrored `tests/` tree and keep
+this command passing:
 
 ```sh
-lua tools/cli.lua tests
+.toolcache/luarocks/bin/busted
 ```
 
 The test suite must port the relevant upstream tests, including the following minimum groups:
@@ -714,14 +714,14 @@ The test suite must port the relevant upstream tests, including the following mi
   lexical string-key imports, services, captured-builder errors, and fault wrapping.
 - Coordinates: DFS order, hi/lo seam, unsigned high-bit comparison, 16-layer capacity, Invalid,
   depth and width fallback, and Dock reindexing.
-- Ticker/Tree: minimum pending coordinate under chaotic scheduling (ticker_test.lua, #40),
+- Ticker/Tree: minimum pending coordinate under chaotic scheduling (ticker_spec.lua, #40),
   pause/resume, manual one-step versus flush, auto inline flush, re-entrancy rejection, tree and
   runtime oscillation guards, nested trees, and disposal deferral.
 - Dock: attach/drop/replace, missing-key no-op, self-drop, reverse teardown, churn over 255 slots,
   nested Dock coordinate refresh, and call-while-detaching rejection.
 - Trigger/State: payload/no-payload subscribers, handle and callback unsubscription, snapshot
   dispatch, tombstones, FIFO re-entry, subscriber error isolation, equality suppression, and
-  batched notifications (trigger_test.lua, #38).
+  batched notifications (trigger_spec.lua, #38).
 - Computation/Reactive: static and dynamic dependencies, changed read order, stale dependency
   suppression, duplicate reads, Effect cleanup, Reaction initial skip, Memo propagation and
   equality suppression, signal-producing Effect, and Phase mount/unmount behavior.
@@ -729,7 +729,7 @@ The test suite must port the relevant upstream tests, including the following mi
 The two §8 groups flagged as gaps in #32 are now covered: batched notifications (#38) and
 minimum pending coordinate under chaotic scheduling (#40), in the files named above.
 
-Tests must run with ordinary Lua 5.4 and LuaUnit only. They must not require Eggy globals or the
+Tests must run with ordinary Lua 5.4 and busted only. They must not require Eggy globals or the
 upstream C# project at test runtime.
 
 ## 9. Source Authority

@@ -5,70 +5,29 @@ Port of the [Spoke](https://github.com/Adam4lexander/Spoke) C# reactive runtime 
 ## Running tests
 
 ```sh
-lua tools/cli.lua tests
+.toolcache/luarocks/bin/busted
 ```
 
-Requires a Lua 5.4 interpreter (`brew install lua@5.4`; the CLI finds it on
-PATH or in brew's keg). [LuaUnit](https://github.com/bluebird75/luaunit) is
-vendored at `tests/vendor/luaunit.lua` — no other environment dependencies.
-
-The acceptance, property, coverage, CRAP, duplication and architecture lanes
-are listed in `docs/toolchain.md`.
-
-Test files mirror the source tree (`tests/runtime/epoch_test.lua`) and are
-discovered automatically by `tests/run.lua` (`tests/**/*_test.lua`).
-
-## Acceptance tests
+The suite is [busted](https://lunarmodules.github.io/busted/) 2.2.0. Its rocks
+live in the repo-local tool tree at `.toolcache/luarocks` (git-ignored), so the
+suite runs without a global LuaRocks install. Provision the tree once with:
 
 ```sh
-lua tools/cli.lua acceptance                 # every feature under features/
-lua tools/cli.lua acceptance reactive_core   # one feature, by file stem
+luarocks --tree .toolcache/luarocks install busted 2.2.0
 ```
 
-The pipeline follows the [Acceptance Pipeline
-Specification](https://github.com/unclebob/Acceptance-Pipeline-Specification)
-through its Lua implementation
-[acceptance4lua](http://lzxsvn:3000/eggy/acceptance4lua), installed as a rock
-into `.toolcache/luarocks` (see `docs/toolchain.md`). `acceptance4lua`
-normalizes Chinese Gherkin keywords (`功能`/`背景`/`假如`/`当`/`那么`/
-`场景大纲`/`场景`/`例子`) before parsing, so feature files under `features/`
-must start with `# language: zh-CN`. Each `features/*.feature` file is parsed to
-JSON IR, `./acceptance-entrypoint-generator` turns that IR into a generated
-entry point under `acceptance/generated/`, and the generated tests run against
-the library through the acceptance4lua runtime and the project step handlers.
+`.busted` is the only runner configuration. It puts the repository root on the
+Lua path — specs require library modules repo-root-relative
+(`require("src.spoke.runtime.epoch")`) — and it discovers the spec files.
+Specs mirror the source tree (`tests/runtime/epoch_spec.lua`) and use
+`describe` / `it`.
 
-| Path | Role |
-| --- | --- |
-| `features/` | Gherkin features (`# language: zh-CN`) |
-| `acceptance/steps.lua` | project step handlers (`handlers()` keyed by step text) |
-| `acceptance/generated/` | generated tests (regenerated on every run, not committed) |
-| `tools/acceptance_cli/` | host wrappers for the acceptance4lua commands |
-| `./gherkin-parser` | one feature → JSON IR |
-| `./acceptance-entrypoint-generator` | JSON IR → generated entry point |
-| `./gherkin-ir-dry-checker` | advisory duplicate report over a JSON IR |
-| `./gherkin-mutator` | Gherkin example-value mutation |
-| `./acceptance-runner-worker` | persistent runner adapter for mutation jobs |
+Coverage for the CRAP and mutation gates comes from busted's LuaCov integration
+(`busted --coverage`). The gates themselves belong to dsh-uml-viewer, which
+reads the committed `uml-quality.json`; see
+[ADR 0008](docs/adr/0008-quality-gates-move-to-dsh-uml-viewer.md).
 
-Handlers are keyed by the exact step text with `<placeholders>` intact and
-receive the example row plus the resolved text, so one handler covers every
-example of a step shape. Generated acceptance tests are kept out of the unit
-suite; the step handler module is unit-tested under `tests/acceptance/`.
-
-Acceptance mutation uses the persistent adapter with the APS JSON-lines worker
-protocol:
-
-```sh
-./gherkin-mutator --feature features/reactive_core.feature \
-  --steps-module acceptance.steps \
-  --runner-worker ./acceptance-runner-worker \
-  --level soft
-```
-
-The adapter reuses the generated entrypoint and supplies each mutation's IR via
-`ACCEPTANCE_FEATURE_JSON`; protocol responses are the only data written to
-standard output.
-
-### require paths
+## require paths
 
 Library modules resolve repo-root-relative (`require("src.spoke.runtime.epoch")`
 → `./src/spoke/runtime/epoch.lua`). In the 蛋仔 host, the library must be
