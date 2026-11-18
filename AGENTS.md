@@ -31,3 +31,9 @@ The five canonical labels, unmodified. See `docs/agents/triage-labels.md`.
 ### Domain docs
 
 Single-context — one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Upstream reference
+
+The upstream Spoke documentation is vendored verbatim (CRLF → LF only) at
+`.agents/skills/spoke/references/upstream/`, pinned by commit and per-file checksums in its
+`PROVENANCE.md`. Read it from disk instead of fetching the docs from GitHub.

@@ -31,7 +31,7 @@ description: 指导本仓 Lua 5.4 Spoke 移植与使用。凡是实现、修改�
 | --- | --- |
 | Epoch、Ticker、Tree、Dock、坐标、调度或故障 | `references/runtime.md` |
 | Trigger、State、Computation、Effect、Reaction、Memo、Phase | `references/reactive.md` |
-| 从上游 C# 移植功能或测试、核对差异 | `references/upstream-porting.md` |
+| 从上游 C# 移植功能或测试、核对差异 | `references/upstream-porting.md`（上游文档原文已本地化在 `references/upstream/`） |
 | 蛋仔宿主、EUI、部署、Auto/Manual 选择 | `references/eggy-integration.md` |
 | 测试组织、验证与质量门禁 | `references/testing.md` |
 
