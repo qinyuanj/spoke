@@ -1,8 +1,8 @@
-local Epoch = require("src.spoke.runtime.epoch")
-local SpokeError = require("src.spoke.runtime.spoke_error")
-local SpokeException = require("src.spoke.runtime.spoke_exception")
-local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
-local SpokeTree = require("src.spoke.runtime.spoke_tree")
+local Epoch = require("common.packages.spoke.runtime.epoch")
+local SpokeError = require("common.packages.spoke.runtime.spoke_error")
+local SpokeException = require("common.packages.spoke.runtime.spoke_exception")
+local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
+local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 
 describe("SpokeTree", function()
 

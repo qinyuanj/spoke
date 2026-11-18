@@ -33,7 +33,7 @@ Totals: **117 full matches, 3 partial, 22 fully unported** (of 142).
 HeapTests (1): Stress_RandomInserts_RemoveMinIsSorted (HeapTests.cs:44) - random-insert stress; heap_spec.lua only covers deterministic insert/peek/empty-throw paths.
 ReadOnlyListTests (16, ReadOnlyListTests.cs:11-121): .NET versioned read-only list wrapper used by State dedup. Count/indexer, enumeration, null-list (count 0 / empty enum / indexer throws), Contains, ToList (copy + storeIn reuse), versioned equality (same list+version equal; same list diff version not; different lists same contents not; default==default), EqualityComparer, hashcode. No Lua module or test exists - the concept was not ported (Lua State dedups by value equality).
 SpokePoolTests (3, SpokePoolTests.cs:10-34): generic object pool - Get returns new when empty; Return then Get returns same instance; Return invokes reset action and clears contents. No Lua equivalent in the trimmed library; the game-level entity pool tests were removed with the examples.
-SpokeHandleTests (2): Equals_AndHashCode_AreConsistent + Equals_DifferentId_AreNotEqual (SpokeHandleTests.cs:24,34) - same-id handles equal with equal hashcode; different-id unequal. Lua SpokeHandle (src/spoke/runtime/spoke_handle.lua) has no __eq metamethod.
+SpokeHandleTests (2): Equals_AndHashCode_AreConsistent + Equals_DifferentId_AreNotEqual (SpokeHandleTests.cs:24,34) - same-id handles equal with equal hashcode; different-id unequal. Lua SpokeHandle (common/packages/spoke/runtime/spoke_handle.lua) has no __eq metamethod.
 
 ## 3. Partial coverage (3)
 

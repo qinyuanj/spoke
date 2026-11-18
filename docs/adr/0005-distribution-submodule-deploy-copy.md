@@ -1,5 +1,8 @@
 # 发布与复用形态：git submodule + 部署时拷贝
 
+> **Status: superseded by [0009](0009-package-layout-common-packages.md)** —
+> 落位前缀已改为 `common/packages/spoke/`；本文的 submodule + 部署拷贝机制与版本纪律仍然有效。
+
 蛋仔宿主沙盒移除了 `package` 库，`require` 只允许加载 `script` 目录下的模块
 （monopoly/docs/reference/eggy/guide/env.md）——宿主侧根本没有 `package.path` 可改，
 库的接入机制只能是**文件物理落位**到消费方项目的 script 目录树。monopoly 的现行部署

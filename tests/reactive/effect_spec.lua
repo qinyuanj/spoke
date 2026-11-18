@@ -1,9 +1,9 @@
-local Effect = require("src.spoke.reactive.effect")
-local EffectBuilder = require("src.spoke.reactive.effect_builder")
-local SpokeError = require("src.spoke.runtime.spoke_error")
-local SpokeTree = require("src.spoke.runtime.spoke_tree")
-local State = require("src.spoke.reactive.state")
-local Trigger = require("src.spoke.reactive.trigger")
+local Effect = require("common.packages.spoke.reactive.effect")
+local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
+local SpokeError = require("common.packages.spoke.runtime.spoke_error")
+local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
+local State = require("common.packages.spoke.reactive.state")
+local Trigger = require("common.packages.spoke.reactive.trigger")
 
 describe("Effect", function()
 

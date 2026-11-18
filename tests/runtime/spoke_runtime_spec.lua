@@ -1,9 +1,9 @@
-local Epoch = require("src.spoke.runtime.epoch")
-local LambdaEpoch = require("src.spoke.runtime.lambda_epoch")
-local Effect = require("src.spoke.reactive.effect")
-local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
-local SpokeTree = require("src.spoke.runtime.spoke_tree")
-local State = require("src.spoke.reactive.state")
+local Epoch = require("common.packages.spoke.runtime.epoch")
+local LambdaEpoch = require("common.packages.spoke.runtime.lambda_epoch")
+local Effect = require("common.packages.spoke.reactive.effect")
+local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
+local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
+local State = require("common.packages.spoke.reactive.state")
 
 describe("SpokeRuntime", function()
 

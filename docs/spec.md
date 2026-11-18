@@ -11,8 +11,8 @@ then records the Lua-specific interface choices already made by the map.
 The destination is a usable, testable Lua 5.4 library that faithfully ports the upstream Spoke
 Runtime and Reactive layers for the Eggy Party Lua host:
 
-- `src/spoke/runtime/` contains the execution tree and scheduler.
-- `src/spoke/reactive/` contains triggers, state, computations, and reactive variants.
+- `common/packages/spoke/runtime/` contains the execution tree and scheduler.
+- `common/packages/spoke/reactive/` contains triggers, state, computations, and reactive variants.
 - `tests/` contains busted specs runnable by the repository's local tool tree.
 - The core library has no dependency on Eggy host globals, timers, EUI, or Unity.
 
@@ -35,15 +35,15 @@ The following are not part of this port:
 The repository root is the module root. These paths must work in tests and in the Eggy host.
 The host sandbox removes the `package` library and restricts `require` to the project's
 `script` directory, so there is no `package.path` to configure on the host: the library's
-`src/spoke/` tree must be **physically placed** at `src/spoke/` under the consumer's script
+`common/packages/spoke/` tree must be **physically placed** at `common/packages/spoke/` under the consumer's script
 root (conventionally via a git submodule plus a deploy-time copy — see ADR 0005):
 
 ```lua
-local spoke = require("src.spoke")
-local State = require("src.spoke.reactive.state")
+local spoke = require("common.packages.spoke.api")
+local State = require("common.packages.spoke.reactive.state")
 ```
 
-`src/spoke/init.lua` returns the supported facade. A file returns one module table, and files
+`common/packages/spoke/api.lua` returns the supported facade. A file returns one module table, and files
 are named in `snake_case`. Type tables and their default names use the glossary's PascalCase
 terms. Instance methods use `snake_case` and are called with `:`.
 
@@ -183,7 +183,7 @@ Lua callers may use `LambdaEpoch` for composition. For custom runtime nodes, `Ep
 returns a concrete type whose `init(self, s)` method implements the lifecycle protocol:
 
 ```lua
-local Epoch = require("src.spoke.runtime.epoch")
+local Epoch = require("common.packages.spoke.runtime.epoch")
 
 local Counter = Epoch.extend("Counter", {
   init = function(self, s)
@@ -460,7 +460,7 @@ or subscribers still run. They do not automatically fault a tree.
 ### 4.5 Introspection and allocation helpers
 
 Upstream's `ReadOnlyList` and `SpokePool` are **not ported**. `SpokeIntrospect` is ported
-(`src.spoke.runtime.spoke_introspect`): it exposes `get_children(epoch, store)`,
+(`common.packages.spoke.runtime.spoke_introspect`): it exposes `get_children(epoch, store)`,
 `get_parent(epoch)`, `stack_trace(frames)`, and `tree_trace(frames)`; `frame_trace` is kept as a
 compatibility alias of `stack_trace`. `stack_trace` renders 0-based, right-aligned numbered frame
 lines; `tree_trace` emits both trace headers plus a four-space-indented tree, labels frame epochs
@@ -670,7 +670,7 @@ The following scenarios are normative:
 | --- | --- | --- | --- |
 | Types | Generic classes, interfaces, delegates | Duck-typed Lua tables and callbacks | Lua 5.4 has no C# type parameters or overloads |
 | Names | PascalCase methods/properties | PascalCase type tables, snake_case methods | Repository Lua convention; behavior is unchanged |
-| Modules | C# namespaces/projects | Root-relative `src.spoke.*` modules and a facade | Test and host loading are simple and deterministic |
+| Modules | C# namespaces/projects | Root-relative `common.packages.spoke.*` modules and a facade | Test and host loading are simple and deterministic |
 | Export/Import | Type identity keys | Non-empty string keys | Lua has no equivalent runtime generic type identity |
 | Dock keys | Any object key | String keys | Align dynamic ownership with Export/Import and the map decision |
 | State equality | `EqualityComparer<T>.Default` | `==` by default, optional caller-supplied `equals` | Lua tables need an explicit domain equality policy |

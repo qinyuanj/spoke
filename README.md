@@ -18,7 +18,7 @@ luarocks --tree .toolcache/luarocks install busted 2.2.0
 
 `.busted` is the only runner configuration. It puts the repository root on the
 Lua path — specs require library modules repo-root-relative
-(`require("src.spoke.runtime.epoch")`) — and it discovers the spec files.
+(`require("common.packages.spoke.runtime.epoch")`) — and it discovers the spec files.
 Specs mirror the source tree (`tests/runtime/epoch_spec.lua`) and use
 `describe` / `it`.
 
@@ -29,7 +29,7 @@ reads the committed `uml-quality.json`; see
 
 ## require paths
 
-Library modules resolve repo-root-relative (`require("src.spoke.runtime.epoch")`
-→ `./src/spoke/runtime/epoch.lua`). In the 蛋仔 host, the library must be
-physically placed at `src/spoke/` under the consumer's script root (the host
+Library modules resolve repo-root-relative (`require("common.packages.spoke.runtime.epoch")`
+→ `./common/packages/spoke/runtime/epoch.lua`). In the 蛋仔 host, the library must be
+physically placed at `common/packages/spoke/` under the consumer's script root (the host
 sandbox has no `package.path`) — see `docs/eggy-host-integration-guide.md`.

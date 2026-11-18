@@ -1,6 +1,6 @@
-local Epoch = require("src.spoke.runtime.epoch")
-local SpokeTree = require("src.spoke.runtime.spoke_tree")
-local Ticker = require("src.spoke.runtime.ticker")
+local Epoch = require("common.packages.spoke.runtime.epoch")
+local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
+local Ticker = require("common.packages.spoke.runtime.ticker")
 
 describe("Ticker", function()
 

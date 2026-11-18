@@ -1,7 +1,8 @@
 # 蛋仔宿主接入指南
 
 把 spoke 引入一个蛋仔（Eggy Party）UGC 项目的通用步骤。决策依据见
-`docs/adr/0005-distribution-submodule-deploy-copy.md`；使用姿势（Auto/Manual 树、
+`docs/adr/0009-package-layout-common-packages.md`（落位与门面）与
+`docs/adr/0005-distribution-submodule-deploy-copy.md`（submodule + 部署拷贝机制）；使用姿势（Auto/Manual 树、
 EUI 场景）见 `docs/integration-best-practices.md`。
 
 ## 宿主约束（为什么只能物理落位）
@@ -17,17 +18,17 @@ EUI 场景）见 `docs/integration-best-practices.md`。
 
 因此接入机制只有一个：**把库文件物理拷进消费方项目的 script 目录树**。
 
-## 落位约束：固定 `src/spoke/`
+## 落位约束：固定 `common/packages/spoke/`
 
-spoke 内部所有 `require` 硬编码 `src.spoke.` 前缀（repo 根即模块根），所以库在
-任何消费方都必须落在其 require 根的 `src/spoke/` 处。消费方自己的 `src/` 与库的
-`src/spoke/` 同树共存，互不冲突。
+spoke 内部所有 `require` 硬编码 `common.packages.spoke.` 前缀（仓库根即模块根），所以库在
+任何消费方都必须落在其 require 根的 `common/packages/spoke/` 处。它与消费方自己的
+`common/packages/<包>/` 平级共存，互不冲突。
 
 接入后业务代码这样用：
 
 ```lua
-local spoke = require("src.spoke")          -- 门面，公共面 13 类
-local State = require("src.spoke.reactive.state")  -- 深 require 也不封
+local spoke = require("common.packages.spoke.api")           -- 门面，公共面 13 类
+local State = require("common.packages.spoke.reactive.state")   -- 深 require 也不封
 ```
 
 ## 接入步骤
@@ -40,12 +41,12 @@ git submodule update --init
 ```
 
 挂在哪个目录无所谓（`vendor/spoke` 只是惯例）——运行时只认部署树里的
-`src/spoke/`，submodule 目录只是拷贝源。
+`common/packages/spoke/`，submodule 目录只是拷贝源。
 
 ### 2. 部署脚本加一步拷贝
 
-在消费方的部署脚本里，把 submodule 的 `src/spoke/` 按字节镜像拷进部署树的
-`src/spoke/`。参照 monopoly `tools/packages/ops/deploy.lua` 的姿势：目标目录先重置
+在消费方的部署脚本里，把 submodule 的 `common/packages/spoke/` 按字节镜像拷进部署树的
+`common/packages/spoke/`。参照 monopoly `tools/packages/ops/deploy.lua` 的姿势：目标目录先重置
 （或 robocopy `/MIR` 镜像），再逐文件 byte 拷贝（`io.open` 二进制模式，分块写），
 不做任何文本转换。
 
@@ -53,7 +54,7 @@ git submodule update --init
 robocopy `/MIR` 增量镜像与 WSL 互操作，需要时可照搬）：
 
 ```lua
--- 把 <submodule>/src/spoke 镜像到 <deploy_target>/src/spoke
+-- 把 <submodule>/common/packages/spoke 镜像到 <deploy_target>/common/packages/spoke
 local function copy_dir(src, dst)
   os.execute("mkdir -p '" .. dst .. "'")          -- Windows: mkdir（ deploy.lua 有平台分支）
   for entry in io.popen("ls -A '" .. src .. "'"):lines() do
@@ -71,13 +72,13 @@ local function copy_dir(src, dst)
 end
 
 -- 先清旧树再镜像，保证删除的文件不残留（等价 deploy.lua 的 reset + 递归拷贝）
-os.execute("rm -rf '" .. target .. "/src/spoke'")
-copy_dir("vendor/spoke/src/spoke", target .. "/src/spoke")
+os.execute("rm -rf '" .. target .. "/common/packages/spoke'")
+copy_dir("vendor/spoke/common/packages/spoke", target .. "/common/packages/spoke")
 ```
 
 要点只有两条，与具体脚本写法无关：
 
-- **镜像，不是合并**——先重置 `src/spoke/` 目标目录（或 robocopy `/MIR`），否则库里
+- **镜像，不是合并**——先重置 `common/packages/spoke/` 目标目录（或 robocopy `/MIR`），否则库里
   删掉/改名的文件会在部署树里残留成幽灵模块。
 - **byte 拷贝**——不做编码/换行转换，拷完即部署源的真值。
 
@@ -91,5 +92,5 @@ main 分支，没有跨版本协调成本；将来出现多消费方时再议 ta
 
 monopoly（`/Users/billyq/Dev/work/gitea/monopoly`）是本指南的第一个消费方实例：
 它的部署链路已经把 `src/` 整树 byte 镜像到 Windows 侧 Eggy 目录；接入只需在挂
-submodule 后，给自己的部署拷贝清单加一条 `src/spoke/` 镜像。**monopoly 的迁移本身不在本
+submodule 后，给自己的部署拷贝清单加一条 `common/packages/spoke/` 镜像。**monopoly 的迁移本身不在本
 effort 范围内**（见 wayfinder map 的 Out of scope），此处仅作为机制示例。

@@ -1,9 +1,9 @@
-local Dock = require("src.spoke.runtime.dock")
-local LambdaEpoch = require("src.spoke.runtime.lambda_epoch")
-local SpokeRuntime = require("src.spoke.runtime.spoke_runtime")
-local SpokeTree = require("src.spoke.runtime.spoke_tree")
-local State = require("src.spoke.reactive.state")
-local Trigger = require("src.spoke.reactive.trigger")
+local Dock = require("common.packages.spoke.runtime.dock")
+local LambdaEpoch = require("common.packages.spoke.runtime.lambda_epoch")
+local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
+local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
+local State = require("common.packages.spoke.reactive.state")
+local Trigger = require("common.packages.spoke.reactive.trigger")
 
 describe("Dock", function()
 

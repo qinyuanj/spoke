@@ -1,7 +1,7 @@
 -- Busted spec port of upstream Tests~/RuntimeTests/PackedTreeCoordsTests.cs.
 -- Invariant list F.1–6 in docs/research/packed-tree-coords-facts.md; design
 -- per ADR docs/adr/0001-tree-coords-128bit-simulation.md (#3).
-local PackedTreeCoords = require("src.spoke.runtime.packed_tree_coords")
+local PackedTreeCoords = require("common.packages.spoke.runtime.packed_tree_coords")
 
 -- Mirror of upstream PackedTreeCoordsTests.Path: extend the root through indices.
 local function path(...)

@@ -28,7 +28,7 @@
   触发重跑——结构变化走静态 `Trigger`（`s:effect(block, { roster_changed })`），值变化
   走 `s:d(signal)`。
 - **一次事件写多个状态**：用 `SpokeRuntime.batch(fn)`（深 require
-  `src.spoke.runtime.spoke_runtime`）合并成一次 flush，避免同时依赖多个状态的 effect
+  `common.packages.spoke.runtime.spoke_runtime`）合并成一次 flush，避免同时依赖多个状态的 effect
   被重跑多次。这是 monopoly `visual_hold` 攒批需求的对应物。
 
 ## 生命周期
