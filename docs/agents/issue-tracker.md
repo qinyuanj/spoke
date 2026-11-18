@@ -11,7 +11,8 @@ The Gitea repo at <http://lzxsvn:3000/qinyuanj/spoke> is a mirror. Do not create
 - **List issues**: `gh issue list --state open --limit 30`. Add `--label`, `--assignee`, or `--search` to filter. For machine-readable output add `--json number,title,state,labels,assignees`.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`. Use `--body-file` for a long comment.
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..." --remove-label "..."`. Label management: `gh label list` / `gh label create "..." --color "hex" --description "..."`.
-- **Assign**: `gh issue edit <number> --add-assignee @me`.
+- **Assign**: `gh issue edit <number> --add-assignee '@me'`.
+- **Quote `'@me'`**: PowerShell parses a bare `@me` as splatting, so the quotes are required, not decoration.
 - **Edit body/title**: `gh issue edit <number> --title "..." --body-file <file>`.
 - **Close**: post the explanation comment first, then `gh issue close <number>`.
 
@@ -35,5 +36,5 @@ Used by `/wayfinder`. The **map** is a single GitHub issue with **child** issues
 - **Child ticket**: an issue carrying `Part of #<map>` at the top of its body and a label `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
 - **Blocking**: a child names each blocker as `Blocked by #<n>` in its body. A ticket is unblocked when every named blocker is closed. Remove a blocker by editing that line out.
 - **Frontier query**: `gh issue list --state open --limit 100 --json number,title,body,assignees,labels`, keep issues whose body starts with `Part of #<map>`, drop any with an open blocker or an assignee, and take the first in map order.
-- **Claim**: `gh issue edit <n> --add-assignee @me` — the session's first write.
+- **Claim**: `gh issue edit <n> --add-assignee '@me'` — the session's first write.
 - **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.

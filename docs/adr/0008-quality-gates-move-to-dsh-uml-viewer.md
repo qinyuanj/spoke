@@ -1,5 +1,9 @@
 # 质量门禁移出仓库：busted 单元测试，CRAP / 变异 / 重复结构交给 dsh-uml-viewer
 
+> **Status: 其中"工具树"一节已被 [0010](0010-windows-native-environment.md) 取代** ——
+> busted 改用机器全局的 LuaRocks 安装，`.toolcache/` 已删除；本文其余决策（busted spec
+> 取代仓内工具链、质量门禁移交 dsh-uml-viewer）仍然有效。
+
 仓库此前自带一整套质量工具链：`tools/cli.lua` 一个封闭命令表分发六个命令，仓库根上五个
 验收包装脚本，外加 Gherkin 规格、属性测试、覆盖率、CRAP 和架构门禁。这些不是库的行为，
 它们把仓库根和文档都变成了工具链的说明书——消费方只需要 `src/spoke/`。

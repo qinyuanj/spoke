@@ -35,8 +35,8 @@ local State = require("common.packages.spoke.reactive.state")   -- 深 require �
 
 ### 1. 挂 git submodule
 
-```sh
-git submodule add http://lzxsvn:3000/qinyuanj/spoke.git vendor/spoke
+```powershell
+git submodule add https://github.com/qinyuanj/spoke.git vendor/spoke
 git submodule update --init
 ```
 
@@ -46,41 +46,30 @@ git submodule update --init
 ### 2. 部署脚本加一步拷贝
 
 在消费方的部署脚本里，把 submodule 的 `common/packages/spoke/` 按字节镜像拷进部署树的
-`common/packages/spoke/`。参照 monopoly `tools/packages/ops/deploy.lua` 的姿势：目标目录先重置
-（或 robocopy `/MIR` 镜像），再逐文件 byte 拷贝（`io.open` 二进制模式，分块写），
-不做任何文本转换。
+`common/packages/spoke/`。Windows 原生做法就是一条 `robocopy /MIR`：它先清目标再镜像，
+按字节复制，不做任何文本转换。
 
-最小片段（纯 Lua 5.4 标准库，Windows/POSIX 通吃；monopoly 的完整实现还含
-robocopy `/MIR` 增量镜像与 WSL 互操作，需要时可照搬）：
+最小片段（Windows 原生；monopoly 的完整实现更全，需要时可照搬）：
 
 ```lua
 -- 把 <submodule>/common/packages/spoke 镜像到 <deploy_target>/common/packages/spoke
-local function copy_dir(src, dst)
-  os.execute("mkdir -p '" .. dst .. "'")          -- Windows: mkdir（ deploy.lua 有平台分支）
-  for entry in io.popen("ls -A '" .. src .. "'"):lines() do
-    local s, d = src .. "/" .. entry, dst .. "/" .. entry
-    local f = io.open(s, "rb")
-    if f then
-      local out = assert(io.open(d, "wb"))
-      out:write(f:read("*a"))
-      out:close()
-      f:close()
-    else
-      copy_dir(s, d)  -- 目录
-    end
-  end
+local function mirror(src, dst)
+  local ok, _, code = os.execute(
+    'robocopy "' .. src .. '" "' .. dst .. '" /MIR /NFL /NDL /NJH /NJS /NP')
+  if ok then return true end
+  -- robocopy 的退出码 0-7 都是成功（含"有文件被复制"），8 及以上才是失败
+  return type(code) == "number" and code < 8
 end
 
--- 先清旧树再镜像，保证删除的文件不残留（等价 deploy.lua 的 reset + 递归拷贝）
-os.execute("rm -rf '" .. target .. "/common/packages/spoke'")
-copy_dir("vendor/spoke/common/packages/spoke", target .. "/common/packages/spoke")
+assert(mirror("vendor/spoke/common/packages/spoke", target .. "/common/packages/spoke"))
 ```
 
 要点只有两条，与具体脚本写法无关：
 
-- **镜像，不是合并**——先重置 `common/packages/spoke/` 目标目录（或 robocopy `/MIR`），否则库里
-  删掉/改名的文件会在部署树里残留成幽灵模块。
-- **byte 拷贝**——不做编码/换行转换，拷完即部署源的真值。
+- **镜像，不是合并**——`/MIR` 先重置 `common/packages/spoke/` 目标目录，否则库里删掉/改名的
+  文件会在部署树里残留成幽灵模块。
+- **byte 拷贝**——不做编码/换行转换，拷完即部署源的真值；仓库换行由 `.gitattributes` 钉成
+  LF，所以宿主收到的是 LF 源码（ADR 0010）。
 
 ### 3. 版本纪律：submodule SHA 即版本
 
@@ -90,7 +79,7 @@ main 分支，没有跨版本协调成本；将来出现多消费方时再议 ta
 
 ## 第一个实例：monopoly
 
-monopoly（`/Users/billyq/Dev/work/gitea/monopoly`）是本指南的第一个消费方实例：
+monopoly 是本指南的第一个消费方实例：
 它的部署链路已经把 `src/` 整树 byte 镜像到 Windows 侧 Eggy 目录；接入只需在挂
 submodule 后，给自己的部署拷贝清单加一条 `common/packages/spoke/` 镜像。**monopoly 的迁移本身不在本
 effort 范围内**（见 wayfinder map 的 Out of scope），此处仅作为机制示例。

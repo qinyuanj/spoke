@@ -4,7 +4,7 @@
 
 ## Spoke 运行时深度分析
 
-/Users/billyq/Dev/UnityProjects/Spoke
+上游仓库：<https://github.com/Adam4lexander/Spoke>
 
 ### 架构层次（从底到顶）
 
@@ -65,7 +65,7 @@ state.Set(v)
 
 ### 项目已有的基础设施（monopoly）
 
-/Users/billyq/Dev/work/gitea/monopoly
+monopoly（同宿主的姊妹项目）
 
 | 模块 | 与Spoke对应 |
 |---|---|

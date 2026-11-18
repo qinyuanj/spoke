@@ -2,30 +2,44 @@
 
 Port of the [Spoke](https://github.com/Adam4lexander/Spoke) C# reactive runtime to Lua 5.4 for the 蛋仔 (Eggy Party) UGC platform.
 
+Windows is the only supported environment
+([ADR 0010](docs/adr/0010-windows-native-environment.md)). Commands are written for
+PowerShell 7; quote any argument containing `@`, `$` or `;`.
+
+## Prerequisites
+
+Lua 5.4 and a global LuaRocks with busted installed:
+
+```powershell
+luarocks install busted
+```
+
+Verified with Lua 5.4.6, LuaRocks 3.12.2 and busted 2.3.0-1; older busted is untested.
+
 ## Running tests
 
-```sh
-.toolcache/luarocks/bin/busted
+```powershell
+busted
 ```
 
-The suite is [busted](https://lunarmodules.github.io/busted/) 2.2.0. Its rocks
-live in the repo-local tool tree at `.toolcache/luarocks` (git-ignored), so the
-suite runs without a global LuaRocks install. Provision the tree once with:
-
-```sh
-luarocks --tree .toolcache/luarocks install busted 2.2.0
-```
-
-`.busted` is the only runner configuration. It puts the repository root on the
-Lua path — specs require library modules repo-root-relative
+A change is finished only when this reports `0 failures / 0 errors` (266 successes when
+this was written). `.busted` is the only runner configuration: it puts the
+repository root on the Lua path — specs require library modules repo-root-relative
 (`require("common.packages.spoke.runtime.epoch")`) — and it discovers the spec files.
-Specs mirror the source tree (`tests/runtime/epoch_spec.lua`) and use
-`describe` / `it`.
+Specs mirror the source tree (`tests/runtime/epoch_spec.lua`) and use `describe` / `it`.
 
-Coverage for the CRAP and mutation gates comes from busted's LuaCov integration
-(`busted --coverage`). The gates themselves belong to dsh-uml-viewer, which
-reads the committed `uml-quality.json`; see
+Coverage for the CRAP and mutation gates comes from busted's LuaCov integration:
+
+```powershell
+busted --coverage
+```
+
+It writes `luacov.stats.out` (git-ignored). The gates themselves belong to
+dsh-uml-viewer, which reads the committed `uml-quality.json`; see
 [ADR 0008](docs/adr/0008-quality-gates-move-to-dsh-uml-viewer.md).
+
+PowerShell 7 speaks UTF-8, so spec names and messages with Chinese characters print
+as-is; a legacy console needs `chcp 65001` first.
 
 ## require paths
 
