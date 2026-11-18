@@ -1,19 +1,19 @@
-# Issue tracker: Gitea
+# Issue tracker: GitHub
 
-Issues and specs for this repo live as Gitea issues on the self-hosted Gitea at <http://lzxsvn:3000> (repo `qinyuanj/spoke`). Use the [`tea`](https://gitea.com/gitea/tea) CLI for ordinary operations and `tea api` for anything the CLI doesn't cover (native blocking dependencies, body edits).
+Issues and specs for this repo live as GitHub issues on [qinyuanj/spoke](https://github.com/qinyuanj/spoke). Use the `gh` CLI.
+
+The Gitea repo at <http://lzxsvn:3000/qinyuanj/spoke> is a mirror. Do not create, edit, label, comment on, or close issues there, and do not use `tea` against it.
 
 ## Conventions
 
-- **Create an issue**: `tea issues create --title "..." --description "..." --labels "a,b"`. Use a heredoc for multi-line descriptions.
-- **Read an issue**: `tea issues <number> --comments`.
-- **List issues**: `tea issues list --fields index,title,state,labels,assignees` with `--labels` / `--state` / `--keyword` filters. For machine-readable output use `tea api /repos/qinyuanj/spoke/issues?state=open`.
-- **Comment on an issue**: `tea comments <number> "<body>"`.
-- **Apply / remove labels**: `tea issues edit <number> --labels "..."`. Label management: `tea labels list` / `tea labels create --name "..." --color "#hex"`.
-- **Assign**: `tea issues edit <number> --assignees qinyuanj`.
-- **Edit body/title**: `tea api -X PATCH /repos/qinyuanj/spoke/issues/<number> -f body="..."`. For long multi-line bodies (e.g. appending to a wayfinder map), write `{"body": "..."}` JSON to a temp file and send it raw: `tea api -X PATCH ... -d @file.json` (`-d @-` reads stdin). Shell-quoting a giant body into `-f` is fragile.
-- **Close**: `tea issues close <number>`. Post the explanation comment first, then close.
-
-Infer the repo from `git remote -v` — `tea` does this automatically when run inside a clone (login `lzxsvn`).
+- **Create an issue**: `gh issue create --title "..." --body-file <file>`. Write a multi-line body to a file first.
+- **Read an issue**: `gh issue view <number> --comments`.
+- **List issues**: `gh issue list --state open --limit 30`. Add `--label`, `--assignee`, or `--search` to filter. For machine-readable output add `--json number,title,state,labels,assignees`.
+- **Comment on an issue**: `gh issue comment <number> --body "..."`. Use `--body-file` for a long comment.
+- **Apply / remove labels**: `gh issue edit <number> --add-label "..." --remove-label "..."`. Label management: `gh label list` / `gh label create "..." --color "hex" --description "..."`.
+- **Assign**: `gh issue edit <number> --add-assignee @me`.
+- **Edit body/title**: `gh issue edit <number> --title "..." --body-file <file>`.
+- **Close**: post the explanation comment first, then `gh issue close <number>`.
 
 ## Pull requests as a triage surface
 
@@ -21,19 +21,19 @@ Infer the repo from `git remote -v` — `tea` does this automatically when run i
 
 ## When a skill says "publish to the issue tracker"
 
-Create a Gitea issue.
+Create a GitHub issue. Never a Gitea issue.
 
 ## When a skill says "fetch the relevant ticket"
 
-Run `tea issues <number> --comments`.
+Run `gh issue view <number> --comments`.
 
 ## Wayfinding operations
 
-Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.
+Used by `/wayfinder`. The **map** is a single GitHub issue with **child** issues as tickets. There is no Gitea dependency API; blockers are other GitHub issues named in the body.
 
-- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `tea issues create --label wayfinder:map`.
-- **Child ticket**: an issue carrying `Part of #<map>` at the top of its description and labels `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev (`qinyuanj`).
-- **Blocking**: Gitea's **native issue dependencies** — the canonical, UI-visible representation. Add it with `tea api -X POST /repos/qinyuanj/spoke/issues/<child>/dependencies -F index=<blocker> -F owner=qinyuanj -F repo=spoke` (child is blocked by blocker; all three `-F` fields are required — the body's IssueMeta needs owner and repo or you get a misleading "repository does not exist"). Remove with `-X DELETE` and the same body. List a ticket's blockers with `tea api /repos/qinyuanj/spoke/issues/<child>/dependencies` (the issue's number is the `number` field). A ticket is unblocked when every blocker is closed.
-- **Frontier query**: `tea api /repos/qinyuanj/spoke/issues?state=open&type=issues` scoped to the map's children (issues whose body starts with `Part of #<map>`), drop any with an open blocker (check each child's `dependencies` endpoint) or an assignee; first in map order wins. The API serializes an unassigned issue as `"assignees": null`, not `[]` — coerce null to empty before iterating.
-- **Claim**: `tea issues edit <n> --assignees qinyuanj` — the session's first write.
-- **Resolve**: `tea comments <n> "<answer>"`, then `tea issues close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far (`tea api -X PATCH .../issues/<map> -f body=...`).
+- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body.
+- **Child ticket**: an issue carrying `Part of #<map>` at the top of its body and a label `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
+- **Blocking**: a child names each blocker as `Blocked by #<n>` in its body. A ticket is unblocked when every named blocker is closed. Remove a blocker by editing that line out.
+- **Frontier query**: `gh issue list --state open --limit 100 --json number,title,body,assignees,labels`, keep issues whose body starts with `Part of #<map>`, drop any with an open blocker or an assignee, and take the first in map order.
+- **Claim**: `gh issue edit <n> --add-assignee @me` — the session's first write.
+- **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
