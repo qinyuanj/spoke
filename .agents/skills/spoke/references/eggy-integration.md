@@ -1,6 +1,6 @@
 # 蛋仔宿主集成参考
 
-详细依据：`docs/integration-best-practices.md`、`docs/eggy-host-integration-guide.md`，范式决策见 ADR 0002、0004、0005、0009。集成代码属于消费方，核心库保持宿主无关。
+详细依据：`docs/integration-best-practices.md`、`docs/eggy-host-integration-guide.md`，范式决策见 ADR 0002、0004、0005、0009。集成代码属于消费方，核心库保持宿主无关。本仓只分发库：业务面板、宿主适配和演示代码不要塞进 `common/packages/` 冒充库的一部分，也不要恢复 `examples/`（ADR 0007）；在本仓里给集成姿势举例时，把片段留在文档里，或放在包树之外并标明非分发。
 
 ## 部署与加载
 

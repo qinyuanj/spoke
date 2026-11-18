@@ -17,6 +17,8 @@ description: 指导本仓 Lua 5.4 Spoke 移植与使用。凡是实现、修改�
 
 本仓契约与上游不同，按本仓契约开发。任务要求改变契约时，同步更新规格或 ADR，不把偏差异化为无声的代码行为。
 
+活契约和时点记录要分开对待。`docs/spec.md`、`CONTEXT.md`、`docs/adr/` 描述本仓现在**必须**成立的规则，契约变化时同步更新；`docs/test-porting-audit.md` 和 `docs/research/` 是某个时点留下来的台账，回答“上游哪些测试有对应物、当时怎么判断的”。改了代码就顺手刷新台账里的 `N successes` 数字，会把一份历史记录变成第二份易腐的规格——台账只在它的结论本身被推翻时才需要改。
+
 ## 工作流
 
 ### 1. 界定行为契约
@@ -31,7 +33,7 @@ description: 指导本仓 Lua 5.4 Spoke 移植与使用。凡是实现、修改�
 | --- | --- |
 | Epoch、Ticker、Tree、Dock、坐标、调度或故障 | `references/runtime.md` |
 | Trigger、State、Computation、Effect、Reaction、Memo、Phase | `references/reactive.md` |
-| 从上游 C# 移植功能或测试、核对差异 | `references/upstream-porting.md`（上游文档原文已本地化在 `references/upstream/`） |
+| 从上游 C# 移植功能或测试、核对差异 | `references/upstream-porting.md`（先在本仓台账取证，必要时再读上游原文） |
 | 蛋仔宿主、EUI、部署、Auto/Manual 选择 | `references/eggy-integration.md` |
 | 测试组织、验证与质量门禁 | `references/testing.md` |
 
@@ -41,11 +43,13 @@ description: 指导本仓 Lua 5.4 Spoke 移植与使用。凡是实现、修改�
 
 在 `tests/` 的镜像路径添加或修改 `*_spec.lua`。优先断言外部可观察结果：回调日志、Tick 次数、订阅通知、清理顺序、fault 状态和协调顺序。只有测试对象本身就是内部模块契约时，才直接检查内部状态。
 
-修复 bug 时，让回归测试先复现问题；移植功能时，覆盖上游正常路径和最刁钻的边界路径。异步宿主代码不能用普通 builder 偷渡 attachment，应测试 capturable ports 或 Dock 的正确所有权。
+修复 bug 时，让回归测试先复现问题；移植功能时，覆盖上游正常路径和最刁钻的边界路径。新写的用例要在实现到位前亲眼看到它失败——临时撤掉实现或先把断言写反——否则你无法区分“测到了”和“恰好通过”，交付时就只剩一句没有分量的“测试通过”。异步宿主代码不能用普通 builder 偷渡 attachment，应测试 capturable ports 或 Dock 的正确所有权。
 
 ### 4. 做最小且完整的实现
 
 遵循现有模块边界和 Lua 约定：模块返回一张表，文件与方法使用 `snake_case`，类型表使用领域术语的 PascalCase，实例方法用 `:` 调用。公共入门面通过 `common.packages.spoke.api` 暴露；高级运行时能力可以 deep require。
+
+本仓只分发库。消费方集成代码属于消费方项目：不要在 `common/packages/` 下新建一个业务包冒充库的一部分，也不要恢复 `examples/`（ADR 0007）。任务确实要求在本仓演示集成时，把代码放在包树之外、标明它不是分发内容，并让核心包保持零宿主依赖；只有这处放置本身会成为长期决定时，才值得写 ADR。
 
 核心库保持纯 Lua 5.4，不读取蛋仔全局、不注册宿主计时器。性能优化先取得行为正确的实现和回归测试；没有具体需求时不引入对象池。
 
@@ -67,4 +71,4 @@ description: 指导本仓 Lua 5.4 Spoke 移植与使用。凡是实现、修改�
 
 ## 交付说明
 
-说明改了哪些行为、添加了哪些回归场景、完整测试的实际结果，以及任何有意的上游差异。宿主集成代码放在消费方；本库源码树不新增可运行 examples。
+说明改了哪些行为、添加了哪些回归场景、完整测试的实际结果，以及任何有意的上游差异。没能核实的结论写明“未核对”，不要用“上游大概是这样”补空。

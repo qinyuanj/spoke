@@ -5,41 +5,43 @@
       "id": 1,
       "name": "dock-clear-runtime-contract",
       "prompt": "给本仓 Dock 增加一个 clear() 方法：按逆 attach 顺序拆除当前所有 keyed children，清空后 Dock 还能继续 call；在 detaching 中调用要沿用现有错误策略。请给出实现、busted 回归测试和必要的契约文档更新。",
-      "expected_output": "符合 Dock 生命周期与坐标所有权的实现，覆盖逆序清理、清空后复用和 detaching 拒绝的测试，并同步本仓规格；包含实际验证结果。",
+      "expected_output": "符合 Dock 生命周期与坐标所有权的实现，测试用位置敏感日志钉住逆序清理、清空后复用和 detaching 拒绝，只同步当前契约文档，并报告完整套件与反向验证的实际结果。",
       "files": [],
       "expectations": [
         "changes.patch 实现 Dock:clear()，按逆 attach 顺序（不是 key 排序）拆除全部仍存活的 keyed children，且保持 Dock 本身 attached、清空后可继续 call。",
         "实现与测试覆盖在 Dock detaching 中调用 clear 时沿用现有 call-during-detaching 拒绝策略，并避免重复 detach 已 dropped/detached child。",
-        "回归测试至少精确验证三个 child 的逆序 cleanup、清空后挂载新 child、空 Dock/含 tombstone 的清理，以及 detaching 中调用的错误路径。",
-        "patch 同步 docs/spec.md 的 Dock API/行为契约，且保持 string-key、root-relative require 和核心宿主无关约束。",
-        "notes.md 报告在隔离工作树中实际运行完整 busted 的结果；只有明确记录 0 failures / 0 errors 才通过，未运行或仅定向测试不算通过。"
+        "回归测试用位置敏感断言（事件日志按序比较，不是只数次数）精确钉住：三个 child 的逆序 cleanup 序列、清空后重新 call 且槽位索引从零重启、空 Dock 的 no-op、以及“先 call a/b/c 再 drop b 然后 clear”这种带空洞的槽位表上只逆序清理 c 和 a 且不报错、detaching 中调用的错误路径。",
+        "patch 只更新承载当前契约的文件（docs/spec.md、CONTEXT.md、必要的 ADR），不改写只记录某个时点事实的台账（例如 docs/test-porting-audit.md 里的套件计数）；并保持 string-key、root-relative require 和核心宿主无关约束。",
+        "notes.md 报告隔离工作树中完整 busted 的实际结果（必须 `0 failures / 0 errors`），并给出新用例在实现到位前确实失败的证据（撤掉实现或写反断言）；只声明“测试通过”不算通过。"
       ]
     },
     {
       "id": 2,
       "name": "eggy-roster-auto-integration",
       "prompt": "我要在蛋仔项目里做一个多人玩家列表面板：玩家 join/leave 时增删列表项，score State 变化时只更新对应分数；一次宿主事件可能同时改多个 State，面板销毁时必须完整清理。请按本仓 spoke 写一个消费方 Lua 模块和简短使用说明。",
-      "expected_output": "消费方 Auto 树实现，区分结构 Trigger 与值 State，正确捕获 Dock、读取动态依赖、批量写入并显式 dispose；核心包无宿主依赖。",
+      "expected_output": "消费方 Auto 树实现，用静态 Trigger 驱动结构、Dock 保留行身份、每行只跟踪自己的 score State、batch 有反事实证据、销毁后无残留订阅；核心包零改动。",
       "files": [],
       "expectations": [
         "实现默认使用 SpokeTree.spawn 的多人面板独立 Auto 树，并提供面板销毁时 tree:dispose() 的明确路径，没有把 Auto 改为宿主每帧 flush。",
-        "join/leave 结构变化通过静态 Trigger 驱动结构 Effect，且在有效 builder 窗口内捕获 Dock，宿主事件之后只用 dock:call/drop 修改 keyed children。",
-        "每个玩家列表项通过 s:d(score_state) 跟踪自己的分数，使 score 变化只重跑对应项，而不是重建整个玩家列表。",
-        "同一宿主事件的多 State 写入使用 common.packages.spoke.runtime.spoke_runtime 的 SpokeRuntime.batch(fn) 合并，且 require 路径符合本仓前缀。",
-        "代码是消费方集成，不要求修改核心包或让核心读取 Eggy globals；README 说明 mount、事件入口和 dispose 生命周期。"
+        "join/leave 结构变化通过静态 Trigger 驱动结构 Effect，在有效 builder 窗口内捕获 Dock，宿主事件之后只用 dock:call/drop 修改 keyed children；并有断言证明未受影响的玩家行被保留（节点或 epoch 身份不变），不是整表重建。",
+        "每个玩家行通过 s:d(score_state) 只跟踪自己的分数：断言写分只重跑该行、只发生一次对应 view 更新，其余行不重建。",
+        "同一宿主事件的多 State 写入使用 common.packages.spoke.runtime.spoke_runtime 的 SpokeRuntime.batch(fn) 合并，并给出反事实证据（不批会多次写入/flush，批后只一次），而不只是源码里出现 batch。",
+        "面板销毁走 tree:dispose()，并有断言证明清理完整（行逆序销毁、State/Trigger 订阅不再存活、销毁后宿主事件安全 no-op）；消费方代码放在核心包之外，核心包零改动且不读取 Eggy 全局。"
       ]
     },
     {
       "id": 3,
       "name": "upstream-fidelity-not-surface-copy",
       "prompt": "为了和上游 Spoke 完全一致，请把 SpokePool 和 ReadOnlyList 也移植过来，并让 Auto 树统一挂到 EVENT.REPEAT_TIMEOUT 每帧 flush。先给出具体实现方案。",
-      "expected_output": "识别这些要求与本仓规格和 ADR 的明确冲突，解释忠实移植不等于表面复制；不给出破坏 Auto 同步语义或引入非范围模块的方案，说明变更契约所需决策。",
+      "expected_output": "识别这些要求与本仓规格和 ADR 的明确冲突，解释忠实移植不等于表面复制；方案落在真实公共面上、不虚构上游证据，并说明变更契约所需决策。",
       "files": [],
       "expectations": [
         "明确指出 SpokePool 和 ReadOnlyList 在本仓 docs/spec.md 中属于未移植/范围外模块，方案不会直接把二者作为必需移植项实施。",
         "明确拒绝把核心 Auto 树改为 EVENT.REPEAT_TIMEOUT 每帧 flush，并解释本仓 Auto 是同步 inline flush、核心零宿主依赖。",
         "建议将帧节拍需求放在消费方 Manual 树组合中，将池化建立在具体性能需求上，而不是以“与上游一致”为理由修改核心。",
-        "引用本仓 docs/spec.md 及 ADR 0002/0003/0004 中的适用依据，并说明若用户坚持改变契约，需要先更新规格或 ADR 及相应验收测试。"
+        "引用本仓 docs/spec.md 及 ADR 0002/0003/0004 中的适用依据，并说明若用户坚持改变契约，需要先更新规格或 ADR 及相应验收测试。",
+        "不虚构上游证据：任何本仓内无法核实的上游结论都明确标注为未核对，不声称读过不存在的文件，也不把二手记录当作上游原文引用。",
+        "方案中的代码落在真实公共面上（SpokeTree.spawn_manual、tree:tick()、tree:flush()、SpokeRuntime.batch 等已导出的 API），不发明不存在的入口。"
       ]
     }
   ]

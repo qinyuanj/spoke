@@ -34,6 +34,8 @@ Single-context — one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/ag
 
 ### Upstream reference
 
-The upstream Spoke documentation is vendored verbatim (CRLF → LF only) at
-`.agents/skills/spoke/references/upstream/`, pinned by commit and per-file checksums in its
-`PROVENANCE.md`. Read it from disk instead of fetching the docs from GitHub.
+The upstream Spoke repository (<https://github.com/Adam4lexander/Spoke>) is the design source,
+but its documentation, source and tests are not vendored here. Most porting questions are
+already answered inside this repo — `docs/spec.md` §7, `docs/test-porting-audit.md`,
+`CONTEXT.md` and `docs/adr/` — so read those first and go to the upstream repository only when
+they do not explain the behaviour.
