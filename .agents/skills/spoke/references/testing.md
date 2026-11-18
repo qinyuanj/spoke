@@ -7,7 +7,7 @@
 - 使用机器全局 LuaRocks 安装的 Lua 5.4 + busted，从仓库根运行。
 - `.busted` 是唯一 runner 配置；spec 用仓库根相对的完整 `common.packages.spoke.*` require。
 - 测试文件镜像源码：`runtime/foo.lua` 对应 `tests/runtime/foo_spec.lua`，`reactive/` 同理。
-- 使用 `describe` / `it` 与 busted assertions。核心测试不依赖蛋仔全局，也不要求上游 C# 项目在运行时可得。
+- 使用 `describe` / `it` 与 busted assertions。核心测试不依赖蛋仔全局，也不要求外部项目在运行时可得。
 - 包边界由 `tests/package_boundary_spec.lua` 守护：包内只 require 本包固定前缀，不引入 `init.lua` 折叠入口。
 
 ## 从行为清单到测试
@@ -24,7 +24,7 @@
 | 边界 | 深度/宽度 fallback、Dock churn/reindex、nil/empty/missing key、相等值通知抑制 |
 | 部分状态 | 新增集合级操作时，除满载集合外还要钉住“元素被删过之后”的集合：先 call/drop 再整体清理、槽位表留空洞、中途重挂同一 key。遍历槽位的代码必须跳过死槽位，这类断言才逼得出来。 |
 
-移植测试时保留上游测试的可观察意图，把 C# 类型和 API 表面转换为本仓契约。不要为了让实现容易而删掉困难边界。
+新增或改写测试时保留可观察意图，优先通过本仓公共行为断言结果。不要为了让实现容易而删掉困难边界。
 
 新用例先见到红：撤掉实现、或把断言写反，确认它确实失败，再让它转绿。一个从未失败过的新用例证明不了任何东西，而“测试通过”正是交付说明里最容易被读者信任、也最容易被自己骗过去的一句话。
 
@@ -52,4 +52,4 @@ busted --coverage
 
 ## 收尾证据
 
-交付说明列出实际运行的命令与结果。若只跑了定向 spec，或环境缺少 Lua/busted，明确标注全量验证仍未完成。公共 API、验收语义或有意的上游偏离发生变化时，同时更新 `docs/spec.md`、`CONTEXT.md` 或新 ADR 中合适的载体。
+交付说明列出实际运行的命令与结果。若只跑了定向 spec，或环境缺少 Lua/busted，明确标注全量验证仍未完成。公共 API、验收语义或有意的契约偏离发生变化时，同时更新 `docs/spec.md`、`CONTEXT.md` 或新 ADR 中合适的载体。

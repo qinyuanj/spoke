@@ -32,10 +32,8 @@ The five canonical labels, unmodified. See `docs/agents/triage-labels.md`.
 
 Single-context — one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
-### Upstream reference
+### Design reference
 
-The upstream Spoke repository (<https://github.com/Adam4lexander/Spoke>) is the design source,
-but its documentation, source and tests are not vendored here. Most porting questions are
-already answered inside this repo — `docs/spec.md` §7, `docs/test-porting-audit.md`,
-`CONTEXT.md` and `docs/adr/` — so read those first and go to the upstream repository only when
-they do not explain the behaviour.
+The design guidance needed for implementation and review is kept in this repository. Read
+`docs/spec.md`, `CONTEXT.md`, `docs/adr/` and the relevant `.agents/skills/spoke/references/`
+documents. These local materials are sufficient for ordinary development and review.

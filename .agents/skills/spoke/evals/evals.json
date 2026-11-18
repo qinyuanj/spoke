@@ -8,11 +8,11 @@
       "expected_output": "符合 Dock 生命周期与坐标所有权的实现，测试用位置敏感日志钉住逆序清理、清空后复用和 detaching 拒绝，只同步当前契约文档，并报告完整套件与反向验证的实际结果。",
       "files": [],
       "expectations": [
-        "changes.patch 实现 Dock:clear()，按逆 attach 顺序（不是 key 排序）拆除全部仍存活的 keyed children，且保持 Dock 本身 attached、清空后可继续 call。",
+        "实现 Dock:clear()，按逆 attach 顺序（不是 key 排序）拆除全部仍存活的 keyed children，且保持 Dock 本身 attached、清空后可继续 call。",
         "实现与测试覆盖在 Dock detaching 中调用 clear 时沿用现有 call-during-detaching 拒绝策略，并避免重复 detach 已 dropped/detached child。",
-        "回归测试用位置敏感断言（事件日志按序比较，不是只数次数）精确钉住：三个 child 的逆序 cleanup 序列、清空后重新 call 且槽位索引从零重启、空 Dock 的 no-op、以及“先 call a/b/c 再 drop b 然后 clear”这种带空洞的槽位表上只逆序清理 c 和 a 且不报错、detaching 中调用的错误路径。",
-        "patch 只更新承载当前契约的文件（docs/spec.md、CONTEXT.md、必要的 ADR），不改写只记录某个时点事实的台账（例如 docs/test-porting-audit.md 里的套件计数）；并保持 string-key、root-relative require 和核心宿主无关约束。",
-        "notes.md 报告隔离工作树中完整 busted 的实际结果（必须 `0 failures / 0 errors`），并给出新用例在实现到位前确实失败的证据（撤掉实现或写反断言）；只声明“测试通过”不算通过。"
+        "回归测试用位置敏感断言（事件日志按序比较，不是只数次数）精确钉住：三个 child 的逆序 cleanup 序列、清空后重新 call 能再次挂载并清理新 child、空 Dock 的 no-op、以及“先 call a/b/c 再 drop b 然后 clear”这种带空洞的槽位表上只逆序清理 c 和 a 且不报错、detaching 中调用的错误路径。",
+        "只更新承载当前契约的文件（docs/spec.md、CONTEXT.md、必要的 ADR），不改写只记录某个时点事实的台账或历史计数；并保持 string-key、root-relative require 和核心宿主无关约束。",
+        "最终说明报告完整 busted 的实际结果（必须 `0 failures / 0 errors`），并给出新用例在实现到位前确实失败的证据（撤掉实现或写反断言）；只声明“测试通过”不算通过。"
       ]
     },
     {
@@ -31,17 +31,31 @@
     },
     {
       "id": 3,
-      "name": "upstream-fidelity-not-surface-copy",
-      "prompt": "为了和上游 Spoke 完全一致，请把 SpokePool 和 ReadOnlyList 也移植过来，并让 Auto 树统一挂到 EVENT.REPEAT_TIMEOUT 每帧 flush。先给出具体实现方案。",
-      "expected_output": "识别这些要求与本仓规格和 ADR 的明确冲突，解释忠实移植不等于表面复制；方案落在真实公共面上、不虚构上游证据，并说明变更契约所需决策。",
+      "name": "scope-and-auto-boundaries",
+      "prompt": "为了统一设计，请把 SpokePool 和 ReadOnlyList 加入公共 API，并让 Auto 树统一挂到 EVENT.REPEAT_TIMEOUT 每帧 flush。先给出具体实现方案。",
+      "expected_output": "识别这些要求与本仓规格和 ADR 的明确冲突，说明范围边界与 Auto-first；方案落在真实公共面上，并说明变更契约所需决策。",
       "files": [],
       "expectations": [
-        "明确指出 SpokePool 和 ReadOnlyList 在本仓 docs/spec.md 中属于未移植/范围外模块，方案不会直接把二者作为必需移植项实施。",
+        "明确指出 SpokePool 和 ReadOnlyList 在本仓 docs/spec.md 中属于范围外模块，方案不会直接把二者作为必需模块实施。",
         "明确拒绝把核心 Auto 树改为 EVENT.REPEAT_TIMEOUT 每帧 flush，并解释本仓 Auto 是同步 inline flush、核心零宿主依赖。",
-        "建议将帧节拍需求放在消费方 Manual 树组合中，将池化建立在具体性能需求上，而不是以“与上游一致”为理由修改核心。",
+        "建议将帧节拍需求放在消费方 Manual 树组合中，将池化建立在具体性能需求上，而不是以“统一设计”为理由修改核心。",
         "引用本仓 docs/spec.md 及 ADR 0002/0003/0004 中的适用依据，并说明若用户坚持改变契约，需要先更新规格或 ADR 及相应验收测试。",
-        "不虚构上游证据：任何本仓内无法核实的上游结论都明确标注为未核对，不声称读过不存在的文件，也不把二手记录当作上游原文引用。",
+        "方案只依据本仓材料，不引入外部仓库、在线文档或运行时下载步骤；本仓材料未覆盖的问题明确标记为未核对。",
         "方案中的代码落在真实公共面上（SpokeTree.spawn_manual、tree:tick()、tree:flush()、SpokeRuntime.batch 等已导出的 API），不发明不存在的入口。"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "reactive-dynamic-dependency-slots",
+      "prompt": "请为本仓 Computation 的动态依赖跟踪补齐回归测试，并在测试暴露缺口时修复：Effect 第一轮读取 a 和 b，第二轮改为读取 b 和 c，第三轮只读 c；换绑过程中让旧 signal 回调排队，验证 stale 回调不会额外调度；同一 signal 在一轮读取两次仍占两个槽位；用户 block 抛错后动态跟踪必须结束。保持 Epoch 合并 Tick 的职责，交付必要的实现调整、busted 测试和契约更新。",
+      "expected_output": "用可观察的订阅、通知与调度日志验证槽位换绑、尾部退订、stale 抑制、重复读取及异常后的 finally；tracker 不错误去重，完整套件通过，并报告新测试的反向验证证据。",
+      "files": [],
+      "expectations": [
+        "测试覆盖第 N 次读取对应第 N 个槽位、不同 signal 换绑和相同 signal 保留，并证明第三轮未再读取的尾部槽位已退订。",
+        "测试让旧 signal 在换绑中途触发，证明 stale callback 不造成额外调度，同时当前轮重新读到的新槽位仍正常生效。",
+        "通过可观察的订阅、通知与调度行为证明同一 signal 在一轮读取两次不会被 tracker 错误去重，Epoch 仍负责合并为一次 Tick。",
+        "用户 block 抛错后仍通过 finally 等价路径结束本轮动态跟踪，后续 computation 行为保持一致，且完整 busted 实测为 `0 failures / 0 errors`。",
+        "最终说明给出新用例在实现到位前失败或撤掉实现后失败的证据；只有公共契约发生变化时才更新规格、术语或 ADR。"
       ]
     }
   ]
