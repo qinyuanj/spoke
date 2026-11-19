@@ -46,14 +46,20 @@ local function unit_name(unit)
   return nil
 end
 
+-- Unit.Destroying is documented by its Connect protocol, not by its Lua type.
+-- Read both properties under pcall: host proxies may reject either access.
 local function destroying_signal(unit)
   if unit == nil then
     return nil
   end
-  local ok, signal = pcall(function()
-    return unit.Destroying
+  local ok, signal, connect = pcall(function()
+    local candidate = unit.Destroying
+    if candidate == nil then
+      return nil
+    end
+    return candidate, candidate.Connect
   end)
-  if ok and type(signal) == "table" and type(signal.Connect) == "function" then
+  if ok and type(connect) == "function" then
     return signal
   end
   return nil

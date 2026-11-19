@@ -253,6 +253,38 @@ describe("spoke_eggy behaviour", function()
     assert.is_truthy(tostring(message):find("Destroying", 1, true))
   end)
 
+  it("accepts a Destroying signal that is not a Lua table", function()
+    -- SE documents the Signal protocol, not its Lua representation. A full
+    -- userdata with Connect exercises the same duck-typed boundary without
+    -- pretending the fake Unit's table shape is part of the host contract.
+    local signal = assert(io.tmpfile())
+    local original_metatable = debug.getmetatable(signal)
+    local connection = { is_connected = true }
+
+    function connection:Disconnect()
+      self.is_connected = false
+    end
+
+    debug.setmetatable(signal, {
+      __index = {
+        Connect = function(_, fn)
+          connection.fn = fn
+          return connection
+        end,
+      },
+    })
+
+    local ok, b = pcall(spoke_eggy.behaviour, { Destroying = signal }, function() end)
+    debug.setmetatable(signal, original_metatable)
+    signal:close()
+
+    assert.is_true(ok, tostring(b))
+    assert.are.equal("function", type(connection.fn))
+    connection.fn()
+    assert.is_true(b.root.is_detached)
+    assert.is_false(connection.is_connected)
+  end)
+
   it("loads and runs without reading a host global", function()
     local unit, signal = fake_unit("Panel")
     local handle

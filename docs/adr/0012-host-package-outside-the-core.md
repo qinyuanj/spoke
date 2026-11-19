@@ -50,8 +50,8 @@ ADR 0011 定了「核心包内不出现宿主判断」，把「那宿主装配�
 ## Consequences
 
 - **`is_alive` 的边界**：只覆盖显式销毁（含级连），**不覆盖关局**。关局不触发 `Destroying`，所以
-  「翻 false → Auto 刷一次 → dispose」这条链在关局时走不到；没 dispose 的树随 VM 一起消失，
-  不构成本库要处理的泄漏（VM 寿命未取证，见 map #17 的 Not yet specified）。
+  「翻 false → Auto 刷一次 → dispose」这条链在关局时走不到；没 dispose 的树不会经过本包的清理链。
+  关局后的 VM 寿命与树回收仍未取证（见 map #17 的 Not yet specified），本包不承诺额外的关局清理。
 - **回调里不要读 Unit 的树**：真实 `Destroying` 回调中 `Parent` 已是 nil，`Name` 仍可读，所以 handle
   必须在连接时刻把需要的东西闭包住——`spoke_eggy` 就是这么写的。
 - **客户端 Unit 的 `Name` 可能是空串**：不要拿它做唯一标识；`options.name` 为空时退回

@@ -119,7 +119,7 @@ end, { name = "RoundManager" })
 - **返回的 handle**：`b.root` 是那棵 `SpokeTree`（可读 `b.root.fault`）；`b.is_alive` 是
   `State<boolean>`；`b:dispose()` 幂等，拆树并断开 `Destroying`。
 - **`is_alive` 只覆盖显式销毁**（含父 Unit 被销毁的级连），**不覆盖关局**：关局时引擎不触发
-  `Destroying`，所以别把关局清理挂在这上面——没 dispose 的树随关局一起没了。
+  `Destroying`，所以本包收不到关局回调，别把关局清理挂在这上面；关局后的 VM 寿命与树回收仍未取证。
 - **init 出错不抛给宿主**：故障记在 `b.root.fault`，日志带树名前缀转发回 `SpokeError.log`。
 - **不给 Manual 树**：要分帧推进就 `SpokeTree.spawn_manual` + 自己连 `Destroying`，节拍用
   `RunService.Heartbeat`，见 `docs/integration-best-practices.md`。
