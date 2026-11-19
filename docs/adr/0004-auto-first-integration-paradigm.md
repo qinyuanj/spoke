@@ -1,5 +1,9 @@
 # Auto-first：蛋仔宿主的集成范式
 
+> **目标宿主已切换为 SE 世界编辑器**（[ADR 0011](0011-se-is-the-only-target-host.md)）。
+> 本文写于切换前：文中"宿主无每帧回调"的前提在 SE 下不成立（SE 有 `RunService.Heartbeat`），
+> **Auto-first 的结论不变**；`EVENT.REPEAT_TIMEOUT` 等原点版举例按历史记录读。
+
 > 本文的 Auto-first 集成范式仍有效；其“示例在仓库 `examples/` 中交付”的后果已由
 > [ADR 0007](0007-library-source-tree-excludes-examples.md) 取代。
 
