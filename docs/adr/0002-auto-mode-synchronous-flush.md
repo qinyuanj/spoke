@@ -1,5 +1,9 @@
 # Auto 模式：同步 inline flush，核心零宿主依赖
 
+> **目标宿主已切换为 SE 世界编辑器**（[ADR 0011](0011-se-is-the-only-target-host.md)）。
+> 本文写于切换前：文中"宿主无每帧回调"的前提在 SE 下不成立（SE 有 `RunService.Heartbeat`），
+> **Auto-first 的结论不变**；`EVENT.REPEAT_TIMEOUT` 等原点版举例按历史记录读。
+
 #4 的调研把宿主事实摆成了"Auto 模式该挂 `EVENT.REPEAT_TIMEOUT` 周期计时器"，但细读上游后这层推论不成立：`SpokeRuntime` 是**调度即排空**的同步语义——`state.Set` → Trigger Invoke → `Batch` → `Release` → `TryFlush` 在同一调用栈里把 pending 树全部 flush 完才把控制权还给宿主；Unity 集成层（`SpokeUnityBootstrap`）只接管日志，没有任何 Update/帧驱动。所以 spoke 的 Auto 模式决定为**忠实同步 inline flush**：核心不注册任何宿主定时器、不依赖任何宿主全局，纯 Lua、busted 本机可测；想要帧节拍的场景在 userland 组合（Manual 树 + `SetTimeOut`/`REPEAT_TIMEOUT` 回调里调 `flush()`），helper 不进核心。这与 effort 的"忠实全量移植"取向一致，也保住上游的振荡守卫、嵌套 flush、FlushLayer 排序语义——延后一拍的 flush 会改变这些语义。
 
 ## Considered Options

@@ -1,5 +1,8 @@
 # 库形态：整包落位 `common/packages/spoke/`，门面 `api.lua`
 
+> **目标宿主已切换为 SE 世界编辑器**（[ADR 0011](0011-se-is-the-only-target-host.md)）。
+> 本文的落位/分发机制与宿主能力无关，继续有效；正文中的原点版举例按历史记录读。
+
 spoke 以库的形式分发，ADR 0005 的接入机制（git submodule + 部署时字节拷贝、SHA 即版本）
 继续有效。但 ADR 0005 把落位钉在消费方 `src/spoke/`，并把"改库前缀以脱离消费方 src/ 树"
 列为否决项。本文推翻那两条，改采蛋仔 SE（se-fish）的 `common/packages/<包>/` 布局。

@@ -9,12 +9,13 @@ then records the Lua-specific interface choices already made by the map.
 ## 1. Destination and Scope
 
 The destination is a usable, testable Lua 5.4 library that faithfully ports the upstream Spoke
-Runtime and Reactive layers for the Eggy Party Lua host:
+Runtime and Reactive layers for the 蛋仔 SE (world editor) Lua host:
 
 - `common/packages/spoke/runtime/` contains the execution tree and scheduler.
 - `common/packages/spoke/reactive/` contains triggers, state, computations, and reactive variants.
 - `tests/` contains busted specs runnable by the repository's local tool tree.
-- The core library has no dependency on Eggy host globals, timers, EUI, or Unity.
+- The core library has no dependency on the SE host: no service lookups, no `RunService.Heartbeat`
+  subscription, no host timers, no host UI calls.
 
 "Faithful" means preserving lifecycle, cleanup ordering, scheduling order, batching,
 re-entrancy, fault boundaries, dependency tracking, and the upstream edge cases. It does not
@@ -23,7 +24,7 @@ mean preserving C# syntax, generic type parameters, delegate types, or identifie
 The following are not part of this port:
 
 - migration of the monopoly project to this library;
-- an Eggy frame/timer adapter inside the core library;
+- an SE frame/timer adapter inside the core library;
 - a Unity integration layer;
 - a deep equality implementation for arbitrary Lua tables;
 - a required object-pool optimization before behavior is correct.
@@ -32,11 +33,19 @@ The following are not part of this port:
 
 ### 2.1 Loading
 
-The repository root is the module root. These paths must work in tests and in the Eggy host.
-The host sandbox removes the `package` library and restricts `require` to the project's
-`script` directory, so there is no `package.path` to configure on the host: the library's
-`common/packages/spoke/` tree must be **physically placed** at `common/packages/spoke/` under the consumer's script
-root (conventionally via a git submodule plus a deploy-time copy — see ADR 0005):
+The repository root is the module root. These paths must work in tests and in the 蛋仔 SE host.
+The host sandbox removes the `package` library and restricts `require` to the script project
+directory, so there is no `package.path` to configure on the host: the library's
+`common/packages/spoke/` tree must be **physically placed** at `common/packages/spoke/` under
+the consumer's script project root (conventionally via a git submodule plus a deploy-time copy
+— see ADR 0005). SE's `require` takes a directory-prefixed module path with no `.lua` suffix
+and cannot cross ends (`server` cannot require `client`), so the package must sit under
+`common/` — the both-ends directory — to be usable from either end.
+
+The SE manual does not declare a Lua version; the sandbox was measured at Lua 5.4
+(`print(_VERSION)`, see `docs/research/se-sandbox-probe-evidence.md`). The library only relies
+on language features present since Lua 5.3 (bitwise operators, `math.maxinteger`), so the
+documented floor is >= 5.3.
 
 ```lua
 local spoke = require("common.packages.spoke.api")
@@ -692,12 +701,12 @@ and step debugging:
 ```lua
 local tree = SpokeTree.spawn_manual(root)
 tree:flush()  -- Manual trees need one initial flush to finish mounting
--- In an Eggy EVENT.REPEAT_TIMEOUT callback:
+-- Drive a Manual tree from RunService.Heartbeat:
 tree:flush()
 ```
 
 See `docs/integration-best-practices.md` for the full patterns. The core must not register
-`EVENT.REPEAT_TIMEOUT`, call `SetTimeOut`, or read host globals.
+host callbacks (for SE, e.g. `RunService.Heartbeat`), create host timers, or read host globals.
 
 ## 8. Acceptance and Test Mapping
 
@@ -729,8 +738,8 @@ The test suite must port the relevant upstream tests, including the following mi
 The two §8 groups flagged as gaps in #32 are now covered: batched notifications (#38) and
 minimum pending coordinate under chaotic scheduling (#40), in the files named above.
 
-Tests must run with ordinary Lua 5.4 and busted only. They must not require Eggy globals or the
-upstream C# project at test runtime.
+Tests must run with ordinary Lua 5.4 and busted only. They must not require host globals, the
+host runtime, or the upstream C# project at test runtime.
 
 ## 9. Source Authority
 

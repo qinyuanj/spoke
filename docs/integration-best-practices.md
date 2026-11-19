@@ -1,4 +1,4 @@
-# 蛋仔宿主集成最佳实践
+# 蛋仔 SE 宿主集成最佳实践
 
 范式决策见 `docs/adr/0004-auto-first-integration-paradigm.md`。
 
@@ -11,6 +11,16 @@
   EUI 写在回调返回前完成。与上游 C# 实战一致。
 - **Manual 树只用于三个保留场景**：高频写入合并（拖拽/进度动画——一帧内多次写同一
   状态只渲染一次）、大计算分帧（`tree:tick()` 逐步推进）、调试单步。
+
+**Manual 树的帧节拍由消费方提供**：SE 下唯一被手册称为"每帧触发一次"的入口是
+`RunService.Heartbeat`，回调收 `deltaTime`（秒）——帧率约 30fps 且会波动，按 `deltaTime`
+推进，不要按帧数：
+
+```lua
+local conn = RunService.Heartbeat:Connect(function(dt)
+  tree:flush()
+end)
+```
 
 ## 树的组织
 

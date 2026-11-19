@@ -1,22 +1,26 @@
-# 蛋仔宿主接入指南
+# 蛋仔 SE 宿主接入指南
 
-把 spoke 引入一个蛋仔（Eggy Party）UGC 项目的通用步骤。决策依据见
+把 spoke 引入一个蛋仔 SE（世界编辑器）项目的通用步骤。决策依据见
 `docs/adr/0009-package-layout-common-packages.md`（落位与门面）与
 `docs/adr/0005-distribution-submodule-deploy-copy.md`（submodule + 部署拷贝机制）；使用姿势（Auto/Manual 树、
 EUI 场景）见 `docs/integration-best-practices.md`。
 
 ## 宿主约束（为什么只能物理落位）
 
-蛋仔宿主的 Lua 沙盒（monopoly/docs/reference/eggy/guide/env.md，eggy-vendor 真源）：
+SE 的 Lua 沙盒（《工坊手册》`/manual/se/lua/01-project-setup-and-entrypoints.html` 白名单表，
+加本仓 `docs/research/eggy-u5-lua-runtime.md`、`docs/research/se-host-capabilities.md`）：
 
-- **移除了 `package` 库**（连同 `io`、`os`、`debug`）——宿主侧没有 `package.path`
-  可配置。
-- **`require` 只允许加载项目 `script` 目录下的 Lua 模块**——模块能否被加载完全
-  取决于文件是否物理存在于 script 目录树内。
-- 开发者模式（`LuaAPI.enable_developer_mode()`）虽解除部分限制，但只在 PC 编辑器
-  试玩时有效，游戏逻辑不能依赖它。
+- **移除了 `package` 库**（连同 `io`、`os`、`debug`）——宿主侧没有 `package.path` 可配置。
+- **`require` 只允许加载脚本工程目录下的 Lua 模块**，且必须带目录前缀、不带 `.lua` 后缀、**不能跨端**
+  （`server` 不能 require `client`，反之亦然）。端目录是 `data` / `common` / `client` / `server`，
+  **spoke 必须落在 `common/` 下才能被双端 require**。
+- 开发者模式只在 PC 编辑器内试玩时有效，手机版编辑器与发布后的地图都无效——游戏逻辑不能依赖它。
 
-因此接入机制只有一个：**把库文件物理拷进消费方项目的 script 目录树**。
+因此接入机制只有一个：**把库文件物理拷进消费方工程目录树的 `common/packages/spoke/`**。
+
+**版本取证**：SE 手册未声明 Lua 版本，沙盒实测 Lua 5.4（真机 `print(_VERSION)`，见
+`docs/research/se-sandbox-probe-evidence.md`）；库只用到 5.3 起的语言特性（位运算、
+`math.maxinteger`），最低要求写作 ≥5.3。**接入前先在试玩里 `print(_VERSION)` 取证**。
 
 ## 落位约束：固定 `common/packages/spoke/`
 
@@ -82,4 +86,4 @@ main 分支，没有跨版本协调成本；将来出现多消费方时再议 ta
 monopoly 是本指南的第一个消费方实例：
 它的部署链路已经把 `src/` 整树 byte 镜像到 Windows 侧 Eggy 目录；接入只需在挂
 submodule 后，给自己的部署拷贝清单加一条 `common/packages/spoke/` 镜像。**monopoly 的迁移本身不在本
-effort 范围内**（见 wayfinder map 的 Out of scope），此处仅作为机制示例。
+effort 范围内**（它仍在原点版宿主上；见 wayfinder map 的 Out of scope），此处仅作为机制示例。

@@ -1,5 +1,8 @@
 # 发布与复用形态：git submodule + 部署时拷贝
 
+> **目标宿主已切换为 SE 世界编辑器**（[ADR 0011](0011-se-is-the-only-target-host.md)）。
+> 本文的落位/分发机制与宿主能力无关，继续有效；正文中的原点版举例按历史记录读。
+
 > **Status: superseded by [0009](0009-package-layout-common-packages.md)** —
 > 落位前缀已改为 `common/packages/spoke/`；本文的 submodule + 部署拷贝机制与版本纪律仍然有效。
 

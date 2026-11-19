@@ -1,6 +1,6 @@
 # spoke
 
-Port of the [Spoke](https://github.com/Adam4lexander/Spoke) C# reactive runtime to Lua 5.4 for the 蛋仔 (Eggy Party) UGC platform.
+Port of the [Spoke](https://github.com/Adam4lexander/Spoke) C# reactive runtime to Lua 5.4 for the 蛋仔 (Eggy Party) UGC platform, targeting its **SE (world editor)** host.
 
 Windows is the only supported environment
 ([ADR 0010](docs/adr/0010-windows-native-environment.md)). Commands are written for
@@ -44,6 +44,7 @@ as-is; a legacy console needs `chcp 65001` first.
 ## require paths
 
 Library modules resolve repo-root-relative (`require("common.packages.spoke.runtime.epoch")`
-→ `./common/packages/spoke/runtime/epoch.lua`). In the 蛋仔 host, the library must be
-physically placed at `common/packages/spoke/` under the consumer's script root (the host
-sandbox has no `package.path`) — see `docs/eggy-host-integration-guide.md`.
+→ `./common/packages/spoke/runtime/epoch.lua`). In the 蛋仔 SE host, the library must be
+physically placed at `common/packages/spoke/` under the consumer's script project root (the
+host sandbox has no `package.path`, and `require` cannot cross ends — `common/` is the
+both-ends directory) — see `docs/eggy-host-integration-guide.md`.

@@ -5,9 +5,9 @@ Glossary of the domain language for this project. Implementation details do not 
 ## The effort
 
 - **Spoke** — the C# reactive runtime being ported (source: <https://github.com/Adam4lexander/Spoke>). The upstream.
-- **spoke** — this repo: the Lua 5.4 port of Spoke, targeting the 蛋仔 host.
-- **蛋仔宿主 (host)** — the Eggy Party UGC Lua environment: Lua 5.4, single-threaded synchronous execution, host globals `GlobalAPI` / `GameAPI` / `SetTimeOut` / `EditorAPI`, EUI node-tree UI.
-- **monopoly** — sister project on the same host; the prior art for Lua foundations (scope, memo, class) and conventions.
+- **spoke** — this repo: the Lua 5.4 port of Spoke, targeting the SE world editor host.
+- **SE 宿主 (host)** — 蛋仔世界编辑器（SE）的 Lua 运行时：Lua 5.4（沙盒实测；库最低 5.3），沙盒移除 `io`/`os`/`package`/`debug`，单线程同步执行，宿主服务经 `game:GetService` 取，每帧回调是 `RunService.Heartbeat`，UI 是 EUI 节点树。
+- **monopoly** — 原点版（帧同步）宿主上的姊妹项目；本仓移植的前身与沿用约定的来源。
 
 ## Runtime layer
 
