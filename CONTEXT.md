@@ -36,6 +36,7 @@ Glossary of the domain language for this project. Implementation details do not 
 - **Package** — `common/packages/` 下的一个目录：目录名即模块命名空间的一段，整块交付、整块覆盖，仓库是唯一真源。不专指官方包——官方作者版包与自研库同处这一层（ADR 0009）。
 - **Require prefix** — 库内所有 `require` 的固定前缀 `common.packages.spoke.`：仓库根即模块根，同一个模块名在测试里和在消费方里逐字相同。
 - **Facade** — 包对外的唯一入口 `api.lua`。不靠目录折叠加载，消费方写 `require("common.packages.spoke.api")`。
+- **宿主包 (host package)** — 与核心包平级的 `common/packages/spoke_eggy/`：把一棵 Auto 树挂到一个 Unit 上，管它的生命周期、日志前缀与一个 `is_alive`，不管帧节拍。核心包不依赖它，也不在 13 类公共面里（ADR 0012）。
 
 ## Cross-cutting
 

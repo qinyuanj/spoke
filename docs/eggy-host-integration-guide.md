@@ -68,18 +68,62 @@ end
 assert(mirror("vendor/spoke/common/packages/spoke", target .. "/common/packages/spoke"))
 ```
 
-要点只有两条，与具体脚本写法无关：
+要点与具体脚本写法无关：
 
 - **镜像，不是合并**——`/MIR` 先重置 `common/packages/spoke/` 目标目录，否则库里删掉/改名的
   文件会在部署树里残留成幽灵模块。
 - **byte 拷贝**——不做编码/换行转换，拷完即部署源的真值；仓库换行由 `.gitattributes` 钉成
   LF，所以宿主收到的是 LF 源码（ADR 0010）。
+- **要用宿主层就多一条**——`spoke_eggy` 是第二个包（[ADR 0012](adr/0012-host-package-outside-the-core.md)），
+  只在需要「面板 / manager 随 Unit 销毁自动拆树」时才镜像 `common/packages/spoke_eggy/`；
+  不用它就不拷，核心包不受影响。
 
 ### 3. 版本纪律：submodule SHA 即版本
 
 不打 semver tag、不维护 CHANGELOG 对齐——`git submodule` 锁定的 SHA 就是版本号。
 升级 = 在消费方 repo 里把 submodule 指到新 commit 并提交。当前单一消费方、一条
 main 分支，没有跨版本协调成本；将来出现多消费方时再议 tag。
+
+## 宿主层：面板与 manager 怎么挂 `spoke_eggy`
+
+`common/packages/spoke_eggy/` 是与核心包平级的 SE 宿主层，形状照上游 `SpokeBehaviour`：
+你只写 `init`，树的生命周期、日志前缀与一个 `is_alive` 由包代劳（分层理由与它不做的三件事见
+[ADR 0012](adr/0012-host-package-outside-the-core.md)）。
+
+```lua
+local spoke_eggy = require("common.packages.spoke_eggy.api")
+
+-- 面板：一次挂载，一句 init
+function FishingPanel.mount(unit)
+  return spoke_eggy.behaviour(unit, function(s, self)
+    local roster = s:dock("roster")
+    s:effect(function(tick)
+      -- 用 block 自己的 builder：init 的那个在 init 返回后就密封了
+      if tick:d(self.is_alive) then
+        -- 读 State / 写 Dock
+      end
+    end)
+  end, { name = "FishingPanel" })
+end
+
+-- manager 同理：一棵 Auto 树挂在一个 Unit 上，显式结束时 manager:dispose()
+local manager = spoke_eggy.behaviour(world_unit, function(s, self)
+  -- ...
+end, { name = "RoundManager" })
+```
+
+要点：
+
+- **树名**：`options.name` > `Unit.Name` > `"SpokeBehaviour"`，后缀 `:SpokeTree`。客户端 Unit 的
+  `Name` 可能是空串，重要面板请显式传 `name`。
+- **返回的 handle**：`b.root` 是那棵 `SpokeTree`（可读 `b.root.fault`）；`b.is_alive` 是
+  `State<boolean>`；`b:dispose()` 幂等，拆树并断开 `Destroying`。
+- **`is_alive` 只覆盖显式销毁**（含父 Unit 被销毁的级连），**不覆盖关局**：关局时引擎不触发
+  `Destroying`，所以别把关局清理挂在这上面——没 dispose 的树随关局一起没了。
+- **init 出错不抛给宿主**：故障记在 `b.root.fault`，日志带树名前缀转发回 `SpokeError.log`。
+- **不给 Manual 树**：要分帧推进就 `SpokeTree.spawn_manual` + 自己连 `Destroying`，节拍用
+  `RunService.Heartbeat`，见 `docs/integration-best-practices.md`。
+- **不需要 Unit 生命周期就别用它**：那就是 `SpokeTree.spawn`。
 
 ## 第一个实例：monopoly
 
