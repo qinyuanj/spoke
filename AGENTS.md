@@ -15,6 +15,10 @@ Port of the [Spoke](https://github.com/Adam4lexander/Spoke) C# reactive runtime 
 - Line endings are LF in the repository and in the working tree (`.gitattributes`); no BOM.
 - Run the suite with `busted` from the global LuaRocks. A change is not finished until it
   reports `0 failures / 0 errors`; coverage is `busted --coverage`.
+- Two lanes: `busted` (the suite) and `busted --run=sandbox`, which loads the library with
+  the SE global set installed — no `io`/`os`/`package`/`debug`, no `__mode`/`__gc`, and
+  `require` confined to the package. Neither lane sees the other's files, and a change is
+  not finished until both report `0 failures / 0 errors`.
 
 ## Agent skills
 
