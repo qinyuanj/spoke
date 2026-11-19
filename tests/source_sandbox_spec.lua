@@ -1,0 +1,103 @@
+-- Guard: the library source must stay loadable in the SE sandbox.
+-- docs/research/eggy-u5-lua-runtime.md records what the host keeps: io / os /
+-- package / debug are removed, setmetatable refuses __mode and __gc, and require
+-- only reaches the script project. tests/sandbox/restricted_globals.lua proves the
+-- load at run time (`busted --run=sandbox`); this spec proves no source path
+-- reaches for what the host removes, including paths the lane never executes.
+
+local ROOT = "common/packages/spoke"
+
+-- The one shape the sandbox tolerates: a guarded stack probe that degrades to nil
+-- when the host has no debug library (spoke_error.lua, spoke_exception.lua).
+local GUARDED_DEBUG = "type%(%s*debug%s*%)%s*==%s*[\"']table[\"']"
+
+local LIBRARIES = {
+  { name = "io", pattern = "%f[%w_]io%s*[%.:]" },
+  { name = "os", pattern = "%f[%w_]os%s*[%.:]" },
+  { name = "package", pattern = "%f[%w_]package%s*[%.:]" },
+  { name = "debug", pattern = "%f[%w_]debug%s*[%.:]", guard = GUARDED_DEBUG },
+}
+
+local METATABLE_FIELDS = { "__mode", "__gc" }
+
+local function list_lua_files()
+  local sep = package.config:sub(1, 1)
+  local cmd = sep == "\\"
+    and ('dir /b /s /a-d "' .. ROOT:gsub("/", "\\") .. '"')
+    or ('find "' .. ROOT .. '" -type f -name "*.lua"')
+  local files = {}
+  local pipe = io.popen(cmd)
+  if not pipe then
+    return files
+  end
+  for line in pipe:lines() do
+    line = line:gsub("\r$", "")
+    if line:sub(-4) == ".lua" then
+      files[#files + 1] = line
+    end
+  end
+  pipe:close()
+  return files
+end
+
+local function read_file(path)
+  local handle = io.open(path, "r")
+  assert(handle, "cannot read " .. path)
+  local text = handle:read("*a")
+  handle:close()
+  return text
+end
+
+-- Comment lines talk about the sandbox in prose; only executable lines are scanned.
+local function code_lines(path)
+  local lines = {}
+  local number = 0
+  for line in (read_file(path) .. "\n"):gmatch("([^\n]*)\n") do
+    number = number + 1
+    if line:gsub("^%s+", ""):sub(1, 2) ~= "--" then
+      lines[number] = line
+    end
+  end
+  return lines
+end
+
+local function scan(rules, allow)
+  local offenders = {}
+  for _, path in ipairs(list_lua_files()) do
+    for number, line in pairs(code_lines(path)) do
+      for _, rule in ipairs(rules) do
+        if line:find(rule.pattern) then
+          local tolerated = rule.guard and allow and allow(line, rule) or false
+          if not tolerated then
+            offenders[#offenders + 1] = path .. ":" .. number .. " -> " .. rule.name
+          end
+        end
+      end
+    end
+  end
+  table.sort(offenders)
+  return offenders
+end
+
+describe("SE sandbox source rules", function()
+
+  it("discovers the package modules", function()
+    assert.is_true(#list_lua_files() > 20)
+  end)
+
+  it("never touches a library the host removes", function()
+    local offenders = scan(LIBRARIES, function(line, rule)
+      return rule.name == "debug" and line:find(GUARDED_DEBUG) ~= nil
+    end)
+    assert.are.same({}, offenders)
+  end)
+
+  it("never asks setmetatable for __mode or __gc", function()
+    local rules = {}
+    for _, field in ipairs(METATABLE_FIELDS) do
+      rules[#rules + 1] = { name = field, pattern = field }
+    end
+    assert.are.same({}, scan(rules))
+  end)
+
+end)
