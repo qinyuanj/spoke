@@ -37,8 +37,9 @@ The repository root is the module root. These paths must work in tests and in th
 The host sandbox removes the `package` library and restricts `require` to the script project
 directory, so there is no `package.path` to configure on the host: the library's
 `common/packages/spoke/` tree must be **physically placed** at `common/packages/spoke/` under
-the consumer's script project root (conventionally via a git submodule plus a deploy-time copy
-— see ADR 0005). SE's `require` takes a directory-prefixed module path with no `.lua` suffix
+the consumer's script project root (via a pinned git submodule plus a deploy-time copy, or a
+vendored byte mirror recorded at the same upstream commit SHA — see ADR 0013). SE's `require`
+takes a directory-prefixed module path with no `.lua` suffix
 and cannot cross ends (`server` cannot require `client`), so the package must sit under
 `common/` — the both-ends directory — to be usable from either end.
 
