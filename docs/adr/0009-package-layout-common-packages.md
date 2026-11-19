@@ -2,6 +2,8 @@
 
 > **目标宿主已切换为 SE 世界编辑器**（[ADR 0011](0011-se-is-the-only-target-host.md)）。
 > 本文的落位/分发机制与宿主能力无关，继续有效；正文中的原点版举例按历史记录读。
+> 「一个包」指核心包本身仍是一个包；SE 宿主层是它平级的第二个包，方向见
+> [ADR 0012](0012-host-package-outside-the-core.md)。
 
 spoke 以库的形式分发，ADR 0005 的接入机制（git submodule + 部署时字节拷贝、SHA 即版本）
 继续有效。但 ADR 0005 把落位钉在消费方 `src/spoke/`，并把"改库前缀以脱离消费方 src/ 树"

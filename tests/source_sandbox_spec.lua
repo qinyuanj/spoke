@@ -4,8 +4,13 @@
 -- only reaches the script project. tests/sandbox/restricted_globals.lua proves the
 -- load at run time (`busted --run=sandbox`); this spec proves no source path
 -- reaches for what the host removes, including paths the lane never executes.
+--
+-- Both packages ship into a consumer's project tree, so both are scanned: the core
+-- package and the SE host package (ADR 0012). The sandbox lane still cold-loads the
+-- core only; the host package is proved host-global-free in the default lane
+-- (tests/host/spoke_eggy_spec.lua), which is where its fake Unit lives.
 
-local ROOT = "common/packages/spoke"
+local ROOTS = { "common/packages/spoke", "common/packages/spoke_eggy" }
 
 -- The one shape the sandbox tolerates: a guarded stack probe that degrades to nil
 -- when the host has no debug library (spoke_error.lua, spoke_exception.lua).
@@ -20,11 +25,11 @@ local LIBRARIES = {
 
 local METATABLE_FIELDS = { "__mode", "__gc" }
 
-local function list_lua_files()
+local function list_lua_files(root)
   local sep = package.config:sub(1, 1)
   local cmd = sep == "\\"
-    and ('dir /b /s /a-d "' .. ROOT:gsub("/", "\\") .. '"')
-    or ('find "' .. ROOT .. '" -type f -name "*.lua"')
+    and ('dir /b /s /a-d "' .. root:gsub("/", "\\") .. '"')
+    or ('find "' .. root .. '" -type f -name "*.lua"')
   local files = {}
   local pipe = io.popen(cmd)
   if not pipe then
@@ -37,6 +42,16 @@ local function list_lua_files()
     end
   end
   pipe:close()
+  return files
+end
+
+local function all_lua_files()
+  local files = {}
+  for _, root in ipairs(ROOTS) do
+    for _, path in ipairs(list_lua_files(root)) do
+      files[#files + 1] = path
+    end
+  end
   return files
 end
 
@@ -63,7 +78,7 @@ end
 
 local function scan(rules, allow)
   local offenders = {}
-  for _, path in ipairs(list_lua_files()) do
+  for _, path in ipairs(all_lua_files()) do
     for number, line in pairs(code_lines(path)) do
       for _, rule in ipairs(rules) do
         if line:find(rule.pattern) then
@@ -81,8 +96,9 @@ end
 
 describe("SE sandbox source rules", function()
 
-  it("discovers the package modules", function()
-    assert.is_true(#list_lua_files() > 20)
+  it("discovers both packages", function()
+    assert.is_true(#list_lua_files(ROOTS[1]) > 20)
+    assert.is_true(#list_lua_files(ROOTS[2]) > 0)
   end)
 
   it("never touches a library the host removes", function()
