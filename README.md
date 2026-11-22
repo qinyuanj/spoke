@@ -22,7 +22,7 @@ Verified with Lua 5.4.6, LuaRocks 3.12.2 and busted 2.3.0-1; older busted is unt
 busted
 ```
 
-A change is finished only when this reports `0 failures / 0 errors` (266 successes when
+A change is finished only when this reports `0 failures / 0 errors` (299 successes when
 this was written). `.busted` is the only runner configuration: it puts the
 repository root on the Lua path — specs require library modules repo-root-relative
 (`require("common.packages.spoke.runtime.epoch")`) — and it discovers the spec files.

@@ -151,6 +151,56 @@ describe("SpokeTree", function()
     assert.is_false(tree:has_pending())
   end)
 
+  it("tree_guard_faults_when_an_epoch_retriggers_itself", function()
+    local ports
+    local ticks = 0
+    local Root = Epoch.extend("Root", {
+      init = function(_, s)
+        ports = s:ports()
+        return function()
+          ticks = ticks + 1
+          if ticks < 5000 then
+            ports:request_tick()
+          end
+        end
+      end,
+    })
+    local tree = SpokeTree.spawn_manual(Root.new(), {
+      logger = { error = function() end },
+    })
+
+    tree:flush()
+
+    assert.is_true(SpokeException.is(tree.fault))
+    assert.is_truthy(tostring(tree.fault.cause):find("Exceed oscillation limit", 1, true))
+    assert.is_false(tree:has_pending())
+    assert.is_true(ticks < 5000)
+    tree:dispose()
+  end)
+
+  it("tree_guard_starts_over_when_the_host_ticks_manually", function()
+    local ports
+    local ticks = 0
+    local Root = Epoch.extend("Root", {
+      init = function(_, s)
+        ports = s:ports()
+        return function()
+          ticks = ticks + 1
+          ports:request_tick()
+        end
+      end,
+    })
+    local tree = SpokeTree.spawn_manual(Root.new())
+
+    for _ = 1, 3000 do
+      tree:tick()
+    end
+
+    assert.is_nil(tree.fault)
+    assert.are.same(ticks, 3000)
+    tree:dispose()
+  end)
+
   it("flush_can_process_more_than_1000_ordinary_epochs", function()
     local ticks = 0
     local Child = Epoch.extend("Child", {
