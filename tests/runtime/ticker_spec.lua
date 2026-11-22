@@ -1,8 +1,70 @@
 local Epoch = require("common.packages.spoke.runtime.epoch")
+local SpokeException = require("common.packages.spoke.runtime.spoke_exception")
 local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 local Ticker = require("common.packages.spoke.runtime.ticker")
 
 describe("Ticker", function()
+
+  local StepTicker = Ticker.extend("StepTicker", {
+    constructor = function(self, child, max_passes)
+      self.child = child
+      self.max_passes = max_passes
+    end,
+    bootstrap = function(self, s)
+      if self.max_passes ~= nil then
+        s:loop_guard(self.max_passes)
+      end
+      s:on_tick(function(context)
+        context:tick_next()
+      end)
+      return self.child
+    end,
+  })
+
+  local DrainTicker = Ticker.extend("DrainTicker", {
+    constructor = function(self, child, max_passes)
+      self.child = child
+      self.max_passes = max_passes
+    end,
+    bootstrap = function(self, s)
+      if self.max_passes ~= nil then
+        s:loop_guard(self.max_passes)
+      end
+      local ports = s:ports()
+      s:on_tick(function(context)
+        while ports:has_pending() do
+          context:tick_next()
+        end
+      end)
+      return self.child
+    end,
+  })
+
+  local SelfRetrigger = Epoch.extend("SelfRetrigger", {
+    constructor = function(self, stop_after, on_tick)
+      self.stop_after = stop_after
+      self.on_tick = on_tick
+    end,
+    init = function(self, s)
+      local ports = s:ports()
+      local ticks = 0
+      return function()
+        self.on_tick()
+        ticks = ticks + 1
+        if ticks < self.stop_after then
+          ports:request_tick()
+        end
+      end
+    end,
+  })
+
+  local quiet_logger = { error = function() end }
+
+  local function assert_loop_guard_fault(tree)
+    assert.is_true(SpokeException.is(tree.fault))
+    assert.is_truthy(tostring(tree.fault.cause):find("Exceed oscillation limit", 1, true))
+    assert.is_false(tree:has_pending())
+  end
 
   it("pending_epochs_are_delivered_in_coordinate_order", function()
     local events = {}
@@ -378,6 +440,145 @@ describe("Ticker", function()
       T:tick_next()
     end)
     tree:dispose()
+  end)
+
+  it("loop_guard_faults_self_retriggering_epoch_under_single_step_ticker", function()
+    local ticks = 0
+    local tree = SpokeTree.spawn_manual(
+      StepTicker.new(SelfRetrigger.new(5000, function() ticks = ticks + 1 end)),
+      { logger = quiet_logger })
+
+    tree:flush()
+
+    assert_loop_guard_fault(tree)
+    assert.is_true(ticks < 5000)
+    tree:dispose()
+  end)
+
+  it("loop_guard_faults_self_retriggering_epoch_under_drain_ticker", function()
+    local ticks = 0
+    local tree = SpokeTree.spawn_manual(
+      DrainTicker.new(SelfRetrigger.new(5000, function() ticks = ticks + 1 end)),
+      { logger = quiet_logger })
+
+    tree:flush()
+
+    assert_loop_guard_fault(tree)
+    assert.is_true(ticks < 5000)
+    tree:dispose()
+  end)
+
+  it("loop_guard_faults_ping_ponging_epochs_under_drain_ticker", function()
+    local first_ports
+    local second_ports
+    local ticks = 0
+    local Root = Epoch.extend("Root", {
+      init = function(_, s)
+        s:call(Epoch.extend("First", {
+          init = function(_, child_s)
+            first_ports = child_s:ports()
+            return function()
+              ticks = ticks + 1
+              if ticks < 5000 then
+                second_ports:request_tick()
+              end
+            end
+          end,
+        }).new())
+        s:call(Epoch.extend("Second", {
+          init = function(_, child_s)
+            second_ports = child_s:ports()
+            return function()
+              ticks = ticks + 1
+              if ticks < 5000 then
+                first_ports:request_tick()
+              end
+            end
+          end,
+        }).new())
+      end,
+    })
+    local tree = SpokeTree.spawn_manual(DrainTicker.new(Root.new()), { logger = quiet_logger })
+
+    tree:flush()
+
+    assert_loop_guard_fault(tree)
+    assert.is_true(ticks < 5000)
+    tree:dispose()
+  end)
+
+  it("loop_guard_allows_single_step_ticker_to_work_through_many_epochs", function()
+    local ticked = 0
+    local Leaf = Epoch.extend("Leaf", {
+      init = function()
+        return function()
+          ticked = ticked + 1
+        end
+      end,
+    })
+    local Group = Epoch.extend("Group", {
+      init = function(_, s)
+        for _ = 1, 250 do
+          s:call(Leaf.new())
+        end
+      end,
+    })
+    local Root = Epoch.extend("Root", {
+      init = function(_, s)
+        for _ = 1, 6 do
+          s:call(Group.new())
+        end
+      end,
+    })
+    local tree = SpokeTree.spawn_manual(StepTicker.new(Root.new()))
+
+    tree:flush()
+
+    assert.is_nil(tree.fault)
+    assert.are.same(ticked, 1500)
+    tree:dispose()
+  end)
+
+  it("loop_guard_limit_is_configurable_and_zero_disables_it", function()
+    for _, max_passes in ipairs({ 5000, 0 }) do
+      local ticks = 0
+      local tree = SpokeTree.spawn_manual(
+        DrainTicker.new(SelfRetrigger.new(3000, function() ticks = ticks + 1 end), max_passes),
+        { logger = quiet_logger })
+
+      tree:flush()
+
+      assert.is_nil(tree.fault)
+      assert.are.same(ticks, 3000)
+      tree:dispose()
+    end
+  end)
+
+  it("loop_guard_starts_over_when_ticker_runs_out_of_work", function()
+    local reader
+    local reader_ticks = 0
+    local eager = SpokeTree.spawn_eager(Epoch.extend("Reader", {
+      init = function(_, s)
+        reader = s:ports()
+        return function()
+          reader_ticks = reader_ticks + 1
+        end
+      end,
+    }).new())
+    local writer = SpokeTree.spawn(Epoch.extend("Writer", {
+      init = function()
+        return function()
+          for _ = 1, 3000 do
+            reader:request_tick()
+          end
+        end
+      end,
+    }).new())
+
+    assert.is_nil(eager.fault)
+    assert.are.same(reader_ticks, 3001)
+    eager:dispose()
+    writer:dispose()
   end)
 
 -- #40: port of TickerTests.Ticker_AlwaysTicksLowestPendingCoordFirst_UnderChaoticScheduling —

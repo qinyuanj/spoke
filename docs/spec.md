@@ -240,6 +240,7 @@ The bootstrap builder supports the Epoch builder operations plus:
 
 ```lua
 s:on_tick(fn)
+s:loop_guard(max_passes)
 s:ports() -> ticker_ports
 ```
 
@@ -254,6 +255,13 @@ end
 An OnTick callback must call `tick_next` at least once or pause the ticker. Otherwise the ticker
 raises an error to prevent an infinite flush loop. It may call `tick_next` repeatedly to drain
 multiple pending epochs.
+
+Every ticker has an infinite loop guard. Within one host entry, it counts each `tick_next` whose
+minimum pending epoch sorts before the previously ticked epoch, or repeats the same non-Ticker
+epoch. Repeating a nested Ticker is progress through its own queue and is left to that ticker's
+guard. The count resets when the ticker runs out of pending work or control returns to the host.
+After 1000 counted passes by default, `tick_next` faults through the normal error boundary.
+`loop_guard(max_passes)` changes that budget during bootstrap; zero or less disables the guard.
 
 Ticker ports are capturable after bootstrap:
 
@@ -307,8 +315,8 @@ tree:dispose()
 ```
 
 `tick` and `flush` are synchronous, are valid only on Manual trees, and raise on re-entrancy.
-`tick` leaves later pending work queued. `flush` drains until stable, subject to the tree
-oscillation guard. Disposal detaches the complete tree in reverse order. Disposal requested
+`tick` leaves later pending work queued. `flush` drains until stable, subject to the Ticker
+loop guard. Disposal detaches the complete tree in reverse order. Disposal requested
 while a callback is executing is deferred until the active frame finishes.
 
 Auto trees reject explicit `tick` and `flush`. They flush synchronously when scheduled, so an
@@ -345,8 +353,9 @@ The runtime guard permits at most 100 scheduling-order oscillation passes. When 
 the condition, clears pending Auto trees, and returns control to the host. It must not loop
 forever.
 
-The SpokeTree drain has its own 1000 tree-coordinate pass guard. When exceeded it faults/stops
-that tree and logs the error.
+The Ticker loop guard described in section 3.5 applies to every SpokeTree as well as custom
+nested tickers. When exceeded it faults/stops the tree and logs the error. Host-driven Manual
+ticks start with a fresh count, as does each separate run that drains a ticker's pending queue.
 
 Manual and Auto trees may coexist. A Manual flush does not change the tree ordering rules and
 may cause pending Auto work to drain as the runtime regains control, matching upstream mixed-mode
@@ -665,11 +674,12 @@ The following scenarios are normative:
    recursing through the subscriber list.
 7. A subscriber that throws does not suppress later subscribers.
 8. An Effect that writes a State it reads may schedule itself repeatedly until the values
-   converge. The guards detect execution-order regression — a pass whose minimum pending
-   coordinate is *lower* than the previous pass (oscillation *between* epochs): the tree faults
-   after 1000 such passes, the runtime after 100. A single computation re-exciting itself
-   (e.g. one Effect reading and writing the same State forever) never regresses the minimum and
-   is **not** caught, matching upstream.
+   converge. Ticker guards detect execution-order regression — a pass whose minimum pending
+   coordinate is *lower* than the previous pass — and retriggering the same non-Ticker epoch.
+   The Ticker faults after 1000 such passes by default; the cross-tree runtime guard logs and
+   clears pending Auto trees after 100. A single computation re-exciting itself (e.g. one Effect reading and writing the same
+   State forever) is therefore caught. Separate host entries and runs that drain the queue start
+   with a fresh Ticker count, so legitimate long-running or manually stepped work is preserved.
 9. A faulted epoch cannot be re-armed. A custom Ticker may catch a `SpokeException` and pause or
    otherwise contain it; an uncaught fault reaches the tree boundary.
 10. Disposing from inside an active Tick is deferred until the active frame completes.

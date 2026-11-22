@@ -4,6 +4,8 @@ Suite: `.toolcache/luarocks/bin/busted` ran **263 successes, 0 failures, 0 error
 Upstream: 142 [Test] methods in 17 files (48 ReactiveTests + 94 RuntimeTests). Lua: 263 specs after
 library-only repository trimming removed the example suites.
 
+> Historical snapshot taken before upstream v1.3.2; these counts are not the current suite inventory.
+
 ## 1. Coverage table (counts per group)
 
 | Upstream group | # | Lua counterpart file(s) | Ported | Gaps |
