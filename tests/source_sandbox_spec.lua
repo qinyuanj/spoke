@@ -1,6 +1,6 @@
 -- Guard: the library source must stay loadable in the SE sandbox.
 -- docs/research/eggy-u5-lua-runtime.md records what the host keeps: io / os /
--- package / debug are removed, setmetatable refuses __mode and __gc, and require
+-- package / debug are removed, setmetatable refuses __gc, and require
 -- only reaches the script project. tests/sandbox/restricted_globals.lua proves the
 -- load at run time (`busted --run=sandbox`); this spec proves no source path
 -- reaches for what the host removes, including paths the lane never executes.
@@ -23,7 +23,7 @@ local LIBRARIES = {
   { name = "debug", pattern = "%f[%w_]debug%s*[%.:]", guard = GUARDED_DEBUG },
 }
 
-local METATABLE_FIELDS = { "__mode", "__gc" }
+local METATABLE_FIELDS = { "__gc" }
 
 local function list_lua_files(root)
   local sep = package.config:sub(1, 1)
@@ -97,8 +97,21 @@ end
 describe("SE sandbox source rules", function()
 
   it("discovers both packages", function()
-    assert.is_true(#list_lua_files(ROOTS[1]) > 20)
-    assert.is_true(#list_lua_files(ROOTS[2]) > 0)
+    local found = {}
+    for _, path in ipairs(all_lua_files()) do
+      local normalized = path:gsub("\\", "/"):lower()
+      for _, root in ipairs(ROOTS) do
+        local marker = "/" .. root:lower() .. "/"
+        local at = normalized:find(marker, 1, true)
+        if at then
+          found[root .. "/" .. normalized:sub(at + marker:len())] = true
+        end
+      end
+    end
+    assert.is_true(found["common/packages/spoke/api.lua"])
+    assert.is_true(found["common/packages/spoke/runtime/epoch.lua"])
+    assert.is_true(found["common/packages/spoke/reactive/state.lua"])
+    assert.is_true(found["common/packages/spoke_eggy/api.lua"])
   end)
 
   it("never touches a library the host removes", function()
@@ -108,7 +121,7 @@ describe("SE sandbox source rules", function()
     assert.are.same({}, offenders)
   end)
 
-  it("never asks setmetatable for __mode or __gc", function()
+  it("never asks setmetatable for __gc", function()
     local rules = {}
     for _, field in ipairs(METATABLE_FIELDS) do
       rules[#rules + 1] = { name = field, pattern = field }

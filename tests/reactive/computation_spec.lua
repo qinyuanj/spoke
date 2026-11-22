@@ -203,7 +203,9 @@ describe("Computation", function()
     local a = State.new(0)
     local b = State.new(0)
     local should_raise = false
+    local runs = 0
     local comp = TestEffect.new("raising", function(s)
+      runs = runs + 1
       local _ = s:d(a)
       if should_raise then
         error("boom")
@@ -219,10 +221,11 @@ describe("Computation", function()
     SpokeError.log = previous_log
 
     assert.is_not_nil(comp.fault)
-    -- The finally-equivalent ran during the faulted tick: the unread slot for b
-    -- was dropped and unsubscribed even though the block raised.
-    assert.are.same(#comp._tracker._dynamic, 1)
-    assert.are.same(comp._tracker._dep_index, 1)
+    assert.are.same(runs, 2)
+    -- The finally-equivalent dropped b before it was read. Its later write
+    -- must not schedule another run of this computation.
+    b:set(1)
+    assert.are.same(runs, 2)
     tree:dispose()
   end)
 

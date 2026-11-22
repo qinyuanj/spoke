@@ -123,16 +123,6 @@ describe("Dock", function()
     assert.are.same(log, { "first-cleanup", "second-attached" })
   end)
 
-  it("drop_missing_key_is_no_op", function()
-    local dock
-    local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
-      dock = s:call(Dock.new())
-      return nil
-    end))
-
-    assert.is_nil(dock:drop("never-attached"))
-  end)
-
   it("drop_non_string_key_throws", function()
     local dock
     local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)

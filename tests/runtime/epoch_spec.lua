@@ -392,6 +392,8 @@ describe("Epoch", function()
 
     assert.is_false(wide_child._tick_cursor:is_valid())
     assert.is_true(first_child:compare_to(wide_child) < 0)
+    assert.is_true(wide_child:compare_to(first_child) > 0)
+    assert.are.same(wide_child:compare_to(wide_child), 0)
   end)
 
   it("coordinate_comparison_falls_back_for_deep_trees", function()
@@ -424,6 +426,7 @@ describe("Epoch", function()
     assert.is_false(left_leaf._tick_cursor:is_valid())
     assert.is_false(right_leaf._tick_cursor:is_valid())
     assert.is_true(left_leaf:compare_to(right_leaf) < 0)
+    assert.is_true(right_leaf:compare_to(left_leaf) > 0)
   end)
 
   it("detach_unwinds_mixed_attachments_in_reverse_order", function()

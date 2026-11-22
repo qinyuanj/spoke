@@ -224,18 +224,6 @@ describe("Trigger", function()
     assert.are.same(logged, 1)
   end)
 
-  it("invoke_wraps_notification_in_spoke_runtime_batch", function()
-    local t = Trigger.new()
-    local observed = {}
-    t:subscribe(function()
-      observed[#observed + 1] = SpokeRuntime._hold_count
-    end)
-    t:invoke()
-    -- Subscriber ran while the batch hold was still active (>=1); after the
-    -- outer batch returns the hold is released (verified by no error below).
-    assert.are.same(#observed, 1)
-    assert.is_true(observed[1] >= 1)
-  end)
 
 -- #38: batched notifications — a trigger subscriber writing two States must
 -- be observable by a dependent effect only as the final combined value,

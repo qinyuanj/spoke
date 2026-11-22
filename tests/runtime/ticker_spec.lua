@@ -319,9 +319,11 @@ describe("Ticker", function()
 
     local wide_tree = SpokeTree.spawn_manual(WideTicker.new())
     wide_tree:flush()
-    assert.are.same(#wide_events, 300)
-    assert.are.same(wide_events[1], 1)
-    assert.are.same(wide_events[300], 300)
+    local expected_wide = {}
+    for index = 1, 300 do
+      expected_wide[index] = index
+    end
+    assert.are.same(wide_events, expected_wide)
   end)
 
 -- #34: upstream isTicking spans the whole Tick frame, including the rollback
@@ -596,7 +598,33 @@ describe("Ticker", function()
       local ports = {}
       local ticked = {}
       local all_ids = {}
-      local function build(level, id)
+      local rank = {}
+      local next_rank = 0
+      local function topology(level, id)
+        local node = { id = id, children = {} }
+        all_ids[#all_ids + 1] = id
+        if level < max_level then
+          if level < 4 then
+            for i = 1, 2 do
+              node.children[#node.children + 1] = topology(level + 1, id .. "." .. i)
+            end
+          else
+            node.children[1] = topology(level + 1, id .. ".c")
+          end
+        end
+        return node
+      end
+      local function assign_rank(node)
+        for _, child in ipairs(node.children) do
+          assign_rank(child)
+        end
+        next_rank = next_rank + 1
+        rank[node.id] = next_rank
+      end
+      local root = topology(0, "r")
+      assign_rank(root)
+
+      local function build(node)
         local Node = Epoch.extend("Node", {
           -- Only requested nodes may tick: no auto-arm at attach.
           auto_arm_tick_after_init = false,
@@ -605,17 +633,8 @@ describe("Ticker", function()
           end,
           init = function(self, s)
             ports[self.id] = s:ports()
-            all_ids[#all_ids + 1] = self.id
-            if level < max_level then
-              if level < 4 then
-                -- Branch near the root for coordinate variety...
-                for i = 1, 2 do
-                  s:call(build(level + 1, id .. "." .. i))
-                end
-              else
-                -- ...then a single chain so deep levels stay O(depth) nodes.
-                s:call(build(level + 1, id .. ".c"))
-              end
+            for _, child in ipairs(node.children) do
+              s:call(build(child))
             end
             return function()
               ticked[#ticked + 1] = self.id
@@ -623,7 +642,7 @@ describe("Ticker", function()
           end,
         })
         -- Pass the name explicitly so _new_instance doesn't consume the id.
-        return Node.new("Node", id)
+        return Node.new("Node", node.id)
       end
 
       local ticker_ports
@@ -632,15 +651,10 @@ describe("Ticker", function()
           ticker_ports = s:ports()
           s:on_tick(function(context)
             while ticker_ports:has_pending() do
-              local expected = ticker_ports:peek_next()
-              local got = context:tick_next()
-              -- Identity compare: a deep table compare would be O(tree) per epoch
-              -- and quadratic over a fuzz run, so this asserts identity instead.
-              assert.is_true(got == expected,
-                "tick_next must deliver the pending minimum coordinate")
+              context:tick_next()
             end
           end)
-          return build(0, "r")
+          return build(root)
         end,
       })
 
@@ -665,7 +679,14 @@ describe("Ticker", function()
           ports[id]:request_tick()
         end
         tree:flush()
-        assert.are.same(#ticked, #shuffled, "each requested epoch ticks once per round")
+        local expected = {}
+        for _, id in ipairs(shuffled) do
+          expected[#expected + 1] = id
+        end
+        table.sort(expected, function(left, right)
+          return rank[left] < rank[right]
+        end)
+        assert.are.same(ticked, expected)
         ticked = {}
       end
 

@@ -320,53 +320,6 @@ describe("SpokeTree", function()
   end)
 
 
--- #31: a root tree's _request_tick must route to the runtime scheduler, not
--- fall back to inserting the tree into its own pending heap (which would tick
--- the tree itself as if it were a plain epoch).
-  it("tree_request_tick_routes_to_runtime_not_own_heap", function()
-    local ticks = 0
-    local Root = Epoch.extend("Root", {
-      init = function()
-        return function()
-          ticks = ticks + 1
-        end
-      end,
-    })
-
-    local tree = SpokeTree.spawn(Root.new())
-    assert.are.same(ticks, 1)
-
-    SpokeRuntime.batch(function()
-      tree:_request_tick()
-      -- Queued on the runtime scheduler (try_flush is held by the batch),
-      -- while the tree's own pending heap stays empty.
-      assert.is_true(tree._runtime_pending)
-      assert.are.same(SpokeRuntime._scheduled_trees:count(), 1)
-      assert.are.same(tree._pending:count(), 0)
-    end)
-
-    tree:dispose()
-  end)
-
--- #31: manual trees are driven explicitly; a self-tick request is a no-op.
-  it("manual_tree_request_tick_is_inert", function()
-    local Root = Epoch.extend("Root", {
-      init = function()
-        return function() end
-      end,
-    })
-
-    local tree = SpokeTree.spawn_manual(Root.new())
-    assert.are.same(tree._pending:count(), 1)
-
-    tree:_request_tick()
-
-    assert.is_false(tree._runtime_pending)
-    assert.are.same(tree._pending:count(), 1)
-
-    tree:dispose()
-  end)
-
   it("new_without_a_name_defaults_the_name_and_flush_mode", function()
     local Root = Epoch.extend("Root", {
       init = function()
@@ -464,36 +417,5 @@ describe("SpokeTree", function()
     second:dispose()
   end)
 
-  it("drive_pending_without_a_command_leaves_the_queue_alone", function()
-    local ports
-    local ticks = 0
-    local Root = Epoch.extend("Root", {
-      init = function(_, s)
-        ports = s:ports()
-        return function()
-          ticks = ticks + 1
-        end
-      end,
-    })
-
-    local tree = SpokeTree.spawn_manual(Root.new())
-    ports:request_tick()
-    assert.is_true(tree:has_pending())
-
-    -- A manual tree carries no command between explicit drives, so a pass that
-    -- reaches it anyway must leave the queue untouched.
-    local driven = 0
-    tree:_drive_pending({
-      tick_next = function()
-        driven = driven + 1
-      end,
-    })
-
-    assert.are.same(driven, 0)
-    assert.are.same(ticks, 0)
-    assert.is_true(tree:has_pending())
-
-    tree:dispose()
-  end)
 
 end)

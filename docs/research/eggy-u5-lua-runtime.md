@@ -559,7 +559,12 @@ editor_state = idle
 
 ## 15. 已知冲突与风险（需运行时验证）
 
-### 15.1 `setmetatable` 弱表：文档 vs 生产代码
+> **当前实测结论（2026-11）**：`docs/research/se-sandbox-probe-evidence.md`
+> 已关闭本节的不确定性。编辑器试玩的服务端与客户端都接受 `__mode = "k"`
+> 且强制回收后弱键消失；`__gc` 仍被 `setmetatable` 显式拒绝。下文保留手册原文、
+> 历史推断与取证过程，不再作为当前运行时结论。
+
+## 15.1 `setmetatable` 弱表：文档 vs 生产代码
 
 - **文档**：[S1] 白名单 `setmetatable` 一行写明「不可使用 `__mode` 和 `__gc` 域」。
 - **实例**：本机 `D:\dev\github\se-fish`（真实 SE 项目）在**生产代码**里用了弱表，`grep __mode` 共 10 处，例如：
