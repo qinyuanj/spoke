@@ -156,6 +156,7 @@ describe("Reaction", function()
     assert.is_not_nil(tree)
 
     trigger:invoke()
+    assert.is_nil(tree.fault)
     tree:dispose()
   end)
 

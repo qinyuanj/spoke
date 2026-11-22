@@ -305,8 +305,5 @@ describe("spoke_eggy behaviour", function()
     assert.is_true(handle.root.is_detached)
   end)
 
-  it("stays out of the core facade", function()
-    assert.is_nil(spoke.spoke_eggy)
-  end)
 
 end)

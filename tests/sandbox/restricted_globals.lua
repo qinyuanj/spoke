@@ -1,7 +1,8 @@
 -- SE sandbox lane: the library must load and run with the SE global set installed.
 --
 -- docs/research/eggy-u5-lua-runtime.md records what the host keeps: io / os /
--- package / debug are removed, setmetatable refuses __mode and __gc, and require
+-- package / debug are removed, setmetatable refuses __gc but permits measured
+-- __mode weak tables (docs/research/se-sandbox-probe-evidence.md), and require
 -- only reaches the script project. This lane reproduces that global set around a
 -- cold load of common.packages.spoke.api and drives a tree under it, so "spoke
 -- loads in SE" is something the suite proves instead of something prose claims.
@@ -49,13 +50,8 @@ local function enter()
   end)
 
   rawset(_G, "setmetatable", function(target, mt)
-    if type(mt) == "table" then
-      if mt.__mode ~= nil then
-        error("SE sandbox: setmetatable refuses __mode", 2)
-      end
-      if mt.__gc ~= nil then
-        error("SE sandbox: setmetatable refuses __gc", 2)
-      end
+    if type(mt) == "table" and mt.__gc ~= nil then
+      error("SE sandbox: setmetatable refuses __gc", 2)
     end
     return real_setmetatable(target, mt)
   end)
@@ -141,7 +137,7 @@ describe("SE sandbox lane", function()
       assert.is_nil(probe.absent[name], name .. " must be gone inside the window")
     end
     assert.is_false(probe.require_outside_ok, "require must not reach outside " .. PREFIX)
-    assert.is_false(probe.weak_ok, "setmetatable must refuse __mode")
+    assert.is_true(probe.weak_ok, "measured SE permits __mode weak tables")
     assert.is_false(probe.gc_ok, "setmetatable must refuse __gc")
     assert.are.same(42, probe.answer, "ordinary metatables must keep working")
   end)

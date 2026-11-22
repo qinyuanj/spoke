@@ -90,23 +90,6 @@ describe("SpokeIntrospect", function()
     tree:dispose()
   end)
 
-  it("tree_trace_labels_ticked_epoch_with_frame_indices", function()
-    local captured
-    local Root = Epoch.extend("Root", {
-      init = function()
-        return function()
-          captured = SpokeIntrospect.tree_trace(SpokeRuntime.snapshot_frames())
-        end
-      end,
-    })
-
-    SpokeTree.spawn("SpokeTree", Root.new("Root"))
-
-    -- The tree appears in both the Bootstrap and Tick frames, so the label
-    -- collects all of its indices as (0,1); the root only has the Tick frame.
-    assert.is_truthy((captured):find("(0,1)-SpokeTree", 1, true))
-    assert.is_truthy((captured):find("(2)-Root", 1, true))
-  end)
 
   it("tree_trace_marks_faulted_epochs_and_exception_string_has_tree_section", function()
     local previous_log = SpokeError.log

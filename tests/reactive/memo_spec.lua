@@ -252,20 +252,25 @@ describe("Memo", function()
   it("direct_constructor_with_name_and_triggers", function()
     local trigger = Trigger.new()
     local src = State.new(1)
+    local runs = 0
     local memo = Memo.new("direct", function(m)
-      return m:d(src) * 3
+      runs = runs + 1
+      return m:d(src) * 3 + runs
     end, trigger)
 
     local tree = SpokeTree.spawn(memo)
 
     assert.are.same(memo.name, "direct")
-    assert.are.same(memo:now(), 3)
+    assert.are.same(runs, 1)
+    assert.are.same(memo:now(), 4)
 
     trigger:invoke()
-    assert.are.same(memo:now(), 3)
+    assert.are.same(runs, 2)
+    assert.are.same(memo:now(), 5)
 
     src:set(2)
-    assert.are.same(memo:now(), 6)
+    assert.are.same(runs, 3)
+    assert.are.same(memo:now(), 9)
 
     tree:dispose()
   end)

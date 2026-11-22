@@ -1,6 +1,7 @@
 local Computation = require("common.packages.spoke.reactive.computation")
 local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
 local LambdaEpoch = require("common.packages.spoke.runtime.lambda_epoch")
+local Memo = require("common.packages.spoke.reactive.memo")
 local SpokeError = require("common.packages.spoke.runtime.spoke_error")
 local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 local State = require("common.packages.spoke.reactive.state")
@@ -249,17 +250,21 @@ describe("EffectBuilder", function()
 
     local tree = SpokeTree.spawn(TestEffect.new("e", function(s)
       local _ = s:d(state)
+      local child = s:call(LambdaEpoch.new("anchor", function()
+        return nil
+      end))
       s:log("tick log")
-      captured = SpokeIntrospect.get_children(s._s._owner)
+      captured = SpokeIntrospect.get_children(SpokeIntrospect.get_parent(child))
     end))
 
-    assert.are.same(#captured, 1)
-    assert.are.same(captured[1].name, "Log: tick log")
+    assert.are.same(#captured, 2)
+    assert.are.same(captured[2].name, "Log: tick log")
 
     state:set(1)
-    local after_rerun = SpokeIntrospect.get_children(captured[1]._parent)
-    assert.are.same(#after_rerun, 1, "tick-time log child is rolled back and rebuilt")
-    assert.are.same(after_rerun[1].name, "Log: tick log")
+    local after_rerun = SpokeIntrospect.get_children(SpokeIntrospect.get_parent(captured[1]))
+    assert.are.same(#after_rerun, 2, "tick-time log child remains exactly one after rerun")
+    assert.are.same(after_rerun[1].name, "anchor")
+    assert.are.same(after_rerun[2].name, "Log: tick log")
 
     tree:dispose()
   end)
@@ -287,17 +292,28 @@ describe("EffectBuilder", function()
   it("dock_returns_dock_callable_after_window", function()
     local dock
 
-    local tree = SpokeTree.spawn(TestEffect.new("e", function(s)
+    local tree = SpokeTree.spawn_manual(TestEffect.new("e", function(s)
       dock = s:dock()
     end))
+    tree:flush()
 
-    assert.is_not_nil(dock)
-    local child = LambdaEpoch.new(function() end)
+    local log = {}
+    local child = LambdaEpoch.new(function(s)
+      log[#log + 1] = "init"
+      s:on_cleanup(function()
+        log[#log + 1] = "cleanup"
+      end)
+      return function()
+        log[#log + 1] = "tick"
+      end
+    end)
     dock:call("k", child)
-    assert.is_true(child._attached)
+    assert.are.same(log, { "init" })
+    tree:tick()
+    assert.are.same(log, { "init", "tick" })
 
     tree:dispose()
-    assert.is_true(child.is_detached)
+    assert.are.same(log, { "init", "tick", "cleanup" })
   end)
 
 end)
@@ -315,6 +331,19 @@ describe("MemoBuilder", function()
     assert.is_nil(MemoBuilder.memo)
     assert.is_nil(MemoBuilder.effect)
     assert.is_nil(MemoBuilder.dock)
+
+    local captured
+    local memo = Memo.new(function(s)
+      captured = s
+      return nil
+    end)
+    local tree = SpokeTree.spawn(memo)
+    for _, method in ipairs({ "try_import", "reaction", "phase", "log" }) do
+      assert.has_error(function()
+        captured[method](captured)
+      end, nil, method .. " must stay outside the Memo selector surface")
+    end
+    tree:dispose()
   end)
 
   it("d_tracks_and_selector_reruns", function()

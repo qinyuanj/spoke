@@ -138,28 +138,34 @@ describe("SpokeRuntime", function()
 -- SpokeTree overrides compare_to for the scheduler, so the assertion calls
 -- the base epoch-comparison seam `_compare_to`, the colon-call equivalent of
 -- upstream's `(inner as Epoch).CompareTo(main)`.
-  it("boosted_tree_flushes_in_same_pass_and_boost_expires", function()
+  it("scoped_boost_expires_with_creator_frame", function()
     local inner = nil
-    local cmp_during_boost = 0
-    local main = nil
-    main = LambdaEpoch.new("Main", function(s)
+    local outer_ports
+    local order = {}
+    local main = LambdaEpoch.new("Main", function(s)
+      outer_ports = s:ports()
       return function()
+        order[#order + 1] = "outer"
         if inner ~= nil then
           return
         end
         inner = SpokeTree.spawn("Inner", LambdaEpoch.new("InnerRoot", function(s)
-          return nil
+          s:ports()
+          return function()
+            order[#order + 1] = "inner"
+          end
         end))
-        cmp_during_boost = inner:_compare_to(main)
       end
     end)
 
     local outer = SpokeTree.spawn("Outer", main)
-
-    assert.is_true(cmp_during_boost > 0,
-      "nested-spawned Inner must order after Outer while its scheduling boost is active")
-    assert.is_nil(SpokeRuntime._boosted_trees[inner], "boost expired after bootstrap")
-    assert.is_nil(SpokeRuntime._boosted_trees[outer])
+    order = {}
+    SpokeRuntime.batch(function()
+      inner.main:_request_tick()
+      outer_ports:request_tick()
+    end)
+    assert.are.same(order, { "outer", "inner" },
+      "the newer nested tree loses its scoped boost after its creator frame closes")
 
     outer:dispose()
     inner:dispose()

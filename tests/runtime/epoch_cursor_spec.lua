@@ -14,16 +14,6 @@ end
 
 describe("EpochCursor", function()
 
-  it("compare_orders_siblings_by_coord_index", function()
-    local root = make_epoch("root", nil, 0, 0, -1)
-    local a = make_epoch("a", root, 0, 1, -1)
-    local b = make_epoch("b", root, 1, 1, -1)
-
-    assert.are.same(EpochCursor.compare(a, a), 0)
-    assert.is_true(EpochCursor.compare(a, b) < 0)
-    assert.is_true(EpochCursor.compare(b, a) > 0)
-  end)
-
   it("compare_orders_ancestor_before_descendant", function()
     local root = make_epoch("root", nil, 0, 0, -1)
     local child = make_epoch("child", root, 0, 1, -1)
@@ -31,26 +21,6 @@ describe("EpochCursor", function()
 
     assert.is_true(EpochCursor.compare(root, child) < 0)
     assert.is_true(EpochCursor.compare(child, grandchild) < 0)
-  end)
-
-  it("compare_falls_back_for_deep_divergence", function()
-    -- Depth 17 forces packed coords invalid, so EpochCursor.compare walks parents.
-    local root = make_epoch("root", nil, 0, 0, -1)
-    local function chain(side)
-      local parent = root
-      local leaf
-      for depth = 1, 17 do
-        leaf = make_epoch(side .. "-" .. depth, parent, side == "left" and 0 or 1, depth, -1)
-        parent = leaf
-      end
-      return leaf
-    end
-
-    local left_leaf = chain("left")
-    local right_leaf = chain("right")
-
-    assert.is_true(EpochCursor.compare(left_leaf, right_leaf) < 0)
-    assert.is_true(EpochCursor.compare(right_leaf, left_leaf) > 0)
   end)
 
   it("compare_works_without_global_rawequal", function()

@@ -118,8 +118,24 @@ end
 describe("package boundary", function()
 
   it("discovers both packages", function()
-    assert.is_true(#list_lua_files(CORE.root) > 20)
-    assert.is_true(#list_lua_files(HOST.root) > 0)
+    local function discovered(root)
+      local found = {}
+      for _, path in ipairs(list_lua_files(root)) do
+        local normalized = path:gsub("\\", "/"):lower()
+        local marker = "/" .. root:lower() .. "/"
+        local at = normalized:find(marker, 1, true)
+        if at then
+          found[normalized:sub(at + marker:len())] = true
+        end
+      end
+      return found
+    end
+
+    local core = discovered(CORE.root)
+    assert.is_true(core["api.lua"])
+    assert.is_true(core["runtime/epoch.lua"])
+    assert.is_true(core["reactive/state.lua"])
+    assert.is_true(discovered(HOST.root)["api.lua"])
   end)
 
   it("the core requires nothing outside common.packages.spoke", function()
