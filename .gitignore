@@ -5,3 +5,10 @@ tmp/
 target/
 luacov.stats.out
 luacov.report.out
+lessons
+# lesson authoring artifacts
+MISSION.md
+NOTES.md
+RESOURCES.md
+assets/
+reference/
