@@ -132,12 +132,6 @@ describe("SpokeRuntime", function()
     eager:dispose()
   end)
 
--- #39/#46: port of SpokeRuntimeTests.CompareTo_OrdersBySpawnOrder_WhileSpawnedTreeIsBoosted.
--- A nested-spawned tree receives a scoped scheduling boost so it flushes in
--- the current pass, but that boost must not leak into Epoch ordering:
--- SpokeTree overrides compare_to for the scheduler, so the assertion calls
--- the base epoch-comparison seam `_compare_to`, the colon-call equivalent of
--- upstream's `(inner as Epoch).CompareTo(main)`.
   it("scoped_boost_expires_with_creator_frame", function()
     local inner = nil
     local outer_ports
