@@ -2,9 +2,35 @@ local SpokeHandle = require("common.packages.spoke.runtime.spoke_handle")
 local SpokeError = require("common.packages.spoke.runtime.spoke_error")
 local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 
+---@class Spoke.Subscribable<T>
+---@field subscribe fun(self: any, fn: fun(value: T)): Spoke.SpokeHandle
+
+---@class Spoke.Signal<T>: Spoke.Subscribable<T>
+---@field now fun(self: any): T
+---@field unsubscribe fun(self: any, fn: fun(value: T))
+
+---@alias Spoke.TriggerList Spoke.Subscribable<any> | Spoke.Subscribable<any>[]
+
+---@class Spoke.TriggerSubscription<T>
+---@field id integer
+---@field fn (fun(value: T))?
+
+---@class Spoke.Trigger<T>: Spoke.Subscribable<T>
+---@field name string?
+---@field _subs Spoke.TriggerSubscription<T>[]
+---@field _dead_count integer
+---@field _id_count integer
+---@field _events table<integer, T>
+---@field _event_head integer
+---@field _event_tail integer
+---@field _is_flushing boolean
+---@field _dispatch_list (fun(value: T))[]?
 local Trigger = {}
 Trigger.__index = Trigger
 
+---@generic T
+---@param name? string
+---@return Spoke.Trigger<T>
 function Trigger.new(name)
   local self = setmetatable({
     name = name,
@@ -20,6 +46,11 @@ function Trigger.new(name)
   return self
 end
 
+---@generic T
+---@param subs Spoke.TriggerSubscription<T>[]
+---@param dead_count integer
+---@return Spoke.TriggerSubscription<T>[]
+---@return integer
 local function compact(subs, dead_count)
   if dead_count * 2 <= #subs then
     return subs, dead_count
@@ -37,6 +68,8 @@ local function compact(subs, dead_count)
   return subs, 0
 end
 
+---@param fn fun(value: any)
+---@return Spoke.SpokeHandle
 function Trigger:_subscribe(fn)
   if type(fn) ~= "function" then
     error("Trigger.subscribe expects a function", 2)
@@ -53,16 +86,20 @@ function Trigger:_subscribe(fn)
   end)
 end
 
+---@param fn fun(value: any)
+---@return Spoke.SpokeHandle
 function Trigger:subscribe(fn)
   return self:_subscribe(fn)
 end
 
+---@param id integer
 function Trigger:_unsub_by_id(id)
   local subs = self._subs
   local lo, hi = 1, #subs
   while lo <= hi do
     local mid = math.floor((lo + hi) / 2)
     local sub = subs[mid]
+    ---@cast sub -nil
     if sub.id < id then
       lo = mid + 1
     elseif sub.id > id then
@@ -78,6 +115,7 @@ function Trigger:_unsub_by_id(id)
   end
 end
 
+---@param fn fun(value: any)
 function Trigger:_unsub_by_fn(fn)
   local ids = {}
   for _, sub in ipairs(self._subs) do
@@ -90,6 +128,7 @@ function Trigger:_unsub_by_fn(fn)
   end
 end
 
+---@param fn fun(value: any)
 function Trigger:unsubscribe(fn)
   if type(fn) ~= "function" then
     error("Trigger.unsubscribe expects a function", 2)
@@ -97,6 +136,8 @@ function Trigger:unsubscribe(fn)
   self:_unsub_by_fn(fn)
 end
 
+---@param trigger Spoke.Trigger<any>
+---@return (fun(value: any))[]
 local function reset_dispatch_list(trigger)
   local list = trigger._dispatch_list
   if list == nil then
@@ -110,6 +151,8 @@ local function reset_dispatch_list(trigger)
   return list
 end
 
+---@param fn fun(value: any)
+---@param payload any
 local function invoke_subscriber(fn, payload)
   local ok, err = pcall(function()
     fn(payload)
@@ -119,6 +162,7 @@ local function invoke_subscriber(fn, payload)
   end
 end
 
+---@param payload any
 function Trigger:_dispatch(payload)
   local dispatch_list = reset_dispatch_list(self)
   for _, sub in ipairs(self._subs) do
@@ -151,6 +195,7 @@ function Trigger:_flush()
   end
 end
 
+---@param payload? any
 function Trigger:invoke(payload)
   local events = self._events
   self._event_tail = self._event_tail + 1

@@ -2,20 +2,40 @@ local SpokeHandle = require("common.packages.spoke.runtime.spoke_handle")
 local SpokeError = require("common.packages.spoke.runtime.spoke_error")
 local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 
+---@class Spoke.DisposableTable
+---@field dispose fun(self: any)
+
+---@alias Spoke.Disposable Spoke.DisposableTable | fun()
+
+---@class Spoke.EpochAttachment
+---@field kind "call" | "cleanup" | "use" | "handle" | "export"
+---@field key? string
+---@field value any
+
+---@class Spoke.EpochBuilder
+---@field _owner Spoke.Epoch
+---@field _active boolean
+---@field _frame_handle Spoke.FrameHandle?
+---@field private _ports Spoke.Ports?
 local EpochBuilder = {}
 EpochBuilder.__index = EpochBuilder
 
+---@type fun(message: any)
 local log_sink = function(message)
   SpokeError.log(message)
 end
 
+---@param fn fun(message: any)
 function EpochBuilder.set_log_sink(fn)
   log_sink = fn
 end
 
+---@class Spoke.Ports
+---@field private _owner Spoke.Epoch
 local Ports = {}
 Ports.__index = Ports
 
+---@param builder Spoke.EpochBuilder
 local function assert_active(builder)
   if not builder._active
     or not builder._frame_handle
@@ -24,27 +44,37 @@ local function assert_active(builder)
   end
 end
 
+---@param key any
 local function assert_export_key(key)
   if type(key) ~= "string" or key == "" then
     error("EpochBuilder export keys must be non-empty strings", 3)
   end
 end
 
+---@param builder Spoke.EpochBuilder
+---@param record Spoke.EpochAttachment
 local function attach_record(builder, record)
   local attachments = builder._owner._attachments
   attachments[#attachments + 1] = record
 end
 
+---@param value any
+---@return boolean
 local function is_epoch(value)
   return type(value) == "table" and type(value._attach) == "function"
 end
 
+---@param value any
+---@return boolean
 local function is_disposable(value)
   local kind = type(value)
   return kind == "function"
     or (kind == "table" and type(value.dispose) == "function")
 end
 
+---@param owner Spoke.Epoch
+---@param frame_handle Spoke.FrameHandle
+---@return Spoke.EpochBuilder
 function EpochBuilder.new(owner, frame_handle)
   return setmetatable({
     _owner = owner,
@@ -54,6 +84,9 @@ function EpochBuilder.new(owner, frame_handle)
   }, EpochBuilder)
 end
 
+---@generic T: Spoke.Epoch
+---@param child T
+---@return T
 function EpochBuilder:call(child)
   assert_active(self)
   if not is_epoch(child) then
@@ -70,6 +103,7 @@ function EpochBuilder:call(child)
   return child
 end
 
+---@param fn fun()
 function EpochBuilder:on_cleanup(fn)
   assert_active(self)
   if type(fn) ~= "function" then
@@ -78,6 +112,9 @@ function EpochBuilder:on_cleanup(fn)
   attach_record(self, { kind = "cleanup", value = fn })
 end
 
+---@generic T: Spoke.Disposable
+---@param resource T
+---@return T
 function EpochBuilder:use(resource)
   assert_active(self)
   if not is_disposable(resource) then
@@ -90,6 +127,7 @@ function EpochBuilder:use(resource)
   return resource
 end
 
+---@return Spoke.Ports
 function EpochBuilder:ports()
   assert_active(self)
   if not self._ports then
@@ -98,6 +136,9 @@ function EpochBuilder:ports()
   return self._ports
 end
 
+---@param log_s Spoke.EpochBuilder
+---@param message any
+---@return nil
 local function emit_log(log_s, message)
   local SpokeIntrospect = require("common.packages.spoke.runtime.spoke_introspect")
   local found, logger = log_s:try_import("logger")
@@ -113,6 +154,7 @@ local function emit_log(log_s, message)
   return nil
 end
 
+---@param message any
 function EpochBuilder:log(message)
   assert_active(self)
   local LambdaEpoch = require("common.packages.spoke.runtime.lambda_epoch")
@@ -121,6 +163,10 @@ function EpochBuilder:log(message)
   end))
 end
 
+---@generic T
+---@param key string
+---@param value T
+---@return T
 function EpochBuilder:export(key, value)
   assert_active(self)
   assert_export_key(key)
@@ -128,14 +174,19 @@ function EpochBuilder:export(key, value)
   return value
 end
 
+---@param key string
+---@return boolean found
+---@return any value
 function EpochBuilder:try_import(key)
   assert_active(self)
   assert_export_key(key)
   local epoch = self._owner
   local limit = #epoch._attachments
+  ---@cast epoch Spoke.Epoch?
   while epoch do
     for index = limit, 1, -1 do
       local record = epoch._attachments[index]
+      ---@cast record -nil
       if record.kind == "export" and record.key == key then
         return true, record.value
       end
@@ -146,6 +197,8 @@ function EpochBuilder:try_import(key)
   return false, nil
 end
 
+---@param key string
+---@return any
 function EpochBuilder:import(key)
   local found, value = self:try_import(key)
   if found then
@@ -158,8 +211,10 @@ function Ports:request_tick()
   local owner = self._owner
   local frame = owner._frame_handle
   if frame and frame:is_alive() then
+    ---@diagnostic disable-next-line: param-type-mismatch
     frame:on_pop_self(owner._request_tick)
   else
+    ---@diagnostic disable-next-line: need-check-nil
     owner:_request_tick()
   end
 end

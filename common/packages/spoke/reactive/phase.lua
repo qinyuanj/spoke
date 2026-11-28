@@ -3,11 +3,20 @@ local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
 
 local collect_triggers = Computation._collect_triggers
 
+---@class Spoke.Phase: Spoke.Computation
+---@field _mount_when Spoke.Signal<boolean>
+---@field _block (fun(s: Spoke.EffectBuilder))?
+---@field new fun(name_or_mount: string | Spoke.Signal<boolean>, mount_or_block: Spoke.Signal<boolean> | fun(s: Spoke.EffectBuilder), ...: any): Spoke.Phase
 local Phase = Computation.extend("Phase", {
+  ---@param self Spoke.Phase
+  ---@param mount_when Spoke.Signal<boolean>
+  ---@param block? fun(s: Spoke.EffectBuilder)
+  ---@param ... Spoke.TriggerList
   constructor = function(self, mount_when, block, ...)
     local normalized = collect_triggers(...)
     local triggers = {}
     for index = 1, #(normalized or {}) do
+      ---@diagnostic disable-next-line: need-check-nil
       triggers[index] = normalized[index]
     end
     triggers[#triggers + 1] = mount_when
@@ -16,6 +25,8 @@ local Phase = Computation.extend("Phase", {
     self._block = block
   end,
 
+  ---@param self Spoke.Phase
+  ---@param s Spoke.EpochBuilder
   on_run = function(self, s)
     if self._mount_when:now() then
       local builder = EffectBuilder.new(function(signal)

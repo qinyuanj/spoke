@@ -3,6 +3,8 @@ local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
 local LambdaEpoch = require("common.packages.spoke.runtime.lambda_epoch")
 local State = require("common.packages.spoke.reactive.state")
 
+---@param value any
+---@return boolean
 local function is_signal(value)
   return type(value) == "table"
     and type(value.now) == "function"
@@ -10,7 +12,17 @@ local function is_signal(value)
     and type(value.unsubscribe) == "function"
 end
 
+---@alias Spoke.EffectBlock fun(s: Spoke.EffectBuilder): any
+
+---@class Spoke.Effect<T>: Spoke.Computation, Spoke.Signal<T>
+---@field _block Spoke.EffectBlock?
+---@field _output_state Spoke.State<T>
+---@field _was_signal boolean
+---@field new fun(name_or_block: string | Spoke.EffectBlock?, block_or_triggers?: Spoke.EffectBlock | Spoke.TriggerList, triggers?: Spoke.TriggerList): Spoke.Effect<any>
 local Effect = Computation.extend("Effect", {
+  ---@param self Spoke.Effect<any>
+  ---@param block? Spoke.EffectBlock
+  ---@param triggers? Spoke.TriggerList
   constructor = function(self, block, triggers)
     if block ~= nil and type(block) ~= "function" then
       error("Effect.new expects a block function", 2)
@@ -21,6 +33,8 @@ local Effect = Computation.extend("Effect", {
     self._was_signal = false
   end,
 
+  ---@param self Spoke.Effect<any>
+  ---@param s Spoke.EpochBuilder
   on_run = function(self, s)
     if self._block == nil then
       return
@@ -52,14 +66,18 @@ local Effect = Computation.extend("Effect", {
   end,
 })
 
+---@return any
 function Effect:now()
   return self._output_state:now()
 end
 
+---@param fn fun(value: any)
+---@return Spoke.SpokeHandle
 function Effect:subscribe(fn)
   return self._output_state:subscribe(fn)
 end
 
+---@param fn fun(value: any)
 function Effect:unsubscribe(fn)
   return self._output_state:unsubscribe(fn)
 end

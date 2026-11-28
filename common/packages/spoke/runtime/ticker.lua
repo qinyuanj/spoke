@@ -3,6 +3,18 @@ local EpochClass = require("common.packages.spoke.runtime.epoch_class")
 local Heap = require("common.packages.spoke.runtime.heap")
 local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 
+---@class Spoke.Ticker: Spoke.Epoch
+---@field _pending Spoke.Heap<Spoke.Epoch>?
+---@field _on_tick (fun(context: Spoke.TickContext))[]
+---@field _paused boolean
+---@field _is_ticking boolean
+---@field _in_on_tick boolean
+---@field _did_continue boolean
+---@field _last_ticked Spoke.Epoch?
+---@field _pass_count integer
+---@field _max_passes integer
+---@field _guard_entry integer
+---@field _bootstrap_active boolean
 local Ticker = {}
 Ticker.__index = Ticker
 Ticker.__tostring = Epoch.__tostring
@@ -11,33 +23,53 @@ Ticker.is_ticker = true
 Ticker.auto_arm_tick_after_init = false
 setmetatable(Ticker, { __index = Epoch })
 
+---@class Spoke.TickerBuilder
+---@field private _builder Spoke.EpochBuilder
+---@field private _ticker Spoke.Ticker
 local TickerBuilder = {}
 TickerBuilder.__index = TickerBuilder
 
+---@class Spoke.TickerPorts
+---@field private _ticker Spoke.Ticker
 local TickerPorts = {}
 TickerPorts.__index = TickerPorts
 
+---@class Spoke.TickContext
+---@field private _ticker Spoke.Ticker
 local TickContext = {}
 TickContext.__index = TickContext
 
 local DEFAULT_MAX_PASSES = 1000
 
+---@generic T
+---@param value T
+---@return T
 local function identity(value)
   return value
 end
 
+---@param name string
+---@param definition? Spoke.EpochDefinition
+---@return table
 function Ticker.extend(name, definition)
   return EpochClass.define(Ticker, name, definition, Epoch.__tostring)
 end
 
+---@param ... any
+---@return Spoke.Ticker
 function Ticker.new(...)
   return EpochClass.new_instance(Ticker, ...)
 end
 
-function Ticker:bootstrap()
+---@param s Spoke.TickerBuilder
+---@return Spoke.Epoch
+---@diagnostic disable-next-line: unused
+function Ticker:bootstrap(s)
+  local _ = s
   error("Ticker subclasses must implement bootstrap", 2)
 end
 
+---@param ticker Spoke.Ticker
 local function run_on_tick_callbacks(ticker)
   for _, callback in ipairs(ticker._on_tick) do
     if not ticker._paused then
@@ -46,24 +78,29 @@ local function run_on_tick_callbacks(ticker)
   end
 end
 
+---@param ticker Spoke.Ticker
 local function assert_pass_advanced(ticker)
   if not ticker._did_continue and not ticker._paused then
     error("Ticker must tick_next() or pause() during on_tick")
   end
 end
 
+---@param ticker Spoke.Ticker
 local function request_next_pass(ticker)
   if ticker:has_pending() and not ticker._paused then
     ticker:_request_upstream()
   end
 end
 
+---@param ticker Spoke.Ticker
 local function run_on_tick_pass(ticker)
   run_on_tick_callbacks(ticker)
   assert_pass_advanced(ticker)
   request_next_pass(ticker)
 end
 
+---@param ticker Spoke.Ticker
+---@return Spoke.EpochTickFn
 local function make_tick_block(ticker)
   return function()
     if ticker._paused or not ticker:has_pending() then
@@ -79,6 +116,8 @@ local function make_tick_block(ticker)
   end
 end
 
+---@param builder Spoke.EpochBuilder
+---@return Spoke.EpochTickFn
 function Ticker:init(builder)
   self._pending = Heap.new(function(a, b)
     return a:compare_to(b)
@@ -117,6 +156,7 @@ function Ticker:_request_upstream()
   end
   local request = function()
     if self._is_tree then
+      ---@cast self Spoke.SpokeTree
       SpokeRuntime.schedule(self)
     elseif self._request_tick then
       self._request_tick()
@@ -130,27 +170,35 @@ function Ticker:_request_upstream()
   end
 end
 
+---@param node Spoke.Epoch
+---@return boolean
 local function is_live(node)
   return not (node.is_detached or node.fault)
 end
 
+---@param ticker Spoke.Ticker
+---@param had_pending boolean
+---@return boolean
 local function should_request_upstream(ticker, had_pending)
   return not ticker._is_ticking
     and not had_pending
     and not ticker._paused
 end
 
+---@param epoch Spoke.Epoch
 function Ticker:_schedule(epoch)
   if not (is_live(self) and is_live(epoch)) then
     return
   end
   local had_pending = self:has_pending()
+  ---@diagnostic disable-next-line: need-check-nil
   self._pending:insert(epoch)
   if should_request_upstream(self, had_pending) then
     self:_request_upstream()
   end
 end
 
+---@return boolean
 function Ticker:has_pending()
   if not self._pending then
     return false
@@ -166,18 +214,23 @@ function Ticker:has_pending()
   return false
 end
 
+---@return Spoke.Epoch?
 function Ticker:peek_next()
   if not self:has_pending() then
     return nil
   end
+  ---@diagnostic disable-next-line: need-check-nil
   return self._pending:peek_min()
 end
 
+---@param ticker Spoke.Ticker
 local function reset_loop_guard(ticker)
   ticker._last_ticked = nil
   ticker._pass_count = 0
 end
 
+---@param ticker Spoke.Ticker
+---@param next_epoch Spoke.Epoch
 local function check_loop_guard(ticker, next_epoch)
   local entry = SpokeRuntime._entry_count
   if entry ~= ticker._guard_entry then
@@ -202,6 +255,7 @@ local function check_loop_guard(ticker, next_epoch)
   end
 end
 
+---@return Spoke.Epoch
 function Ticker:tick_next()
   if not self._in_on_tick then
     error("tick_next() must be called from within an on_tick block", 2)
@@ -210,7 +264,9 @@ function Ticker:tick_next()
     error("Ticker has no pending epochs", 2)
   end
   self._did_continue = true
+  ---@diagnostic disable-next-line: need-check-nil
   check_loop_guard(self, self._pending:peek_min())
+  ---@diagnostic disable-next-line: need-check-nil
   local epoch = self._pending:remove_min()
   epoch:_tick()
   if not self:has_pending() then
@@ -262,6 +318,7 @@ function TickerBuilder:_assert_bootstrap()
   end
 end
 
+---@param fn fun(context: Spoke.TickContext)
 function TickerBuilder:on_tick(fn)
   self:_assert_bootstrap()
   if type(fn) ~= "function" then
@@ -270,47 +327,68 @@ function TickerBuilder:on_tick(fn)
   self._ticker._on_tick[#self._ticker._on_tick + 1] = fn
 end
 
+---@param max_passes integer
 function TickerBuilder:loop_guard(max_passes)
   self:_assert_bootstrap()
   self._ticker._max_passes = max_passes
 end
 
+---@return Spoke.TickerPorts
 function TickerBuilder:ports()
   return setmetatable({ _ticker = self._ticker }, TickerPorts)
 end
 
+---@generic T: Spoke.Disposable
+---@param resource T
+---@return T
 function TickerBuilder:use(resource)
   return self._builder:use(resource)
 end
 
+---@generic T: Spoke.Epoch
+---@param epoch T
+---@return T
 function TickerBuilder:call(epoch)
   return self._builder:call(epoch)
 end
 
+---@generic T
+---@param key string
+---@param value T
+---@return T
 function TickerBuilder:export(key, value)
   return self._builder:export(key, value)
 end
 
+---@param key string
+---@return any
 function TickerBuilder:import(key)
   return self._builder:import(key)
 end
 
+---@param key string
+---@return boolean found
+---@return any value
 function TickerBuilder:try_import(key)
   return self._builder:try_import(key)
 end
 
+---@param fn fun()
 function TickerBuilder:on_cleanup(fn)
   return self._builder:on_cleanup(fn)
 end
 
+---@param message any
 function TickerBuilder:log(message)
   return self._builder:log(message)
 end
 
+---@return boolean
 function TickerPorts:has_pending()
   return self._ticker:has_pending()
 end
 
+---@return Spoke.Epoch?
 function TickerPorts:peek_next()
   return self._ticker:peek_next()
 end
@@ -323,6 +401,7 @@ function TickerPorts:resume()
   self._ticker:resume()
 end
 
+---@return Spoke.Epoch
 function TickContext:tick_next()
   return self._ticker:tick_next()
 end

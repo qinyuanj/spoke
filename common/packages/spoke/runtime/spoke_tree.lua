@@ -5,6 +5,23 @@ local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 local Ordering = require("common.packages.spoke.runtime.ordering")
 local TreeFlush = require("common.packages.spoke.runtime.spoke_tree_flush")
 
+---@alias Spoke.FlushMode "Auto" | "Manual"
+---@alias Spoke.DriveCommand "flush" | "tick"
+
+---@class Spoke.SpokeTree: Spoke.Ticker
+---@field main Spoke.Epoch
+---@field flush_mode Spoke.FlushMode
+---@field flush_layer integer
+---@field _flush_layer integer
+---@field _is_tree boolean
+---@field _is_manual boolean
+---@field _bootstrapping boolean
+---@field _command Spoke.DriveCommand?
+---@field _driving boolean
+---@field _logger Spoke.Logger?
+---@field _ports Spoke.TickerPorts?
+---@field _timestamp integer?
+---@field _runtime_pending boolean
 local SpokeTree = {}
 SpokeTree.__index = SpokeTree
 SpokeTree.__tostring = Epoch.__tostring
@@ -13,10 +30,18 @@ SpokeTree.is_ticker = true
 SpokeTree.auto_arm_tick_after_init = false
 setmetatable(SpokeTree, { __index = Ticker })
 
+---@generic T
+---@param value T
+---@return T
 local function identity(value)
   return value
 end
 
+---@param tree Spoke.SpokeTree
+---@param mode Spoke.FlushMode
+---@param services? table<string, any>
+---@return boolean ok
+---@return any error_value
 local function run_bootstrap(tree, mode, services)
   tree._bootstrapping = true
   tree._timestamp = SpokeRuntime.next_timestamp()
@@ -37,6 +62,12 @@ local function run_bootstrap(tree, mode, services)
   return ok, error_value
 end
 
+---@param name string
+---@param root Spoke.Epoch
+---@param mode Spoke.FlushMode
+---@param layer integer
+---@param services? table<string, any>
+---@return Spoke.SpokeTree
 local function create(name, root, mode, layer, services)
   if type(root) ~= "table" or type(root._attach) ~= "function" then
     error("SpokeTree.spawn expects an unattached Epoch root", 2)
@@ -58,6 +89,13 @@ local function create(name, root, mode, layer, services)
   return tree
 end
 
+---@param default_name string
+---@param first string | Spoke.Epoch
+---@param second? any
+---@param third? any
+---@return string name
+---@return Spoke.Epoch root
+---@return table<string, any>? services
 local function named_args(default_name, first, second, third)
   if type(first) == "string" then
     return first, second, third
@@ -65,7 +103,12 @@ local function named_args(default_name, first, second, third)
   return default_name, first, second
 end
 
+---@param root Spoke.Epoch
+---@param mode? Spoke.FlushMode
+---@param layer? integer
+---@param services? table<string, any>
 function SpokeTree:constructor(root, mode, layer, services)
+  local _ = services
   self.main = root
   self.flush_mode = mode or "Auto"
   self._flush_layer = layer or 0
@@ -80,6 +123,14 @@ function SpokeTree:constructor(root, mode, layer, services)
   self._runtime_pending = false
 end
 
+---@overload fun(name: string, root: Spoke.Epoch, mode?: Spoke.FlushMode, layer?: integer, services?: table<string, any>): Spoke.SpokeTree
+---@overload fun(root: Spoke.Epoch, mode?: Spoke.FlushMode, layer?: integer, services?: table<string, any>): Spoke.SpokeTree
+---@param first string | Spoke.Epoch
+---@param second? any
+---@param third? any
+---@param fourth? any
+---@param fifth? any
+---@return Spoke.SpokeTree
 function SpokeTree.new(first, second, third, fourth, fifth)
   local name, root, mode, layer, services
   if type(first) == "string" then
@@ -90,21 +141,41 @@ function SpokeTree.new(first, second, third, fourth, fifth)
   return create(name, root, mode or "Auto", layer or 0, services)
 end
 
+---@overload fun(name: string, root: Spoke.Epoch, services?: table<string, any>): Spoke.SpokeTree
+---@overload fun(root: Spoke.Epoch, services?: table<string, any>): Spoke.SpokeTree
+---@param first string | Spoke.Epoch
+---@param second? Spoke.Epoch | table<string, any>
+---@param third? table<string, any>
+---@return Spoke.SpokeTree
 function SpokeTree.spawn(first, second, third)
   local name, root, services = named_args("SpokeTree", first, second, third)
   return create(name, root, "Auto", 0, services)
 end
 
+---@overload fun(name: string, root: Spoke.Epoch, services?: table<string, any>): Spoke.SpokeTree
+---@overload fun(root: Spoke.Epoch, services?: table<string, any>): Spoke.SpokeTree
+---@param first string | Spoke.Epoch
+---@param second? Spoke.Epoch | table<string, any>
+---@param third? table<string, any>
+---@return Spoke.SpokeTree
 function SpokeTree.spawn_eager(first, second, third)
   local name, root, services = named_args("SpokeTree (Eager)", first, second, third)
   return create(name, root, "Auto", -1, services)
 end
 
+---@overload fun(name: string, root: Spoke.Epoch, services?: table<string, any>): Spoke.SpokeTree
+---@overload fun(root: Spoke.Epoch, services?: table<string, any>): Spoke.SpokeTree
+---@param first string | Spoke.Epoch
+---@param second? Spoke.Epoch | table<string, any>
+---@param third? table<string, any>
+---@return Spoke.SpokeTree
 function SpokeTree.spawn_manual(first, second, third)
   local name, root, services = named_args("SpokeTree (Manual)", first, second, third)
   return create(name, root, "Manual", -math.maxinteger, services)
 end
 
+---@param s Spoke.TickerBuilder
+---@return Spoke.Epoch
 function SpokeTree:bootstrap(s)
   local found, logger = s:try_import("logger")
   if found then
@@ -117,14 +188,18 @@ function SpokeTree:bootstrap(s)
   return self.main
 end
 
+---@param other Spoke.SpokeTree
+---@return integer
 function SpokeTree:compare_to(other)
   local by_layer = Ordering.compare(self._flush_layer, other._flush_layer)
   if by_layer ~= 0 then
     return by_layer
   end
-  return Ordering.compare(self._timestamp, other._timestamp)
+  return Ordering.compare(self._timestamp --[[@as integer]], other._timestamp --[[@as integer]])
 end
 
+---@param message string
+---@param error_value any
 function SpokeTree:_log_error(message, error_value)
   local logger = self._logger
   if type(logger) == "table" and type(logger.error) == "function" then
@@ -136,10 +211,12 @@ function SpokeTree:_log_error(message, error_value)
   end
 end
 
+---@param context Spoke.TickContext
 function SpokeTree:_drive_pending(context)
   TreeFlush.drive(self, context)
 end
 
+---@param command Spoke.DriveCommand
 function SpokeTree:_drive_manual(command)
   if self.flush_mode ~= "Manual" then
     error("Only Manual trees can be explicitly driven", 2)

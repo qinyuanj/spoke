@@ -8,6 +8,41 @@ local EpochFrame = require("common.packages.spoke.runtime.epoch_frame")
 local EpochScheduling = require("common.packages.spoke.runtime.epoch_scheduling")
 local EpochTeardown = require("common.packages.spoke.runtime.epoch_teardown")
 
+---@alias Spoke.EpochTickFn fun(s: Spoke.EpochBuilder)
+
+---@class Spoke.Epoch
+---@field name string
+---@field is_detached boolean
+---@field fault Spoke.SpokeException?
+---@field is_ticker? boolean
+---@field auto_arm_tick_after_init? boolean
+---@field _default_name? string
+---@field _attachments Spoke.EpochAttachment[]
+---@field _attached boolean
+---@field _tick_index integer
+---@field _frame_depth integer
+---@field _frame_handle Spoke.FrameHandle?
+---@field _detach_requested boolean
+---@field _detaching? boolean
+---@field _is_ticker boolean
+---@field _is_ticking? boolean
+---@field _is_tree? boolean
+---@field _is_manual? boolean
+---@field _is_pending? boolean
+---@field _auto_arm_tick_after_init boolean
+---@field _parent Spoke.Epoch?
+---@field _coord_index integer
+---@field _import_index integer
+---@field _depth integer
+---@field _coords Spoke.PackedTreeCoords
+---@field _tick_cursor Spoke.PackedTreeCoords
+---@field _ticker Spoke.Ticker?
+---@field _tree Spoke.SpokeTree?
+---@field _request_tick (fun())?
+---@field _tick_block Spoke.EpochTickFn?
+---@field _discard_pending? fun(self: Spoke.Epoch)
+---@field _log_error fun(self_or_msg: any, message_or_err?: any, err?: any)
+---@field _log fun(message: any, error_value?: any)
 local Epoch = {}
 Epoch.__index = Epoch
 Epoch._log_error = function(message, error_value)
@@ -17,6 +52,8 @@ Epoch._log = function(message, error_value)
   SpokeError.log(message, error_value)
 end
 
+---@param message string
+---@param error_value any
 local function fallback_log(message, error_value)
   Epoch._log_error(message, error_value)
 end
@@ -25,31 +62,48 @@ EpochBuilder.set_log_sink(function(message)
   Epoch._log(message)
 end)
 
+---@param name? string
+---@return Spoke.Epoch
 function Epoch.new(name)
   return EpochClass.new_instance(Epoch, name)
 end
 
+---@param name string
+---@param definition? Spoke.EpochDefinition
+---@return table
 function Epoch.extend(name, definition)
   return EpochClass.define(Epoch, name, definition, Epoch.__tostring)
 end
 
 Epoch._new_instance = EpochClass.new_instance
 
-function Epoch:init()
+---@param s? Spoke.EpochBuilder
+---@return Spoke.EpochTickFn?
+---@diagnostic disable-next-line: unused
+function Epoch:init(s)
+  local _ = s
   return nil
 end
 
+---@param epoch Spoke.Epoch
+---@param other Spoke.Epoch
+---@return integer
 local function compare_across_trees(epoch, other)
   if epoch._tree and type(epoch._tree.compare_to) == "function" then
-    return epoch._tree:compare_to(other._tree)
+    return epoch._tree:compare_to(other._tree --[[@as Spoke.SpokeTree]])
   end
   return 0
 end
 
+---@param epoch Spoke.Epoch
+---@param other Spoke.Epoch
+---@return boolean
 local function both_cursors_valid(epoch, other)
   return epoch._tick_cursor:is_valid() and other._tick_cursor:is_valid()
 end
 
+---@param other Spoke.Epoch
+---@return integer
 function Epoch:compare_to(other)
   if self._tree ~= other._tree then
     return compare_across_trees(self, other)
@@ -60,10 +114,16 @@ function Epoch:compare_to(other)
   return EpochCursor.compare(self, other)
 end
 
+---@return string
 function Epoch:__tostring()
   return self.name or "Epoch"
 end
 
+---@param parent? Spoke.Epoch
+---@param index integer
+---@param ticker? Spoke.Ticker
+---@param services? table<string, any>
+---@param tree? Spoke.SpokeTree
 function Epoch:_attach(parent, index, ticker, services, tree)
   if self._attached then
     error("Tried to attach an epoch which was already attached", 2)
@@ -90,6 +150,7 @@ function Epoch:_attach(parent, index, ticker, services, tree)
   SpokeRuntime.pop()
 end
 
+---@param index integer
 function Epoch:_detach_from(index)
   EpochTeardown.release_from(self, index, fallback_log)
 end
@@ -152,23 +213,29 @@ function Epoch:_refresh_coords()
   end
 end
 
+---@param index integer
 function Epoch:_reindex(index)
   self._coord_index = index
   self:_refresh_coords()
 end
 
+---@return Spoke.Epoch?
 function Epoch:_get_parent()
   return self._parent
 end
 
+---@return Spoke.Ticker?
 function Epoch:_get_ticker()
   return self._ticker
 end
 
+---@param fault Spoke.SpokeException?
 function Epoch:_set_fault(fault)
   self.fault = fault
 end
 
+---@param store? Spoke.Epoch[]
+---@return Spoke.Epoch[]
 function Epoch:_get_children(store)
   store = store or {}
   for _, record in ipairs(self._attachments) do

@@ -1,5 +1,9 @@
+---@class Spoke.EpochTeardown
 local EpochTeardown = {}
 
+---@param record Spoke.EpochAttachment
+---@return boolean ok
+---@return any ...
 local function release_disposable(record)
   if type(record.value) == "function" then
     return pcall(record.value)
@@ -9,6 +13,11 @@ local function release_disposable(record)
   end)
 end
 
+---@class Spoke.AttachmentReleaser
+---@field message string
+---@field release fun(record: Spoke.EpochAttachment): boolean, any...
+
+---@type table<string, Spoke.AttachmentReleaser?>
 local RELEASERS = {
   cleanup = {
     message = "Cleanup failed in '%s'",
@@ -28,6 +37,10 @@ local RELEASERS = {
   handle = { message = "Dispose failed in '%s'", release = release_disposable },
 }
 
+---@param epoch Spoke.Epoch
+---@param message string
+---@param error_value any
+---@param fallback_log fun(message: string, error_value: any)
 local function report(epoch, message, error_value, fallback_log)
   local tree = epoch._tree
   if tree and tree ~= epoch and type(tree._log_error) == "function" then
@@ -37,6 +50,9 @@ local function report(epoch, message, error_value, fallback_log)
   end
 end
 
+---@param epoch Spoke.Epoch
+---@param index integer?
+---@param fallback_log fun(message: string, error_value: any)
 function EpochTeardown.release_from(epoch, index, fallback_log)
   local floor = math.max(index or 0, 0)
   while #epoch._attachments > floor do

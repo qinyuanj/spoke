@@ -1,6 +1,12 @@
+---@class Spoke.SpokeHandle: Spoke.DisposableTable
+---@field private _id any
+---@field private _on_dispose (fun(id: any))?
 local SpokeHandle = {}
 SpokeHandle.__index = SpokeHandle
 
+---@param id any
+---@param on_dispose? fun(id: any)
+---@return Spoke.SpokeHandle
 function SpokeHandle.of(id, on_dispose)
   if on_dispose ~= nil and type(on_dispose) ~= "function" then
     error("SpokeHandle.on_dispose must be a function", 2)
@@ -11,10 +17,13 @@ function SpokeHandle.of(id, on_dispose)
   }, SpokeHandle)
 end
 
+---@return Spoke.SpokeHandle
 function SpokeHandle.new()
   return SpokeHandle.of(nil, nil)
 end
 
+---@param value any
+---@return boolean
 function SpokeHandle.is(value)
   return type(value) == "table" and getmetatable(value) == SpokeHandle
 end
