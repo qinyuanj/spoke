@@ -3,7 +3,7 @@ local Epoch = require("common.packages.spoke.runtime.epoch")
 ---@alias Spoke.LambdaInitFn fun(s: Spoke.EpochBuilder): Spoke.EpochTickFn?
 
 ---@class Spoke.LambdaEpoch: Spoke.Epoch
----@field _init_fn Spoke.LambdaInitFn
+---@field package _init_fn Spoke.LambdaInitFn
 
 ---@class Spoke.LambdaEpochClass
 local LambdaEpoch = Epoch.extend("LambdaEpoch", {

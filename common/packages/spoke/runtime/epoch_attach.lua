@@ -4,7 +4,7 @@ local EpochBuilder = require("common.packages.spoke.runtime.epoch_builder")
 ---@class Spoke.EpochAttach
 local EpochAttach = {}
 
----@param parent? Spoke.Epoch
+---@param parent? Spoke.EpochInternal
 ---@return integer
 local function import_index_of(parent)
   if parent then
@@ -13,7 +13,7 @@ local function import_index_of(parent)
   return -1
 end
 
----@param parent? Spoke.Epoch
+---@param parent? Spoke.EpochInternal
 ---@return integer
 local function depth_of(parent)
   if parent then
@@ -22,7 +22,7 @@ local function depth_of(parent)
   return 0
 end
 
----@param parent? Spoke.Epoch
+---@param parent? Spoke.EpochInternal
 ---@param index integer
 ---@return Spoke.PackedTreeCoords
 local function coords_of(parent, index)
@@ -32,10 +32,10 @@ local function coords_of(parent, index)
   return PackedTreeCoords.ROOT
 end
 
----@param epoch Spoke.Epoch
----@param parent? Spoke.Epoch
----@param tree? Spoke.SpokeTree | Spoke.Epoch
----@return Spoke.SpokeTree | Spoke.Epoch | nil
+---@param epoch Spoke.EpochInternal
+---@param parent? Spoke.EpochInternal
+---@param tree? Spoke.SpokeTreeInternal | Spoke.EpochInternal
+---@return Spoke.SpokeTreeInternal | Spoke.EpochInternal | nil
 local function tree_of(epoch, parent, tree)
   if tree then
     return tree
@@ -46,11 +46,11 @@ local function tree_of(epoch, parent, tree)
   return epoch
 end
 
----@param epoch Spoke.Epoch
----@param parent? Spoke.Epoch
+---@param epoch Spoke.EpochInternal
+---@param parent? Spoke.EpochInternal
 ---@param index integer
----@param ticker? Spoke.Ticker
----@param tree? Spoke.SpokeTree | Spoke.Epoch
+---@param ticker? Spoke.TickerInternal
+---@param tree? Spoke.SpokeTreeInternal | Spoke.EpochInternal
 function EpochAttach.link_into_tree(epoch, parent, index, ticker, tree)
   epoch._parent = parent
   epoch._coord_index = index
@@ -65,7 +65,7 @@ function EpochAttach.link_into_tree(epoch, parent, index, ticker, tree)
   epoch._is_pending = false
 end
 
----@param epoch Spoke.Epoch
+---@param epoch Spoke.EpochInternal
 ---@param services? table<string, any>
 function EpochAttach.export_services(epoch, services)
   if not services then
@@ -86,7 +86,7 @@ function EpochAttach.export_services(epoch, services)
   end
 end
 
----@param epoch Spoke.Epoch
+---@param epoch Spoke.EpochInternal
 ---@param builder Spoke.EpochBuilder
 ---@return Spoke.EpochTickFn?
 function EpochAttach.invoke_init(epoch, builder)
@@ -97,7 +97,7 @@ function EpochAttach.invoke_init(epoch, builder)
   return init_result
 end
 
----@param epoch Spoke.Epoch
+---@param epoch Spoke.EpochInternal
 function EpochAttach.open_tick_window(epoch)
   epoch._tick_index = #epoch._attachments
   epoch._tick_cursor = epoch._coords:extend(epoch._tick_index)

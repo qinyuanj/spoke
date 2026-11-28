@@ -1,8 +1,10 @@
 local Computation = require("common.packages.spoke.reactive.computation")
 local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
 
+local collect_triggers = Computation._collect_triggers
+
 ---@class Spoke.Reaction: Spoke.Computation
----@field _block (fun(s: Spoke.EffectBuilder))?
+---@field package _block (fun(s: Spoke.EffectBuilder))?
 
 ---@class Spoke.ReactionClass
 local Reaction = Computation.extend("Reaction", {
@@ -10,8 +12,9 @@ local Reaction = Computation.extend("Reaction", {
 
   ---@param self Spoke.Reaction
   ---@param block? fun(s: Spoke.EffectBuilder)
-  ---@param triggers? Spoke.TriggerList
-  constructor = function(self, block, triggers)
+  ---@param ... Spoke.TriggerList
+  constructor = function(self, block, ...)
+    local triggers = collect_triggers(...)
     Computation.constructor(self, triggers)
     self._block = block
   end,
@@ -29,8 +32,8 @@ local Reaction = Computation.extend("Reaction", {
 
 local raw_new = (Reaction --[[@as table]]).new
 
----@overload fun(name: string, block?: fun(s: Spoke.EffectBuilder), triggers?: Spoke.TriggerList): Spoke.Reaction
----@overload fun(block?: fun(s: Spoke.EffectBuilder), triggers?: Spoke.TriggerList): Spoke.Reaction
+---@overload fun(name: string, block?: fun(s: Spoke.EffectBuilder), ...: Spoke.TriggerList): Spoke.Reaction
+---@overload fun(block?: fun(s: Spoke.EffectBuilder), ...: Spoke.TriggerList): Spoke.Reaction
 ---@param ... any
 ---@return Spoke.Reaction
 function Reaction.new(...)

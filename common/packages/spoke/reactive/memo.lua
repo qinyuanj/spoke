@@ -9,15 +9,13 @@ local collect_triggers = Computation._collect_triggers
 ---@alias Spoke.MemoSelector<T> fun(s: Spoke.MemoBuilder): T
 
 ---@class Spoke.Memo<T>: Spoke.Computation, Spoke.Signal<T>
----@field _selector Spoke.MemoSelector<T>?
----@field _state Spoke.State<T>
 ---@field now fun(self: Spoke.Memo<T>): T
 ---@field subscribe fun(self: Spoke.Memo<T>, fn: fun(value: T)): Spoke.SpokeHandle
 ---@field unsubscribe fun(self: Spoke.Memo<T>, fn: fun(value: T))
 
 ---@class Spoke.MemoClass
 local Memo = Computation.extend("Memo", {
-  ---@param self Spoke.Memo<any>
+  ---@param self Spoke.MemoImpl
   ---@param selector? Spoke.MemoSelector<any>
   ---@param ... Spoke.TriggerList
   constructor = function(self, selector, ...)
@@ -30,7 +28,7 @@ local Memo = Computation.extend("Memo", {
     self._state = State.new()
   end,
 
-  ---@param self Spoke.Memo<any>
+  ---@param self Spoke.MemoImpl
   ---@param s Spoke.EpochBuilder
   on_run = function(self, s)
     if self._selector == nil then
@@ -57,7 +55,9 @@ function Memo.new(...)
 end
 
 ---@class Spoke.MemoImpl: Spoke.Memo<any>
-local methods = Memo --[[@as Spoke.MemoImpl]]
+---@field package _selector Spoke.MemoSelector<any>?
+---@field package _state Spoke.State<any>
+local methods = Memo --[[@as table]]
 
 function methods:now()
   return self._state:now()

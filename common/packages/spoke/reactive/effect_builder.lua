@@ -7,8 +7,8 @@ local SpokeHandle = require("common.packages.spoke.runtime.spoke_handle")
 local EffectBuilder = {}
 
 ---@class Spoke.EffectBuilder
----@field _add_dynamic fun(signal: Spoke.Subscribable<any>)
----@field _s Spoke.EpochBuilder
+---@field package _add_dynamic fun(signal: Spoke.Subscribable<any>)
+---@field package _s Spoke.EpochBuilderInternal
 local methods = EffectBuilder --[[@as table]]
 methods.__index = methods
 
@@ -16,8 +16,8 @@ methods.__index = methods
 local MemoBuilder = {}
 
 ---@class Spoke.MemoBuilder
----@field _add_dynamic fun(signal: Spoke.Subscribable<any>)
----@field _s Spoke.EpochBuilder
+---@field package _add_dynamic fun(signal: Spoke.Subscribable<any>)
+---@field package _s Spoke.EpochBuilderInternal
 local memo_methods = MemoBuilder --[[@as table]]
 memo_methods.__index = memo_methods
 

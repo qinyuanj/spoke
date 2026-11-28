@@ -28,13 +28,13 @@ end
 
 ---@class Spoke.DockClass
 local Dock = Epoch.extend("Dock", {
-  ---@param self Spoke.Dock
+  ---@param self Spoke.DockInternal
   constructor = function(self)
     DockSlots.reset(self)
     self._is_detaching = false
   end,
 
-  ---@param self Spoke.Dock
+  ---@param self Spoke.DockInternal
   ---@param s Spoke.EpochBuilder
   ---@return nil
   init = function(self, s)
@@ -45,13 +45,13 @@ local Dock = Epoch.extend("Dock", {
     return nil
   end,
 
-  ---@param self Spoke.Dock
+  ---@param self Spoke.DockInternal
   _refresh_coords = function(self)
-    Epoch._refresh_coords(self)
+    (Epoch --[[@as Spoke.EpochClassInternal]])._refresh_coords(self)
     DockSlots.compact(self, true)
   end,
 
-  ---@param self Spoke.Dock
+  ---@param self Spoke.DockInternal
   ---@param store? Spoke.Epoch[]
   ---@return Spoke.Epoch[]
   _get_children = function(self, store)
@@ -68,23 +68,25 @@ function Dock.new(name)
 end
 
 ---@class Spoke.Dock: Spoke.Epoch
+local methods = Dock --[[@as table]]
+
+---@class Spoke.DockInternal: Spoke.Dock, Spoke.EpochInternal
 ---@field _child_slots Spoke.DockSlot[]
 ---@field _slot_by_key table<string, integer>
 ---@field _live_count integer
 ---@field _is_detaching boolean
-local methods = Dock --[[@as table]]
+local internal = Dock --[[@as table]]
 
 ---@param key string
----@param epoch Spoke.Epoch
----@return Spoke.Epoch
-function methods:_install(key, epoch)
+---@param epoch Spoke.EpochInternal
+---@return Spoke.EpochInternal
+function internal:_install(key, epoch)
   self:drop(key)
   if DockSlots.should_compact(self) then
     DockSlots.compact(self, false)
   end
   local index = DockSlots.append(self, key, epoch)
-  local child_ticker = self._is_ticker and self or self._ticker
-  ---@cast child_ticker Spoke.Ticker?
+  local child_ticker = self._is_ticker and (self --[[@as Spoke.TickerInternal]]) or self._ticker
   epoch:_attach(self, index, child_ticker, nil, self._tree)
   return epoch
 end
@@ -94,15 +96,16 @@ end
 ---@param epoch T
 ---@return T
 function methods:call(key, epoch)
-  if self._is_detaching then
+  local this = self --[[@as Spoke.DockInternal]]
+  if this._is_detaching then
     error("Cannot Call while detaching", 2)
   end
   assert_key(key)
   assert_unattached_epoch(epoch)
 
-  SpokeRuntime.push({ type = "Dock", epoch = self, phase = "Dock" })
+  SpokeRuntime.push({ type = "Dock", epoch = this, phase = "Dock" })
   local ok, result = xpcall(function()
-    return self:_install(key, epoch)
+    return this:_install(key, epoch --[[@as Spoke.EpochInternal]])
   end, identity)
   SpokeRuntime.pop()
 
@@ -132,18 +135,19 @@ end
 
 ---@param key? string
 function methods:drop(key)
+  local this = self --[[@as Spoke.DockInternal]]
   if key == nil then
     return
   end
   if type(key) ~= "string" then
     error("Dock keys must be non-empty strings", 2)
   end
-  local child = DockSlots.find(self, key)
+  local child = DockSlots.find(this, key)
   if child == nil then
     return
   end
 
-  DockSlots.release(self, key)
+  DockSlots.release(this, key)
 
   local handle = child._frame_handle
   if handle and handle:is_alive() then
@@ -156,7 +160,7 @@ function methods:drop(key)
 end
 
 ---@param reindex_all boolean
-function methods:_compact(reindex_all)
+function internal:_compact(reindex_all)
   DockSlots.compact(self, reindex_all)
 end
 

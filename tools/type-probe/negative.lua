@@ -61,11 +61,22 @@ local tree = spoke.SpokeTree.spawn(spoke.Effect.new("Root", function(s)
   ---@type string
   local neg_dock_eff = docked:now() -- EXPECT: assign-type-mismatch
 
-  local _ = { neg_d, neg_memo, neg_eff, neg_dock_eff }
+  -- Encapsulation barriers on reactive & runtime public surfaces
+  local neg_memo_priv = doubled._state -- EXPECT: undefined-field
+  local neg_eff_priv = mirrored._output_state -- EXPECT: undefined-field
+  local neg_dock_priv = dock._child_slots -- EXPECT: undefined-field
+  local neg_eb_priv = s._s -- EXPECT: access-invisible
+
+  local _ = { neg_d, neg_memo, neg_eff, neg_dock_eff, neg_memo_priv, neg_eff_priv, neg_dock_priv, neg_eb_priv }
 end))
 
--- Private field encapsulation (not exposed on Spoke.State<T>)
+-- Private & runtime internal encapsulation barriers
 local neg_priv = count._value -- EXPECT: undefined-field
+local neg_trig_priv = damage._subs -- EXPECT: undefined-field
+local neg_tree_attach = tree._attach -- EXPECT: undefined-field
+local neg_tree_sched = tree._schedule -- EXPECT: undefined-field
+local neg_tree_atts = tree._attachments -- EXPECT: undefined-field
+local neg_tree_pending = tree._pending -- EXPECT: undefined-field
 
 -- spoke_eggy consumer flow
 ---@type SpokeEggy.Unit
@@ -82,7 +93,8 @@ local beh = spoke_eggy.behaviour(fake_unit, function(s, self)
   local neg_alive = s:d(self.is_alive) -- EXPECT: assign-type-mismatch
   local _ = neg_alive
 end)
+local neg_beh_priv = beh._connection -- EXPECT: access-invisible
 beh:dispose()
 tree:dispose()
 
-local _ = { neg_now, neg_inst_new, neg_ambig, neg_priv }
+local _ = { neg_now, neg_inst_new, neg_ambig, neg_priv, neg_trig_priv, neg_tree_attach, neg_tree_sched, neg_tree_atts, neg_tree_pending, neg_beh_priv }

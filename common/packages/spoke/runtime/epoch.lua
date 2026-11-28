@@ -14,8 +14,12 @@ local EpochTeardown = require("common.packages.spoke.runtime.epoch_teardown")
 ---@field _log_error fun(message: any, error_value?: any)
 ---@field _log fun(message: any, error_value?: any)
 ---@field __tostring fun(self: Spoke.Epoch): string
----@field _refresh_coords fun(self: Spoke.Epoch)
 local Epoch = {}
+
+---@class Spoke.EpochClassInternal: Spoke.EpochClass
+---@field _new_instance fun(class: table, ...: any): any
+---@field _refresh_coords fun(self: Spoke.EpochInternal)
+local epoch_class_internal = Epoch --[[@as table]]
 
 ---@class Spoke.Epoch
 ---@field name string
@@ -23,6 +27,12 @@ local Epoch = {}
 ---@field fault Spoke.SpokeException?
 ---@field is_ticker? boolean
 ---@field auto_arm_tick_after_init? boolean
+local methods = Epoch --[[@as table]]
+methods.__index = methods
+
+---@class Spoke.EpochInternal: Spoke.Epoch
+---@field is_detached boolean
+---@field fault Spoke.SpokeException?
 ---@field _default_name? string
 ---@field _attachments Spoke.EpochAttachment[]
 ---@field _attached boolean
@@ -37,19 +47,19 @@ local Epoch = {}
 ---@field _is_manual? boolean
 ---@field _is_pending? boolean
 ---@field _auto_arm_tick_after_init boolean
----@field _parent Spoke.Epoch?
+---@field _parent Spoke.EpochInternal?
 ---@field _coord_index integer
 ---@field _import_index integer
 ---@field _depth integer
 ---@field _coords Spoke.PackedTreeCoords
 ---@field _tick_cursor Spoke.PackedTreeCoords
----@field _ticker Spoke.Ticker?
----@field _tree (Spoke.SpokeTree | Spoke.Epoch)?
+---@field _ticker Spoke.TickerInternal?
+---@field _tree (Spoke.SpokeTreeInternal | Spoke.EpochInternal)?
 ---@field _request_tick (fun())?
 ---@field _tick_block Spoke.EpochTickFn?
----@field _discard_pending? fun(self: Spoke.Epoch)
-local methods = Epoch --[[@as table]]
-methods.__index = methods
+---@field _discard_pending? fun(self: Spoke.EpochInternal)
+local internal = Epoch --[[@as table]]
+
 Epoch._log_error = function(message, error_value)
   SpokeError.log(message, error_value)
 end
@@ -80,7 +90,7 @@ function Epoch.extend(name, definition)
   return EpochClass.define(Epoch, name, definition, Epoch.__tostring)
 end
 
-Epoch._new_instance = EpochClass.new_instance
+epoch_class_internal._new_instance = EpochClass.new_instance
 
 ---@param s? Spoke.EpochBuilder
 ---@return Spoke.EpochTickFn?
@@ -90,20 +100,20 @@ function methods:init(s)
   return nil
 end
 
----@param epoch Spoke.Epoch
----@param other Spoke.Epoch
+---@param epoch Spoke.EpochInternal
+---@param other Spoke.EpochInternal
 ---@return integer
 local function compare_across_trees(epoch, other)
   local tree_a = epoch._tree
   local tree_b = other._tree
   if tree_a and tree_b and tree_a._is_tree and tree_b._is_tree then
-    return (tree_a --[[@as Spoke.SpokeTree]]):compare_to(tree_b --[[@as Spoke.SpokeTree]])
+    return (tree_a --[[@as Spoke.SpokeTreeInternal]]):compare_to(tree_b --[[@as Spoke.SpokeTreeInternal]])
   end
   return 0
 end
 
----@param epoch Spoke.Epoch
----@param other Spoke.Epoch
+---@param epoch Spoke.EpochInternal
+---@param other Spoke.EpochInternal
 ---@return boolean
 local function both_cursors_valid(epoch, other)
   return epoch._tick_cursor:is_valid() and other._tick_cursor:is_valid()
@@ -112,13 +122,15 @@ end
 ---@param other Spoke.Epoch
 ---@return integer
 function methods:compare_to(other)
-  if self._tree ~= other._tree then
-    return compare_across_trees(self, other)
+  local a = self --[[@as Spoke.EpochInternal]]
+  local b = other --[[@as Spoke.EpochInternal]]
+  if a._tree ~= b._tree then
+    return compare_across_trees(a, b)
   end
-  if both_cursors_valid(self, other) then
-    return self._tick_cursor:compare_to(other._tick_cursor)
+  if both_cursors_valid(a, b) then
+    return a._tick_cursor:compare_to(b._tick_cursor)
   end
-  return EpochCursor.compare(self, other)
+  return EpochCursor.compare(a, b)
 end
 
 ---@return string
@@ -126,12 +138,12 @@ function methods:__tostring()
   return self.name or "Epoch"
 end
 
----@param parent? Spoke.Epoch
+---@param parent? Spoke.EpochInternal
 ---@param index integer
----@param ticker? Spoke.Ticker
+---@param ticker? Spoke.TickerInternal
 ---@param services? table<string, any>
----@param tree? Spoke.SpokeTree | Spoke.Epoch
-function methods:_attach(parent, index, ticker, services, tree)
+---@param tree? Spoke.SpokeTreeInternal | Spoke.EpochInternal
+function internal:_attach(parent, index, ticker, services, tree)
   if self._attached then
     error("Tried to attach an epoch which was already attached", 2)
   end
@@ -156,11 +168,11 @@ function methods:_attach(parent, index, ticker, services, tree)
 end
 
 ---@param index integer
-function methods:_detach_from(index)
+function internal:_detach_from(index)
   EpochTeardown.release_from(self, index, fallback_log)
 end
 
-function methods:_perform_detach()
+function internal:_perform_detach()
   if self.is_detached or not self._attached or self._detaching then
     return
   end
@@ -175,17 +187,18 @@ function methods:_perform_detach()
 end
 
 function methods:detach()
-  if self.is_detached or not self._attached then
+  local this = self --[[@as Spoke.EpochInternal]]
+  if this.is_detached or not this._attached then
     return
   end
-  if self._frame_depth > 0 then
-    self._detach_requested = true
+  if this._frame_depth > 0 then
+    this._detach_requested = true
     return
   end
-  self:_perform_detach()
+  this:_perform_detach()
 end
 
-function methods:_tick()
+function internal:_tick()
   if self.is_detached or self.fault then
     return
   end
@@ -208,7 +221,7 @@ function methods:_tick()
   SpokeRuntime.pop()
 end
 
-function methods:_refresh_coords()
+function internal:_refresh_coords()
   self._coords = EpochCursor.resolve_coords(self)
   self._tick_cursor = EpochCursor.resolve_cursor(self)
   for _, record in ipairs(self._attachments) do
@@ -219,29 +232,29 @@ function methods:_refresh_coords()
 end
 
 ---@param index integer
-function methods:_reindex(index)
+function internal:_reindex(index)
   self._coord_index = index
   self:_refresh_coords()
 end
 
----@return Spoke.Epoch?
-function methods:_get_parent()
+---@return Spoke.EpochInternal?
+function internal:_get_parent()
   return self._parent
 end
 
----@return Spoke.Ticker?
-function methods:_get_ticker()
+---@return Spoke.TickerInternal?
+function internal:_get_ticker()
   return self._ticker
 end
 
 ---@param fault Spoke.SpokeException?
-function methods:_set_fault(fault)
+function internal:_set_fault(fault)
   self.fault = fault
 end
 
 ---@param store? Spoke.Epoch[]
 ---@return Spoke.Epoch[]
-function methods:_get_children(store)
+function internal:_get_children(store)
   store = store or {}
   for _, record in ipairs(self._attachments) do
     if record.kind == "call" then

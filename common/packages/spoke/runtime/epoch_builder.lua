@@ -13,12 +13,14 @@ local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 ---@field value any
 
 ---@class Spoke.EpochBuilder
----@field _owner Spoke.Epoch
----@field _active boolean
----@field _frame_handle Spoke.FrameHandle?
----@field private _ports Spoke.Ports?
 local EpochBuilder = {}
 EpochBuilder.__index = EpochBuilder
+
+---@class Spoke.EpochBuilderInternal: Spoke.EpochBuilder
+---@field _owner Spoke.EpochInternal
+---@field _active boolean
+---@field _frame_handle Spoke.FrameHandle?
+---@field package _ports Spoke.Ports?
 
 ---@param message any
 local log_sink = function(message)
@@ -31,15 +33,16 @@ function EpochBuilder.set_log_sink(fn)
 end
 
 ---@class Spoke.Ports
----@field private _owner Spoke.Epoch
+---@field private _owner Spoke.EpochInternal
 local Ports = {}
 Ports.__index = Ports
 
 ---@param builder Spoke.EpochBuilder
 local function assert_active(builder)
-  if not builder._active
-    or not builder._frame_handle
-    or not builder._frame_handle:is_top() then
+  local b = builder --[[@as Spoke.EpochBuilderInternal]]
+  if not b._active
+    or not b._frame_handle
+    or not b._frame_handle:is_top() then
     error("Tried to mutate an Epoch that's been sealed for further changes.", 3)
   end
 end
@@ -54,7 +57,8 @@ end
 ---@param builder Spoke.EpochBuilder
 ---@param record Spoke.EpochAttachment
 local function attach_record(builder, record)
-  local attachments = builder._owner._attachments
+  local b = builder --[[@as Spoke.EpochBuilderInternal]]
+  local attachments = b._owner._attachments
   attachments[#attachments + 1] = record
 end
 
@@ -72,9 +76,9 @@ local function is_disposable(value)
     or (kind == "table" and type(value.dispose) == "function")
 end
 
----@param owner Spoke.Epoch
+---@param owner Spoke.EpochInternal
 ---@param frame_handle Spoke.FrameHandle
----@return Spoke.EpochBuilder
+---@return Spoke.EpochBuilderInternal
 function EpochBuilder.new(owner, frame_handle)
   return setmetatable({
     _owner = owner,
@@ -89,17 +93,18 @@ end
 ---@return T
 function EpochBuilder:call(child)
   assert_active(self)
-  if not is_epoch(child) then
+  local target = child --[[@as Spoke.EpochInternal]]
+  if not is_epoch(target) then
     error("EpochBuilder:call expects an unattached Epoch", 2)
   end
-  if child._attached then
+  if target._attached then
     error("Tried to attach an epoch which was already attached", 2)
   end
 
-  local owner = self._owner
-  attach_record(self, { kind = "call", value = child })
-  local child_ticker = owner._is_ticker and owner or owner._ticker
-  child:_attach(owner, #owner._attachments - 1, child_ticker, nil, owner._tree)
+  local owner = (self --[[@as Spoke.EpochBuilderInternal]])._owner
+  attach_record(self, { kind = "call", value = target })
+  local child_ticker = owner._is_ticker and (owner --[[@as Spoke.TickerInternal]]) or owner._ticker
+  target:_attach(owner, #owner._attachments - 1, child_ticker, nil, owner._tree)
   return child
 end
 
@@ -130,10 +135,11 @@ end
 ---@return Spoke.Ports
 function EpochBuilder:ports()
   assert_active(self)
-  if not self._ports then
-    self._ports = setmetatable({ _owner = self._owner }, Ports)
+  local this = self --[[@as Spoke.EpochBuilderInternal]]
+  if not this._ports then
+    this._ports = setmetatable({ _owner = this._owner }, Ports)
   end
-  return self._ports
+  return this._ports
 end
 
 ---@param log_s Spoke.EpochBuilder
@@ -180,9 +186,9 @@ end
 function EpochBuilder:try_import(key)
   assert_active(self)
   assert_export_key(key)
-  local epoch = self._owner
+  local epoch = (self --[[@as Spoke.EpochBuilderInternal]])._owner
   local limit = #epoch._attachments
-  ---@cast epoch Spoke.Epoch?
+  ---@cast epoch Spoke.EpochInternal?
   while epoch do
     for index = limit, 1, -1 do
       local record = epoch._attachments[index]

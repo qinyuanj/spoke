@@ -28,7 +28,7 @@ function EpochFrame.wrap_fault(epoch, phase, error_value)
     SpokeRuntime.snapshot_frames())
 end
 
----@param epoch Spoke.Epoch
+---@param epoch Spoke.EpochInternal
 ---@param phase Spoke.FrameKind
 ---@param body fun(builder: Spoke.EpochBuilder): any
 ---@return boolean ok
@@ -54,7 +54,7 @@ function EpochFrame.run(epoch, phase, body)
   return ok, result, frame
 end
 
----@param epoch Spoke.Epoch
+---@param epoch Spoke.EpochInternal
 ---@param frame Spoke.FrameHandle
 ---@return boolean
 function EpochFrame.settle_detach_request(epoch, frame)
@@ -68,7 +68,7 @@ function EpochFrame.settle_detach_request(epoch, frame)
   return true
 end
 
----@param epoch Spoke.Epoch
+---@param epoch Spoke.EpochInternal
 ---@param phase string
 ---@param frame Spoke.FrameHandle
 ---@param error_value any

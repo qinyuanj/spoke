@@ -503,4 +503,31 @@ describe("Effect", function()
     tree:dispose()
   end)
 
+  it("direct_constructor_supports_variadic_triggers", function()
+    local t1 = Trigger.new()
+    local t2 = Trigger.new()
+    local runs = 0
+
+    local tree = SpokeTree.spawn(Effect.new("multi", function()
+      runs = runs + 1
+    end, t1, t2))
+
+    assert.are.same(runs, 1)
+
+    t1:invoke()
+    assert.are.same(runs, 2)
+
+    t2:invoke()
+    assert.are.same(runs, 3)
+
+    tree:dispose()
+  end)
+
+  it("nil_block_preserves_trailing_triggers_without_truncation", function()
+    local t1 = Trigger.new()
+    local eff = Effect.new("nil-with-trigger", nil, t1)
+    assert.are.same(#eff._triggers, 1)
+    assert.are.equal(eff._triggers[1], t1)
+  end)
+
 end)

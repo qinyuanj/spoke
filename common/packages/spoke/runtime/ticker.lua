@@ -7,28 +7,31 @@ local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 local Ticker = {}
 
 ---@class Spoke.Ticker: Spoke.Epoch
----@field _pending Spoke.Heap<Spoke.Epoch>?
+local methods = Ticker --[[@as table]]
+methods.__index = methods
+
+---@class Spoke.TickerInternal: Spoke.Ticker, Spoke.EpochInternal
+---@field _pending Spoke.Heap<Spoke.EpochInternal>?
 ---@field _on_tick (fun(context: Spoke.TickContext))[]
 ---@field _paused boolean
 ---@field _is_ticking boolean
 ---@field _in_on_tick boolean
 ---@field _did_continue boolean
----@field _last_ticked Spoke.Epoch?
+---@field _last_ticked Spoke.EpochInternal?
 ---@field _pass_count integer
 ---@field _max_passes integer
 ---@field _guard_entry integer
 ---@field _bootstrap_active boolean
-local methods = Ticker --[[@as table]]
-methods.__index = methods
-methods.__tostring = Epoch.__tostring
-methods._default_name = "Ticker"
-methods.is_ticker = true
-methods.auto_arm_tick_after_init = false
+local internal = Ticker --[[@as table]]
+internal.__tostring = Epoch.__tostring
+internal._default_name = "Ticker"
+internal.is_ticker = true
+internal.auto_arm_tick_after_init = false
 setmetatable(Ticker, { __index = Epoch })
 
 ---@class Spoke.TickerBuilder
 ---@field private _builder Spoke.EpochBuilder
----@field private _ticker Spoke.Ticker
+---@field private _ticker Spoke.TickerInternal
 local TickerBuilder = {}
 TickerBuilder.__index = TickerBuilder
 
@@ -72,7 +75,7 @@ function methods:bootstrap(s)
   error("Ticker subclasses must implement bootstrap", 2)
 end
 
----@param ticker Spoke.Ticker
+---@param ticker Spoke.TickerInternal
 local function run_on_tick_callbacks(ticker)
   for _, callback in ipairs(ticker._on_tick) do
     if not ticker._paused then
@@ -81,28 +84,28 @@ local function run_on_tick_callbacks(ticker)
   end
 end
 
----@param ticker Spoke.Ticker
+---@param ticker Spoke.TickerInternal
 local function assert_pass_advanced(ticker)
   if not ticker._did_continue and not ticker._paused then
     error("Ticker must tick_next() or pause() during on_tick")
   end
 end
 
----@param ticker Spoke.Ticker
+---@param ticker Spoke.TickerInternal
 local function request_next_pass(ticker)
   if ticker:has_pending() and not ticker._paused then
     ticker:_request_upstream()
   end
 end
 
----@param ticker Spoke.Ticker
+---@param ticker Spoke.TickerInternal
 local function run_on_tick_pass(ticker)
   run_on_tick_callbacks(ticker)
   assert_pass_advanced(ticker)
   request_next_pass(ticker)
 end
 
----@param ticker Spoke.Ticker
+---@param ticker Spoke.TickerInternal
 ---@return Spoke.EpochTickFn
 local function make_tick_block(ticker)
   return function()
@@ -122,44 +125,45 @@ end
 ---@param builder Spoke.EpochBuilder
 ---@return Spoke.EpochTickFn
 function methods:init(builder)
-  self._pending = Heap.new(function(a, b)
+  local this = self --[[@as Spoke.TickerInternal]]
+  this._pending = Heap.new(function(a, b)
     return a:compare_to(b)
   end)
-  self._on_tick = {}
-  self._paused = false
-  self._is_ticking = false
-  self._in_on_tick = false
-  self._last_ticked = nil
-  self._pass_count = 0
-  self._max_passes = DEFAULT_MAX_PASSES
-  self._guard_entry = -1
-  self._bootstrap_active = true
+  this._on_tick = {}
+  this._paused = false
+  this._is_ticking = false
+  this._in_on_tick = false
+  this._last_ticked = nil
+  this._pass_count = 0
+  this._max_passes = DEFAULT_MAX_PASSES
+  this._guard_entry = -1
+  this._bootstrap_active = true
   local ticker_builder = setmetatable({
     _builder = builder,
-    _ticker = self,
+    _ticker = this,
   }, TickerBuilder)
   local ok, root = xpcall(function()
-    return self:bootstrap(ticker_builder)
+    return this:bootstrap(ticker_builder)
   end, identity)
-  self._bootstrap_active = false
+  this._bootstrap_active = false
   if not ok then
     error(root, 0)
   end
-  if type(root) ~= "table" or type(root._attach) ~= "function" then
+  if type(root) ~= "table" or type((root --[[@as Spoke.EpochInternal]])._attach) ~= "function" then
     error("Ticker bootstrap must return an unattached Epoch", 2)
   end
   builder:call(root)
 
-  return make_tick_block(self)
+  return make_tick_block(this)
 end
 
-function methods:_request_upstream()
+function internal:_request_upstream()
   if self._is_manual then
     return
   end
   local request = function()
     if self._is_tree then
-      ---@cast self Spoke.SpokeTree
+      ---@cast self Spoke.SpokeTreeInternal
       SpokeRuntime.schedule(self)
     elseif self._request_tick then
       self._request_tick()
@@ -179,7 +183,7 @@ local function is_live(node)
   return not (node.is_detached or node.fault)
 end
 
----@param ticker Spoke.Ticker
+---@param ticker Spoke.TickerInternal
 ---@param had_pending boolean
 ---@return boolean
 local function should_request_upstream(ticker, had_pending)
@@ -188,8 +192,8 @@ local function should_request_upstream(ticker, had_pending)
     and not ticker._paused
 end
 
----@param epoch Spoke.Epoch
-function methods:_schedule(epoch)
+---@param epoch Spoke.EpochInternal
+function internal:_schedule(epoch)
   if not (is_live(self) and is_live(epoch)) then
     return
   end
@@ -206,7 +210,7 @@ end
 
 ---@return boolean
 function methods:has_pending()
-  local pending = self._pending
+  local pending = (self --[[@as Spoke.TickerInternal]])._pending
   if not pending then
     return false
   end
@@ -226,21 +230,21 @@ function methods:peek_next()
   if not self:has_pending() then
     return nil
   end
-  local pending = self._pending
+  local pending = (self --[[@as Spoke.TickerInternal]])._pending
   if not pending then
     return nil
   end
   return pending:peek_min()
 end
 
----@param ticker Spoke.Ticker
+---@param ticker Spoke.TickerInternal
 local function reset_loop_guard(ticker)
   ticker._last_ticked = nil
   ticker._pass_count = 0
 end
 
----@param ticker Spoke.Ticker
----@param next_epoch Spoke.Epoch
+---@param ticker Spoke.TickerInternal
+---@param next_epoch Spoke.EpochInternal
 local function check_loop_guard(ticker, next_epoch)
   local entry = SpokeRuntime._entry_count
   if entry ~= ticker._guard_entry then
@@ -267,41 +271,44 @@ end
 
 ---@return Spoke.Epoch
 function methods:tick_next()
-  if not self._in_on_tick then
+  local this = self --[[@as Spoke.TickerInternal]]
+  if not this._in_on_tick then
     error("tick_next() must be called from within an on_tick block", 2)
   end
-  local pending = self._pending
-  if not pending or not self:has_pending() then
+  local pending = this._pending
+  if not pending or not this:has_pending() then
     error("Ticker has no pending epochs", 2)
   end
-  self._did_continue = true
-  check_loop_guard(self, pending:peek_min())
+  this._did_continue = true
+  check_loop_guard(this, pending:peek_min())
   local epoch = pending:remove_min()
   epoch:_tick()
-  if not self:has_pending() then
-    reset_loop_guard(self)
+  if not this:has_pending() then
+    reset_loop_guard(this)
   end
   return epoch
 end
 
 function methods:pause()
-  if self._paused then
+  local this = self --[[@as Spoke.TickerInternal]]
+  if this._paused then
     return
   end
-  self._paused = true
+  this._paused = true
 end
 
 function methods:resume()
-  if not self._paused then
+  local this = self --[[@as Spoke.TickerInternal]]
+  if not this._paused then
     return
   end
-  self._paused = false
-  if self:has_pending() and not self._is_ticking then
-    self:_request_upstream()
+  this._paused = false
+  if this:has_pending() and not this._is_ticking then
+    this:_request_upstream()
   end
 end
 
-function methods:_discard_pending()
+function internal:_discard_pending()
   local pending = self._pending
   if not pending then
     return
@@ -315,7 +322,7 @@ function methods:_discard_pending()
   end
 end
 
-function methods:_clear_pending()
+function internal:_clear_pending()
   self:_discard_pending()
 end
 

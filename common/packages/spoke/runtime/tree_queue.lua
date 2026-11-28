@@ -3,16 +3,16 @@ local Ordering = require("common.packages.spoke.runtime.ordering")
 ---@class Spoke.TreeQueue
 local TreeQueue = {}
 
----@param a Spoke.SpokeTree
----@param b Spoke.SpokeTree
----@param boosted table<Spoke.SpokeTree, boolean>
+---@param a Spoke.SpokeTreeInternal
+---@param b Spoke.SpokeTreeInternal
+---@param boosted table<Spoke.SpokeTreeInternal, boolean>
 ---@return integer
 local function compare_boost(a, b, boosted)
   return Ordering.compare_flag(boosted[a] == true, boosted[b] == true)
 end
 
 ---@param runtime Spoke.SpokeRuntime
----@return fun(a: Spoke.SpokeTree, b: Spoke.SpokeTree): integer
+---@return fun(a: Spoke.SpokeTreeInternal, b: Spoke.SpokeTreeInternal): integer
 function TreeQueue.make_comparator(runtime)
   return function(a, b)
     local by_layer = Ordering.compare(a._flush_layer, b._flush_layer)
@@ -23,11 +23,11 @@ function TreeQueue.make_comparator(runtime)
     if by_boost ~= 0 then
       return by_boost
     end
-    return Ordering.compare(a._timestamp, b._timestamp)
+    return Ordering.compare(a._timestamp --[[@as integer]], b._timestamp --[[@as integer]])
   end
 end
 
----@param tree Spoke.SpokeTree
+---@param tree Spoke.SpokeTreeInternal
 function TreeQueue.discard(tree)
   tree._runtime_pending = false
   if type(tree._discard_pending) == "function" then
@@ -35,7 +35,7 @@ function TreeQueue.discard(tree)
   end
 end
 
----@param queue Spoke.Heap<Spoke.SpokeTree>
+---@param queue Spoke.Heap<Spoke.SpokeTreeInternal>
 ---@return boolean
 function TreeQueue.has_live_head(queue)
   while queue:count() > 0 do
@@ -50,7 +50,7 @@ function TreeQueue.has_live_head(queue)
   return false
 end
 
----@param queue Spoke.Heap<Spoke.SpokeTree>
+---@param queue Spoke.Heap<Spoke.SpokeTreeInternal>
 function TreeQueue.drain(queue)
   while queue:count() > 0 do
     TreeQueue.discard(queue:remove_min())

@@ -5,28 +5,28 @@ local rawequal = rawequal or function(a, b) return a == b end
 ---@class Spoke.EpochCursor
 local EpochCursor = {}
 
----@param epoch Spoke.Epoch
+---@param epoch Spoke.EpochInternal
 ---@return integer
 local function leaf_component(epoch)
   return epoch._tick_index or -1
 end
 
----@param epoch Spoke.Epoch
+---@param epoch Spoke.EpochInternal
 ---@param depth integer
 ---@param target_depth integer
 ---@param component integer
----@return Spoke.Epoch
+---@return Spoke.EpochInternal
 ---@return integer
 local function climb_to_depth(epoch, depth, target_depth, component)
   for _ = depth, target_depth + 1, -1 do
     component = epoch._coord_index
-    epoch = epoch._parent --[[@as Spoke.Epoch]]
+    epoch = epoch._parent --[[@as Spoke.EpochInternal]]
   end
   return epoch, component
 end
 
----@param a Spoke.Epoch
----@param b Spoke.Epoch
+---@param a Spoke.EpochInternal
+---@param b Spoke.EpochInternal
 ---@param component_a integer
 ---@param component_b integer
 ---@return integer
@@ -35,8 +35,8 @@ local function climb_to_common_ancestor(a, b, component_a, component_b)
   while not rawequal(a, b) do
     component_a = a._coord_index
     component_b = b._coord_index
-    a = a._parent --[[@as Spoke.Epoch]]
-    b = b._parent --[[@as Spoke.Epoch]]
+    a = a._parent --[[@as Spoke.EpochInternal]]
+    b = b._parent --[[@as Spoke.EpochInternal]]
   end
   return component_a, component_b
 end
@@ -50,8 +50,8 @@ local function order_by(is_less)
   return 1
 end
 
----@param a Spoke.Epoch
----@param b Spoke.Epoch
+---@param a Spoke.EpochInternal
+---@param b Spoke.EpochInternal
 ---@return integer
 function EpochCursor.compare(a, b)
   if rawequal(a, b) then
@@ -72,7 +72,7 @@ function EpochCursor.compare(a, b)
   return order_by(depth_a < depth_b)
 end
 
----@param epoch Spoke.Epoch
+---@param epoch Spoke.EpochInternal
 ---@return Spoke.PackedTreeCoords
 function EpochCursor.resolve_coords(epoch)
   if epoch._parent then
@@ -81,7 +81,7 @@ function EpochCursor.resolve_coords(epoch)
   return PackedTreeCoords.ROOT
 end
 
----@param epoch Spoke.Epoch
+---@param epoch Spoke.EpochInternal
 ---@return Spoke.PackedTreeCoords
 function EpochCursor.resolve_cursor(epoch)
   if epoch._tick_index >= 0 then

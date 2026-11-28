@@ -15,6 +15,10 @@ local SpokeTree = {}
 ---@field main Spoke.Epoch
 ---@field flush_mode Spoke.FlushMode
 ---@field flush_layer integer
+local methods = SpokeTree --[[@as table]]
+methods.__index = methods
+
+---@class Spoke.SpokeTreeInternal: Spoke.SpokeTree, Spoke.TickerInternal
 ---@field _flush_layer integer
 ---@field _is_tree boolean
 ---@field _is_manual boolean
@@ -25,12 +29,11 @@ local SpokeTree = {}
 ---@field _ports Spoke.TickerPorts?
 ---@field _timestamp integer?
 ---@field _runtime_pending boolean
-local methods = SpokeTree --[[@as table]]
-methods.__index = methods
-methods.__tostring = Epoch.__tostring
-methods._default_name = "SpokeTree"
-methods.is_ticker = true
-methods.auto_arm_tick_after_init = false
+local internal = SpokeTree --[[@as table]]
+internal.__tostring = Epoch.__tostring
+internal._default_name = "SpokeTree"
+internal.is_ticker = true
+internal.auto_arm_tick_after_init = false
 setmetatable(SpokeTree, { __index = Ticker })
 
 ---@generic T
@@ -40,7 +43,7 @@ local function identity(value)
   return value
 end
 
----@param tree Spoke.SpokeTree
+---@param tree Spoke.SpokeTreeInternal
 ---@param mode Spoke.FlushMode
 ---@param services? table<string, any>
 ---@return boolean ok
@@ -72,10 +75,11 @@ end
 ---@param services? table<string, any>
 ---@return Spoke.SpokeTree
 local function create(name, root, mode, layer, services)
-  if type(root) ~= "table" or type(root._attach) ~= "function" then
+  if type(root) ~= "table" or type((root --[[@as Spoke.EpochInternal]])._attach) ~= "function" then
     error("SpokeTree.spawn expects an unattached Epoch root", 2)
   end
-  local tree = Epoch._new_instance(
+  ---@type Spoke.SpokeTreeInternal
+  local tree = (Epoch --[[@as Spoke.EpochClassInternal]])._new_instance(
     SpokeTree,
     name,
     root,
@@ -110,7 +114,7 @@ end
 ---@param mode? Spoke.FlushMode
 ---@param layer? integer
 ---@param services? table<string, any>
-function methods:constructor(root, mode, layer, services)
+function internal:constructor(root, mode, layer, services)
   local _ = services
   self.main = root
   self.flush_mode = mode or "Auto"
@@ -180,30 +184,33 @@ end
 ---@param s Spoke.TickerBuilder
 ---@return Spoke.Epoch
 function methods:bootstrap(s)
+  local this = self --[[@as Spoke.SpokeTreeInternal]]
   local found, logger = s:try_import("logger")
   if found then
-    self._logger = logger
+    this._logger = logger
   end
-  self._ports = s:ports()
+  this._ports = s:ports()
   s:on_tick(function(context)
-    self:_drive_pending(context)
+    this:_drive_pending(context)
   end)
-  return self.main
+  return this.main
 end
 
 ---@param other Spoke.SpokeTree
 ---@return integer
 function methods:compare_to(other)
-  local by_layer = Ordering.compare(self._flush_layer, other._flush_layer)
+  local a = self --[[@as Spoke.SpokeTreeInternal]]
+  local b = other --[[@as Spoke.SpokeTreeInternal]]
+  local by_layer = Ordering.compare(a._flush_layer, b._flush_layer)
   if by_layer ~= 0 then
     return by_layer
   end
-  return Ordering.compare(self._timestamp --[[@as integer]], other._timestamp --[[@as integer]])
+  return Ordering.compare(a._timestamp --[[@as integer]], b._timestamp --[[@as integer]])
 end
 
 ---@param message string
 ---@param error_value any
-function methods:_log_error(message, error_value)
+function internal:_log_error(message, error_value)
   local logger = self._logger
   if type(logger) == "table" and type(logger.error) == "function" then
     pcall(function()
@@ -215,12 +222,12 @@ function methods:_log_error(message, error_value)
 end
 
 ---@param context Spoke.TickContext
-function methods:_drive_pending(context)
+function internal:_drive_pending(context)
   TreeFlush.drive(self, context)
 end
 
 ---@param command Spoke.DriveCommand
-function methods:_drive_manual(command)
+function internal:_drive_manual(command)
   if self.flush_mode ~= "Manual" then
     error("Only Manual trees can be explicitly driven", 2)
   end
@@ -238,11 +245,11 @@ function methods:_drive_manual(command)
 end
 
 function methods:flush()
-  self:_drive_manual("flush")
+  (self --[[@as Spoke.SpokeTreeInternal]]):_drive_manual("flush")
 end
 
 function methods:tick()
-  self:_drive_manual("tick")
+  (self --[[@as Spoke.SpokeTreeInternal]]):_drive_manual("tick")
 end
 
 function methods:dispose()

@@ -24,12 +24,14 @@ function EpochClass.new_instance(class, ...)
     _is_ticker = class.is_ticker == true,
     _auto_arm_tick_after_init = class.auto_arm_tick_after_init ~= false,
   }, class)
-  local args = { ... }
-  if type(args[1]) == "string" then
-    self.name = table.remove(args, 1)
+  local args = table.pack(...)
+  local start = 1
+  if args.n >= 1 and type(args[1]) == "string" then
+    self.name = args[1]
+    start = 2
   end
   if type(class.constructor) == "function" then
-    class.constructor(self, table.unpack(args))
+    class.constructor(self, table.unpack(args, start, args.n))
   end
   return self
 end

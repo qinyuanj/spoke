@@ -127,12 +127,12 @@ local function normalize_triggers(triggers)
 end
 
 ---@class Spoke.Computation: Spoke.Epoch
----@field _triggers Spoke.Subscribable<any>[]
----@field _tracker Spoke.DependencyTracker
+---@field package _triggers Spoke.Subscribable<any>[]
+---@field package _tracker Spoke.DependencyTracker
 ---@field constructor fun(self: Spoke.Computation, triggers?: Spoke.TriggerList)
 ---@field on_run fun(self: Spoke.Computation, s: Spoke.EpochBuilder)
----@field _add_static_trigger fun(self: Spoke.Computation, trigger: Spoke.Subscribable<any>)
----@field _add_dynamic_trigger fun(self: Spoke.Computation, trigger: Spoke.Subscribable<any>)
+---@field protected _add_static_trigger fun(self: Spoke.Computation, trigger: Spoke.Subscribable<any>)
+---@field protected _add_dynamic_trigger fun(self: Spoke.Computation, trigger: Spoke.Subscribable<any>)
 ---@field DependencyTracker Spoke.DependencyTracker
 ---@field _collect_triggers fun(...: any): Spoke.Subscribable<any>[]?
 ---@field _parse_effect_args fun(a: any, b?: any, ...: any): string?, (fun(s: Spoke.EffectBuilder): any)?, Spoke.TriggerList?

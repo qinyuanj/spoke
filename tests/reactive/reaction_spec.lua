@@ -210,4 +210,24 @@ describe("Reaction", function()
     assert.are.same(runs, 1)
   end)
 
+  it("direct_constructor_supports_variadic_triggers", function()
+    local t1 = Trigger.new()
+    local t2 = Trigger.new()
+    local runs = 0
+
+    local tree = SpokeTree.spawn(Reaction.new("multi", function()
+      runs = runs + 1
+    end, t1, t2))
+
+    assert.are.same(runs, 0)
+
+    t1:invoke()
+    assert.are.same(runs, 1)
+
+    t2:invoke()
+    assert.are.same(runs, 2)
+
+    tree:dispose()
+  end)
+
 end)

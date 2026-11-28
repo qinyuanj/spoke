@@ -23,9 +23,9 @@ local spoke_eggy = {}
 ---@field root Spoke.SpokeTree?
 ---@field unit SpokeEggy.Unit
 ---@field is_alive Spoke.State<boolean>
----@field _connection SpokeEggy.Connection?
----@field _disposed boolean
----@field _pending_dispose boolean
+---@field package _connection SpokeEggy.Connection?
+---@field package _disposed boolean
+---@field package _pending_dispose boolean
 local Behaviour = {}
 Behaviour.__index = Behaviour
 

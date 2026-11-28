@@ -8,8 +8,9 @@ local IntrospectTree = {}
 ---@return Spoke.Epoch[]
 function IntrospectTree.get_children(epoch, store)
   store = store or {}
-  if type(epoch._get_children) == "function" then
-    return epoch:_get_children(store)
+  local internal = epoch --[[@as Spoke.EpochInternal]]
+  if type(internal._get_children) == "function" then
+    return internal:_get_children(store)
   end
   return store
 end
@@ -17,10 +18,11 @@ end
 ---@param epoch Spoke.Epoch
 ---@return Spoke.Epoch?
 function IntrospectTree.get_parent(epoch)
-  if type(epoch._get_parent) == "function" then
-    return epoch:_get_parent()
+  local internal = epoch --[[@as Spoke.EpochInternal]]
+  if type(internal._get_parent) == "function" then
+    return internal:_get_parent()
   end
-  return epoch._parent
+  return internal._parent
 end
 
 ---@param epoch Spoke.Epoch

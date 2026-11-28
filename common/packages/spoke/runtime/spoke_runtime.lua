@@ -13,8 +13,8 @@ local MAX_FLUSH_PASSES = 100
 ---@field _frame_aux Spoke.FrameAux[]
 ---@field _clock integer
 ---@field _entry_count integer
----@field _scheduled_trees Spoke.Heap<Spoke.SpokeTree>
----@field _boosted_trees table<Spoke.SpokeTree, boolean>
+---@field _scheduled_trees Spoke.Heap<Spoke.SpokeTreeInternal>
+---@field _boosted_trees table<Spoke.SpokeTreeInternal, boolean>
 ---@field _hold_count integer
 ---@field _flush_layer number
 ---@field _flush_depth integer
@@ -106,7 +106,7 @@ function SpokeRuntime._has_pending()
   return TreeQueue.has_live_head(SpokeRuntime._scheduled_trees)
 end
 
----@param tree Spoke.SpokeTree
+---@param tree Spoke.SpokeTreeInternal
 ---@return boolean
 local function may_flush_tree(tree)
   if tree._bootstrapping then
@@ -119,7 +119,7 @@ local function may_flush_tree(tree)
   return tree._flush_layer < current_layer
 end
 
----@param tree Spoke.SpokeTree?
+---@param tree Spoke.SpokeTreeInternal?
 function SpokeRuntime.schedule(tree)
   if not tree or tree.is_detached or tree.fault then
     return
@@ -131,7 +131,7 @@ function SpokeRuntime.schedule(tree)
   SpokeRuntime.try_flush()
 end
 
----@param tree Spoke.SpokeTree
+---@param tree Spoke.SpokeTreeInternal
 function SpokeRuntime.try_scoped_layer_boost(tree)
   local handle = SpokeRuntime.current_handle()
   if not handle or tree._flush_layer > SpokeRuntime._flush_layer then
@@ -147,7 +147,7 @@ function SpokeRuntime.try_scoped_layer_boost(tree)
   end)
 end
 
----@param tree Spoke.SpokeTree
+---@param tree Spoke.SpokeTreeInternal
 function SpokeRuntime.tick_tree(tree)
   local previous_layer = SpokeRuntime._flush_layer
   SpokeRuntime._flush_layer = math.min(previous_layer, tree._flush_layer)
@@ -163,7 +163,7 @@ function SpokeRuntime.tick_tree(tree)
   end
 end
 
----@param tree Spoke.SpokeTree
+---@param tree Spoke.SpokeTreeInternal
 local function abandon_flush(tree)
   SpokeRuntime._log(
     "SpokeRuntime exceeded oscillation limit; pending trees were cleared",
@@ -171,7 +171,7 @@ local function abandon_flush(tree)
   TreeQueue.drain(SpokeRuntime._scheduled_trees)
 end
 
----@return Spoke.SpokeTree
+---@return Spoke.SpokeTreeInternal
 local function take_next_tree()
   local tree = SpokeRuntime._scheduled_trees:remove_min()
   tree._runtime_pending = false
@@ -184,7 +184,7 @@ function SpokeRuntime.try_flush()
   end
 
   SpokeRuntime._flush_depth = SpokeRuntime._flush_depth + 1
-  ---@type Spoke.SpokeTree?
+  ---@type Spoke.SpokeTreeInternal?
   local previous = nil
   local pass_count = 0
   while SpokeRuntime._has_pending() do

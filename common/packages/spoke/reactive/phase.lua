@@ -4,8 +4,8 @@ local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
 local collect_triggers = Computation._collect_triggers
 
 ---@class Spoke.Phase: Spoke.Computation
----@field _mount_when Spoke.Signal<boolean>
----@field _block (fun(s: Spoke.EffectBuilder))?
+---@field package _mount_when Spoke.Signal<boolean>
+---@field package _block (fun(s: Spoke.EffectBuilder))?
 
 ---@class Spoke.PhaseClass
 local Phase = Computation.extend("Phase", {
