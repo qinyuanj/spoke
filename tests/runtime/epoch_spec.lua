@@ -796,4 +796,28 @@ describe("Epoch", function()
     assert.is_truthy(tostring(captured[1].error_value):find("child-cleanup-boom", 1, true))
   end)
 
+  it("deferred_detach_blocks_request_tick_queued_earlier_in_same_frame", function()
+    local scheduler = { calls = 0 }
+    function scheduler:_schedule()
+      self.calls = self.calls + 1
+    end
+    local ports
+    local Root = Epoch.extend("Root", {
+      init = function(_, s)
+        ports = s:ports()
+        return function(tick_s)
+          ports:request_tick()
+          tick_s._owner:detach()
+        end
+      end,
+    })
+
+    local root = attach_root(Root.new(), nil, scheduler)
+    assert.are.same(scheduler.calls, 1)
+
+    root:_tick()
+    assert.is_true(root.is_detached)
+    assert.are.same(scheduler.calls, 1)
+  end)
+
 end)

@@ -697,4 +697,35 @@ describe("Ticker", function()
     run_fuzz(23, 12)  -- beyond packed depth: coords fall back to cursors
   end)
 
+  it("ports_and_tick_context_are_reused_per_ticker", function()
+    local ports_a, ports_b
+    local contexts = {}
+    local child_ports
+    local CustomTicker = Ticker.extend("CustomTicker", {
+      bootstrap = function(_, s)
+        ports_a = s:ports()
+        ports_b = s:ports()
+        s:on_tick(function(ctx)
+          contexts[#contexts + 1] = ctx
+          ctx:tick_next()
+        end)
+        return Epoch.extend("Child", {
+          init = function(_, cs)
+            child_ports = cs:ports()
+            return function() end
+          end,
+        }).new()
+      end,
+    })
+
+    local tree = SpokeTree.spawn_manual(CustomTicker.new())
+    assert.are.equal(ports_a, ports_b)
+    tree:flush()
+    child_ports:request_tick()
+    tree:flush()
+    assert.are.same(#contexts, 2)
+    assert.are.equal(contexts[1], contexts[2])
+    tree:dispose()
+  end)
+
 end)
