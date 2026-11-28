@@ -39,6 +39,33 @@ describe("State", function()
     assert.are.same(state:now(), 0)
   end)
 
+  it("named_creates_named_state_unambiguously_for_strings_and_equals", function()
+    local state = State.named("label", "hello", function(a, b)
+      return a:lower() == b:lower()
+    end)
+    local calls = 0
+    local handle = state:subscribe(function()
+      calls = calls + 1
+    end)
+
+    assert.are.same(state.name, "label")
+    assert.are.same(state:now(), "hello")
+
+    state:set("HELLO")
+    assert.are.same(calls, 0)
+
+    state:set("world")
+    assert.are.same(calls, 1)
+    assert.are.same(state:now(), "world")
+    handle:dispose()
+  end)
+
+  it("named_rejects_non_string_name", function()
+    assert.has_error(function()
+      State.named(123, "hello")
+    end)
+  end)
+
   it("set_same_value_does_not_notify", function()
     local state = State.new(1)
     local calls = 0

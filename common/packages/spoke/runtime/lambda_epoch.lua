@@ -4,7 +4,8 @@ local Epoch = require("common.packages.spoke.runtime.epoch")
 
 ---@class Spoke.LambdaEpoch: Spoke.Epoch
 ---@field _init_fn Spoke.LambdaInitFn
----@field new fun(name_or_init: string | Spoke.LambdaInitFn, init_fn?: Spoke.LambdaInitFn): Spoke.LambdaEpoch
+
+---@class Spoke.LambdaEpochClass
 local LambdaEpoch = Epoch.extend("LambdaEpoch", {
   ---@param self Spoke.LambdaEpoch
   ---@param init_fn Spoke.LambdaInitFn
@@ -19,5 +20,15 @@ local LambdaEpoch = Epoch.extend("LambdaEpoch", {
     return self._init_fn(s)
   end,
 })
+
+local raw_new = (LambdaEpoch --[[@as table]]).new
+
+---@overload fun(name: string, init_fn: Spoke.LambdaInitFn): Spoke.LambdaEpoch
+---@overload fun(init_fn: Spoke.LambdaInitFn): Spoke.LambdaEpoch
+---@param ... any
+---@return Spoke.LambdaEpoch
+function LambdaEpoch.new(...)
+  return raw_new(...)
+end
 
 return LambdaEpoch

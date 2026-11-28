@@ -26,17 +26,7 @@ local function assert_unattached_epoch(epoch)
   end
 end
 
----@class Spoke.Dock: Spoke.Epoch
----@field _child_slots Spoke.DockSlot[]
----@field _slot_by_key table<string, integer>
----@field _live_count integer
----@field _is_detaching boolean
----@field new fun(name?: string): Spoke.Dock
----@field _install fun(self: Spoke.Dock, key: string, epoch: Spoke.Epoch): Spoke.Epoch
----@field call fun(self: Spoke.Dock, key: string, epoch: Spoke.Epoch): Spoke.Epoch
----@field effect fun(self: Spoke.Dock, key: string, name_or_block: string | (fun(s: Spoke.EffectBuilder): any), ...: any): Spoke.Effect<any>
----@field drop fun(self: Spoke.Dock, key?: string)
----@field _compact fun(self: Spoke.Dock, reindex_all: boolean)
+---@class Spoke.DockClass
 local Dock = Epoch.extend("Dock", {
   ---@param self Spoke.Dock
   constructor = function(self)
@@ -56,94 +46,6 @@ local Dock = Epoch.extend("Dock", {
   end,
 
   ---@param self Spoke.Dock
-  ---@param key string
-  ---@param epoch Spoke.Epoch
-  ---@return Spoke.Epoch
-  _install = function(self, key, epoch)
-    self:drop(key)
-    if DockSlots.should_compact(self) then
-      DockSlots.compact(self, false)
-    end
-    local index = DockSlots.append(self, key, epoch)
-    local child_ticker = self._is_ticker and self or self._ticker
-    ---@cast child_ticker Spoke.Ticker?
-    epoch:_attach(self, index, child_ticker, nil, self._tree)
-    return epoch
-  end,
-
-  ---@generic T: Spoke.Epoch
-  ---@param self Spoke.Dock
-  ---@param key string
-  ---@param epoch T
-  ---@return T
-  call = function(self, key, epoch)
-    if self._is_detaching then
-      error("Cannot Call while detaching", 2)
-    end
-    assert_key(key)
-    assert_unattached_epoch(epoch)
-
-    SpokeRuntime.push({ type = "Dock", epoch = self, phase = "Dock" })
-    local ok, result = xpcall(function()
-      return self:_install(key, epoch)
-    end, identity)
-    SpokeRuntime.pop()
-
-    if not ok then
-      error(result, 0)
-    end
-    return result
-  end,
-
-  ---@param self Spoke.Dock
-  ---@param a string
-  ---@param b string | fun(s: Spoke.EffectBuilder): any
-  ---@param ... any
-  ---@return Spoke.Effect<any>
-  effect = function(self, a, b, ...)
-    assert_key(a)
-    local Effect = require("common.packages.spoke.reactive.effect")
-    local parse_effect_args = require("common.packages.spoke.reactive.computation")._parse_effect_args
-    local name, block, triggers = parse_effect_args(b, ...)
-    if name ~= nil then
-      return self:call(a, Effect.new(name, block, triggers))
-    end
-    return self:call(a, Effect.new(block, triggers))
-  end,
-
-  ---@param self Spoke.Dock
-  ---@param key? string
-  drop = function(self, key)
-    if key == nil then
-      return
-    end
-    if type(key) ~= "string" then
-      error("Dock keys must be non-empty strings", 2)
-    end
-    local child = DockSlots.find(self, key)
-    if child == nil then
-      return
-    end
-
-    DockSlots.release(self, key)
-
-    local handle = child._frame_handle
-    if handle and handle:is_alive() then
-      handle:on_pop_self(function()
-        child:detach()
-      end)
-    else
-      child:detach()
-    end
-  end,
-
-  ---@param self Spoke.Dock
-  ---@param reindex_all boolean
-  _compact = function(self, reindex_all)
-    DockSlots.compact(self, reindex_all)
-  end,
-
-  ---@param self Spoke.Dock
   _refresh_coords = function(self)
     Epoch._refresh_coords(self)
     DockSlots.compact(self, true)
@@ -156,5 +58,106 @@ local Dock = Epoch.extend("Dock", {
     return DockSlots.children(self, store)
   end,
 })
+
+local raw_new = (Dock --[[@as table]]).new
+
+---@param name? string
+---@return Spoke.Dock
+function Dock.new(name)
+  return raw_new(name)
+end
+
+---@class Spoke.Dock: Spoke.Epoch
+---@field _child_slots Spoke.DockSlot[]
+---@field _slot_by_key table<string, integer>
+---@field _live_count integer
+---@field _is_detaching boolean
+local methods = Dock --[[@as table]]
+
+---@param key string
+---@param epoch Spoke.Epoch
+---@return Spoke.Epoch
+function methods:_install(key, epoch)
+  self:drop(key)
+  if DockSlots.should_compact(self) then
+    DockSlots.compact(self, false)
+  end
+  local index = DockSlots.append(self, key, epoch)
+  local child_ticker = self._is_ticker and self or self._ticker
+  ---@cast child_ticker Spoke.Ticker?
+  epoch:_attach(self, index, child_ticker, nil, self._tree)
+  return epoch
+end
+
+---@generic T: Spoke.Epoch
+---@param key string
+---@param epoch T
+---@return T
+function methods:call(key, epoch)
+  if self._is_detaching then
+    error("Cannot Call while detaching", 2)
+  end
+  assert_key(key)
+  assert_unattached_epoch(epoch)
+
+  SpokeRuntime.push({ type = "Dock", epoch = self, phase = "Dock" })
+  local ok, result = xpcall(function()
+    return self:_install(key, epoch)
+  end, identity)
+  SpokeRuntime.pop()
+
+  if not ok then
+    error(result, 0)
+  end
+  return result
+end
+
+---@generic T
+---@overload fun(self: Spoke.Dock, key: string, name: string, block: (fun(s: Spoke.EffectBuilder): Spoke.Signal<T>?), ...: Spoke.TriggerList): Spoke.Effect<T>
+---@overload fun(self: Spoke.Dock, key: string, block: (fun(s: Spoke.EffectBuilder): Spoke.Signal<T>?), ...: Spoke.TriggerList): Spoke.Effect<T>
+---@param a string
+---@param b any
+---@param ... any
+---@return Spoke.Effect<any>
+function methods:effect(a, b, ...)
+  assert_key(a)
+  local Effect = require("common.packages.spoke.reactive.effect")
+  local parse_effect_args = require("common.packages.spoke.reactive.computation")._parse_effect_args
+  local name, block, triggers = parse_effect_args(b, ...)
+  if name ~= nil then
+    return self:call(a, Effect.new(name, block, triggers))
+  end
+  return self:call(a, Effect.new(block, triggers))
+end
+
+---@param key? string
+function methods:drop(key)
+  if key == nil then
+    return
+  end
+  if type(key) ~= "string" then
+    error("Dock keys must be non-empty strings", 2)
+  end
+  local child = DockSlots.find(self, key)
+  if child == nil then
+    return
+  end
+
+  DockSlots.release(self, key)
+
+  local handle = child._frame_handle
+  if handle and handle:is_alive() then
+    handle:on_pop_self(function()
+      child:detach()
+    end)
+  else
+    child:detach()
+  end
+end
+
+---@param reindex_all boolean
+function methods:_compact(reindex_all)
+  DockSlots.compact(self, reindex_all)
+end
 
 return Dock

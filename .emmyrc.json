@@ -1,0 +1,68 @@
+{
+  "$schema": "https://raw.githubusercontent.com/EmmyLuaLs/emmylua-analyzer-rust/refs/heads/main/crates/emmylua_code_analysis/resources/schema.json",
+  "runtime": {
+    "version": "Lua5.4",
+    "requirePattern": [
+      "?.lua",
+      "?/init.lua"
+    ]
+  },
+  "workspace": {
+    "library": [
+      "meta"
+    ],
+    "ignoreDir": [
+      ".agents",
+      ".git",
+      ".toolcache",
+      "assets",
+      "docs",
+      "learning-records",
+      "lessons",
+      "reference",
+      "tests",
+      "tmp",
+      "tools"
+    ]
+  },
+  "strict": {
+    "requirePath": true,
+    "typeCall": true,
+    "arrayIndex": true
+  },
+  "diagnostics": {
+    "enables": [
+      "assign-type-mismatch",
+      "param-type-mismatch",
+      "return-type-mismatch",
+      "undefined-field",
+      "undefined-global",
+      "need-check-nil",
+      "missing-fields",
+      "missing-parameter",
+      "missing-return",
+      "missing-return-value",
+      "redundant-parameter",
+      "redundant-return-value",
+      "cast-type-mismatch",
+      "access-invisible",
+      "deprecated",
+      "duplicate-set-field",
+      "duplicate-doc-field",
+      "duplicate-type",
+      "undefined-doc-name",
+      "undefined-doc-param",
+      "circle-doc-class",
+      "unnecessary-assert",
+      "unnecessary-if",
+      "unbalanced-assignments",
+      "unreachable-code",
+      "generic-constraint-mismatch",
+      "call-non-callable"
+    ],
+    "severity": {
+      "incomplete-signature-doc": "hint",
+      "unused": "hint"
+    }
+  }
+}

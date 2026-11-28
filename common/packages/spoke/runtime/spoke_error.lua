@@ -22,7 +22,6 @@ end
 ---@param cause? any
 SpokeError.log = function(message, cause)
   if type(print) == "function" then
-    ---@diagnostic disable-next-line: undefined-global
     local capture = type(debug) == "table" and debug.traceback or traceback
     local suffix = type(capture) == "function" and ("\n" .. capture("", 2)) or ""
     print(render(message, cause) .. suffix)

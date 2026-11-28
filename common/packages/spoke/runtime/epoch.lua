@@ -10,6 +10,13 @@ local EpochTeardown = require("common.packages.spoke.runtime.epoch_teardown")
 
 ---@alias Spoke.EpochTickFn fun(s: Spoke.EpochBuilder)
 
+---@class Spoke.EpochClass
+---@field _log_error fun(message: any, error_value?: any)
+---@field _log fun(message: any, error_value?: any)
+---@field __tostring fun(self: Spoke.Epoch): string
+---@field _refresh_coords fun(self: Spoke.Epoch)
+local Epoch = {}
+
 ---@class Spoke.Epoch
 ---@field name string
 ---@field is_detached boolean
@@ -41,10 +48,8 @@ local EpochTeardown = require("common.packages.spoke.runtime.epoch_teardown")
 ---@field _request_tick (fun())?
 ---@field _tick_block Spoke.EpochTickFn?
 ---@field _discard_pending? fun(self: Spoke.Epoch)
----@field _log_error fun(self_or_msg: any, message_or_err?: any, err?: any)
----@field _log fun(message: any, error_value?: any)
-local Epoch = {}
-Epoch.__index = Epoch
+local methods = Epoch --[[@as table]]
+methods.__index = methods
 Epoch._log_error = function(message, error_value)
   SpokeError.log(message, error_value)
 end
@@ -80,7 +85,7 @@ Epoch._new_instance = EpochClass.new_instance
 ---@param s? Spoke.EpochBuilder
 ---@return Spoke.EpochTickFn?
 ---@diagnostic disable-next-line: unused
-function Epoch:init(s)
+function methods:init(s)
   local _ = s
   return nil
 end
@@ -106,7 +111,7 @@ end
 
 ---@param other Spoke.Epoch
 ---@return integer
-function Epoch:compare_to(other)
+function methods:compare_to(other)
   if self._tree ~= other._tree then
     return compare_across_trees(self, other)
   end
@@ -117,7 +122,7 @@ function Epoch:compare_to(other)
 end
 
 ---@return string
-function Epoch:__tostring()
+function methods:__tostring()
   return self.name or "Epoch"
 end
 
@@ -126,7 +131,7 @@ end
 ---@param ticker? Spoke.Ticker
 ---@param services? table<string, any>
 ---@param tree? Spoke.SpokeTree | Spoke.Epoch
-function Epoch:_attach(parent, index, ticker, services, tree)
+function methods:_attach(parent, index, ticker, services, tree)
   if self._attached then
     error("Tried to attach an epoch which was already attached", 2)
   end
@@ -145,19 +150,17 @@ function Epoch:_attach(parent, index, ticker, services, tree)
   EpochAttach.open_tick_window(self)
   if not EpochFrame.settle_detach_request(self, frame)
     and self._auto_arm_tick_after_init then
-    frame:on_pop_self(function()
-      self:_request_tick()
-    end)
+    frame:on_pop_self(self._request_tick)
   end
   SpokeRuntime.pop()
 end
 
 ---@param index integer
-function Epoch:_detach_from(index)
+function methods:_detach_from(index)
   EpochTeardown.release_from(self, index, fallback_log)
 end
 
-function Epoch:_perform_detach()
+function methods:_perform_detach()
   if self.is_detached or not self._attached or self._detaching then
     return
   end
@@ -171,7 +174,7 @@ function Epoch:_perform_detach()
   self._detaching = false
 end
 
-function Epoch:detach()
+function methods:detach()
   if self.is_detached or not self._attached then
     return
   end
@@ -182,7 +185,7 @@ function Epoch:detach()
   self:_perform_detach()
 end
 
-function Epoch:_tick()
+function methods:_tick()
   if self.is_detached or self.fault then
     return
   end
@@ -205,7 +208,7 @@ function Epoch:_tick()
   SpokeRuntime.pop()
 end
 
-function Epoch:_refresh_coords()
+function methods:_refresh_coords()
   self._coords = EpochCursor.resolve_coords(self)
   self._tick_cursor = EpochCursor.resolve_cursor(self)
   for _, record in ipairs(self._attachments) do
@@ -216,29 +219,29 @@ function Epoch:_refresh_coords()
 end
 
 ---@param index integer
-function Epoch:_reindex(index)
+function methods:_reindex(index)
   self._coord_index = index
   self:_refresh_coords()
 end
 
 ---@return Spoke.Epoch?
-function Epoch:_get_parent()
+function methods:_get_parent()
   return self._parent
 end
 
 ---@return Spoke.Ticker?
-function Epoch:_get_ticker()
+function methods:_get_ticker()
   return self._ticker
 end
 
 ---@param fault Spoke.SpokeException?
-function Epoch:_set_fault(fault)
+function methods:_set_fault(fault)
   self.fault = fault
 end
 
 ---@param store? Spoke.Epoch[]
 ---@return Spoke.Epoch[]
-function Epoch:_get_children(store)
+function methods:_get_children(store)
   store = store or {}
   for _, record in ipairs(self._attachments) do
     if record.kind == "call" then

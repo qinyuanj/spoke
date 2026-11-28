@@ -70,18 +70,18 @@ end
 ---@return Spoke.Logger
 local function prefixed_logger(tree_name)
   local prefix = "[" .. tree_name .. "] "
-  ---@diagnostic disable-next-line: missing-fields
-  ---@type Spoke.Logger
-  local logger = {}
-  ---@diagnostic disable-next-line: unused
-  function logger:log(message)
-    SpokeError.log(prefix .. tostring(message))
-  end
-  ---@diagnostic disable-next-line: unused
-  function logger:error(message)
-    SpokeError.log(prefix .. tostring(message))
-  end
-  return logger
+  return {
+    ---@param _ Spoke.Logger
+    ---@param message any
+    log = function(_, message)
+      SpokeError.log(prefix .. tostring(message))
+    end,
+    ---@param _ Spoke.Logger
+    ---@param message any
+    error = function(_, message)
+      SpokeError.log(prefix .. tostring(message))
+    end,
+  }
 end
 
 ---@param unit SpokeEggy.Unit

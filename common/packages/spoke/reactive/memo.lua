@@ -11,7 +11,11 @@ local collect_triggers = Computation._collect_triggers
 ---@class Spoke.Memo<T>: Spoke.Computation, Spoke.Signal<T>
 ---@field _selector Spoke.MemoSelector<T>?
 ---@field _state Spoke.State<T>
----@field new fun(name_or_selector: string | Spoke.MemoSelector<any>?, ...: any): Spoke.Memo<any>
+---@field now fun(self: Spoke.Memo<T>): T
+---@field subscribe fun(self: Spoke.Memo<T>, fn: fun(value: T)): Spoke.SpokeHandle
+---@field unsubscribe fun(self: Spoke.Memo<T>, fn: fun(value: T))
+
+---@class Spoke.MemoClass
 local Memo = Computation.extend("Memo", {
   ---@param self Spoke.Memo<any>
   ---@param selector? Spoke.MemoSelector<any>
@@ -39,20 +43,32 @@ local Memo = Computation.extend("Memo", {
   end,
 })
 
----@return any
-function Memo:now()
+local raw_new = (Memo --[[@as table]]).new
+
+---@generic T
+---@overload fun(name: string, selector: Spoke.MemoSelector<T>, ...: Spoke.TriggerList): Spoke.Memo<T>
+---@overload fun(selector: Spoke.MemoSelector<T>, ...: Spoke.TriggerList): Spoke.Memo<T>
+---@overload fun(name: string, selector: nil, ...: Spoke.TriggerList): Spoke.Memo<nil>
+---@overload fun(selector?: nil, ...: Spoke.TriggerList): Spoke.Memo<nil>
+---@param ... any
+---@return Spoke.Memo<any>
+function Memo.new(...)
+  return raw_new(...)
+end
+
+---@class Spoke.MemoImpl: Spoke.Memo<any>
+local methods = Memo --[[@as Spoke.MemoImpl]]
+
+function methods:now()
   return self._state:now()
 end
 
----@param fn fun(value: any)
----@return Spoke.SpokeHandle
-function Memo:subscribe(fn)
+function methods:subscribe(fn)
   return self._state:subscribe(fn)
 end
 
----@param fn fun(value: any)
-function Memo:unsubscribe(fn)
-  return self._state:unsubscribe(fn)
+function methods:unsubscribe(fn)
+  self._state:unsubscribe(fn)
 end
 
 return Memo

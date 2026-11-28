@@ -20,7 +20,7 @@ local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 local EpochBuilder = {}
 EpochBuilder.__index = EpochBuilder
 
----@type fun(message: any)
+---@param message any
 local log_sink = function(message)
   SpokeError.log(message)
 end
@@ -209,13 +209,15 @@ end
 
 function Ports:request_tick()
   local owner = self._owner
+  local request_tick = owner._request_tick
+  if not request_tick then
+    return
+  end
   local frame = owner._frame_handle
   if frame and frame:is_alive() then
-    ---@diagnostic disable-next-line: param-type-mismatch
-    frame:on_pop_self(owner._request_tick)
+    frame:on_pop_self(request_tick)
   else
-    ---@diagnostic disable-next-line: need-check-nil
-    owner:_request_tick()
+    request_tick()
   end
 end
 

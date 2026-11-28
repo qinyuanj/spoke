@@ -26,7 +26,6 @@ function SpokeException.new(message, cause, epoch, phase, stack_snapshot)
       phase = phase,
     },
   }
-  ---@diagnostic disable-next-line: undefined-global
   local capture = type(debug) == "table" and debug.traceback or traceback
   local stack_trace = type(capture) == "function" and capture("", 3) or nil
   return setmetatable({

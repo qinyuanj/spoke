@@ -2,18 +2,24 @@ local Computation = require("common.packages.spoke.reactive.computation")
 local Dock = require("common.packages.spoke.runtime.dock")
 local SpokeHandle = require("common.packages.spoke.runtime.spoke_handle")
 
+---@class Spoke.EffectBuilderClass
+---@field MemoBuilder Spoke.MemoBuilderClass
+local EffectBuilder = {}
+
 ---@class Spoke.EffectBuilder
 ---@field _add_dynamic fun(signal: Spoke.Subscribable<any>)
 ---@field _s Spoke.EpochBuilder
----@field MemoBuilder Spoke.MemoBuilder
-local EffectBuilder = {}
-EffectBuilder.__index = EffectBuilder
+local methods = EffectBuilder --[[@as table]]
+methods.__index = methods
+
+---@class Spoke.MemoBuilderClass
+local MemoBuilder = {}
 
 ---@class Spoke.MemoBuilder
 ---@field _add_dynamic fun(signal: Spoke.Subscribable<any>)
 ---@field _s Spoke.EpochBuilder
-local MemoBuilder = {}
-MemoBuilder.__index = MemoBuilder
+local memo_methods = MemoBuilder --[[@as table]]
+memo_methods.__index = memo_methods
 
 ---@param builder Spoke.EffectBuilder | Spoke.MemoBuilder
 local function assert_active(builder)
@@ -34,13 +40,13 @@ function EffectBuilder.new(add_dynamic, epoch_builder)
   return setmetatable({
     _add_dynamic = add_dynamic,
     _s = epoch_builder,
-  }, EffectBuilder)
+  }, methods)
 end
 
 ---@generic T
 ---@param signal Spoke.Signal<T>
 ---@return T
-function EffectBuilder:d(signal)
+function methods:d(signal)
   assert_active(self)
   self._add_dynamic(signal)
   return signal:now()
@@ -50,7 +56,7 @@ end
 ---@param trigger Spoke.Subscribable<T>?
 ---@param fn fun(value: T)
 ---@return Spoke.SpokeHandle
-function EffectBuilder:subscribe(trigger, fn)
+function methods:subscribe(trigger, fn)
   assert_active(self)
   if trigger == nil then
     return self:use(SpokeHandle.new())
@@ -61,7 +67,7 @@ end
 ---@generic T: Spoke.Disposable
 ---@param resource T
 ---@return T
-function EffectBuilder:use(resource)
+function methods:use(resource)
   assert_active(self)
   return self._s:use(resource)
 end
@@ -69,7 +75,7 @@ end
 ---@generic T: Spoke.Epoch
 ---@param epoch T
 ---@return T
-function EffectBuilder:call(epoch)
+function methods:call(epoch)
   assert_active(self)
   return self._s:call(epoch)
 end
@@ -78,14 +84,14 @@ end
 ---@param key string
 ---@param value T
 ---@return T
-function EffectBuilder:export(key, value)
+function methods:export(key, value)
   assert_active(self)
   return self._s:export(key, value)
 end
 
 ---@param key string
 ---@return any
-function EffectBuilder:import(key)
+function methods:import(key)
   assert_active(self)
   return self._s:import(key)
 end
@@ -93,19 +99,19 @@ end
 ---@param key string
 ---@return boolean found
 ---@return any value
-function EffectBuilder:try_import(key)
+function methods:try_import(key)
   assert_active(self)
   return self._s:try_import(key)
 end
 
 ---@param fn fun()
-function EffectBuilder:on_cleanup(fn)
+function methods:on_cleanup(fn)
   assert_active(self)
   self._s:on_cleanup(fn)
 end
 
 ---@param message any
-function EffectBuilder:log(message)
+function methods:log(message)
   assert_active(self)
   self._s:log(message)
 end
@@ -123,25 +129,27 @@ local function call_block_factory(builder, class, a, b, ...)
   return builder:call(class.new(a, collect_triggers(b, ...)))
 end
 
----@overload fun(self: Spoke.EffectBuilder, name: string, selector: (fun(s: Spoke.MemoBuilder): any), ...: Spoke.TriggerList): Spoke.Memo<any>
----@overload fun(self: Spoke.EffectBuilder, selector: (fun(s: Spoke.MemoBuilder): any), ...: Spoke.TriggerList): Spoke.Memo<any>
+---@generic T
+---@overload fun(self: Spoke.EffectBuilder, name: string, selector: (fun(s: Spoke.MemoBuilder): T), ...: Spoke.TriggerList): Spoke.Memo<T>
+---@overload fun(self: Spoke.EffectBuilder, selector: (fun(s: Spoke.MemoBuilder): T), ...: Spoke.TriggerList): Spoke.Memo<T>
 ---@param a any
 ---@param b? any
 ---@param ... any
 ---@return Spoke.Memo<any>
-function EffectBuilder:memo(a, b, ...)
+function methods:memo(a, b, ...)
   assert_active(self)
   local Memo = require("common.packages.spoke.reactive.memo")
-  return call_block_factory(self, Memo, a, b, ...)
+  return call_block_factory(self, Memo, a, b, ...) --[[@as Spoke.Memo<any>]]
 end
 
----@overload fun(self: Spoke.EffectBuilder, name: string, block: (fun(s: Spoke.EffectBuilder): any), ...: Spoke.TriggerList): Spoke.Effect<any>
----@overload fun(self: Spoke.EffectBuilder, block: (fun(s: Spoke.EffectBuilder): any), ...: Spoke.TriggerList): Spoke.Effect<any>
+---@generic T
+---@overload fun(self: Spoke.EffectBuilder, name: string, block: (fun(s: Spoke.EffectBuilder): Spoke.Signal<T>?), ...: Spoke.TriggerList): Spoke.Effect<T>
+---@overload fun(self: Spoke.EffectBuilder, block: (fun(s: Spoke.EffectBuilder): Spoke.Signal<T>?), ...: Spoke.TriggerList): Spoke.Effect<T>
 ---@param a any
 ---@param b? any
 ---@param ... any
 ---@return Spoke.Effect<any>
-function EffectBuilder:effect(a, b, ...)
+function methods:effect(a, b, ...)
   assert_active(self)
   local Effect = require("common.packages.spoke.reactive.effect")
   local name, block, triggers = Computation._parse_effect_args(a, b, ...)
@@ -157,10 +165,10 @@ end
 ---@param b? any
 ---@param ... any
 ---@return Spoke.Reaction
-function EffectBuilder:reaction(a, b, ...)
+function methods:reaction(a, b, ...)
   assert_active(self)
   local Reaction = require("common.packages.spoke.reactive.reaction")
-  return call_block_factory(self, Reaction, a, b, ...)
+  return call_block_factory(self, Reaction, a, b, ...) --[[@as Spoke.Reaction]]
 end
 
 ---@overload fun(self: Spoke.EffectBuilder, name: string, mount_when: Spoke.Signal<boolean>, block: fun(s: Spoke.EffectBuilder), ...: Spoke.TriggerList): Spoke.Phase
@@ -170,7 +178,7 @@ end
 ---@param c? any
 ---@param ... any
 ---@return Spoke.Phase
-function EffectBuilder:phase(a, b, c, ...)
+function methods:phase(a, b, c, ...)
   assert_active(self)
   local Phase = require("common.packages.spoke.reactive.phase")
   if type(a) == "string" then
@@ -181,7 +189,7 @@ end
 
 ---@param name? string
 ---@return Spoke.Dock
-function EffectBuilder:dock(name)
+function methods:dock(name)
   assert_active(self)
   return self:call(Dock.new(name))
 end
@@ -193,20 +201,20 @@ function MemoBuilder.new(add_dynamic, epoch_builder)
   return setmetatable({
     _add_dynamic = add_dynamic,
     _s = epoch_builder,
-  }, MemoBuilder)
+  }, memo_methods)
 end
 
 ---@generic T
 ---@param signal Spoke.Signal<T>
 ---@return T
-function MemoBuilder:d(signal)
+function memo_methods:d(signal)
   assert_active(self)
   self._add_dynamic(signal)
   return signal:now()
 end
 
 ---@param fn fun()
-function MemoBuilder:on_cleanup(fn)
+function memo_methods:on_cleanup(fn)
   assert_active(self)
   self._s:on_cleanup(fn)
 end

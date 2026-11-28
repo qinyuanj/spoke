@@ -3,6 +3,9 @@ local EpochClass = require("common.packages.spoke.runtime.epoch_class")
 local Heap = require("common.packages.spoke.runtime.heap")
 local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 
+---@class Spoke.TickerClass
+local Ticker = {}
+
 ---@class Spoke.Ticker: Spoke.Epoch
 ---@field _pending Spoke.Heap<Spoke.Epoch>?
 ---@field _on_tick (fun(context: Spoke.TickContext))[]
@@ -15,12 +18,12 @@ local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 ---@field _max_passes integer
 ---@field _guard_entry integer
 ---@field _bootstrap_active boolean
-local Ticker = {}
-Ticker.__index = Ticker
-Ticker.__tostring = Epoch.__tostring
-Ticker._default_name = "Ticker"
-Ticker.is_ticker = true
-Ticker.auto_arm_tick_after_init = false
+local methods = Ticker --[[@as table]]
+methods.__index = methods
+methods.__tostring = Epoch.__tostring
+methods._default_name = "Ticker"
+methods.is_ticker = true
+methods.auto_arm_tick_after_init = false
 setmetatable(Ticker, { __index = Epoch })
 
 ---@class Spoke.TickerBuilder
@@ -64,7 +67,7 @@ end
 ---@param s Spoke.TickerBuilder
 ---@return Spoke.Epoch
 ---@diagnostic disable-next-line: unused
-function Ticker:bootstrap(s)
+function methods:bootstrap(s)
   local _ = s
   error("Ticker subclasses must implement bootstrap", 2)
 end
@@ -118,7 +121,7 @@ end
 
 ---@param builder Spoke.EpochBuilder
 ---@return Spoke.EpochTickFn
-function Ticker:init(builder)
+function methods:init(builder)
   self._pending = Heap.new(function(a, b)
     return a:compare_to(b)
   end)
@@ -150,7 +153,7 @@ function Ticker:init(builder)
   return make_tick_block(self)
 end
 
-function Ticker:_request_upstream()
+function methods:_request_upstream()
   if self._is_manual then
     return
   end
@@ -186,27 +189,31 @@ local function should_request_upstream(ticker, had_pending)
 end
 
 ---@param epoch Spoke.Epoch
-function Ticker:_schedule(epoch)
+function methods:_schedule(epoch)
   if not (is_live(self) and is_live(epoch)) then
     return
   end
+  local pending = self._pending
+  if not pending then
+    return
+  end
   local had_pending = self:has_pending()
-  ---@diagnostic disable-next-line: need-check-nil
-  self._pending:insert(epoch)
+  pending:insert(epoch)
   if should_request_upstream(self, had_pending) then
     self:_request_upstream()
   end
 end
 
 ---@return boolean
-function Ticker:has_pending()
-  if not self._pending then
+function methods:has_pending()
+  local pending = self._pending
+  if not pending then
     return false
   end
-  while self._pending:count() > 0 do
-    local epoch = self._pending:peek_min()
+  while pending:count() > 0 do
+    local epoch = pending:peek_min()
     if epoch.is_detached or epoch.fault then
-      self._pending:remove_min()
+      pending:remove_min()
     else
       return true
     end
@@ -215,12 +222,15 @@ function Ticker:has_pending()
 end
 
 ---@return Spoke.Epoch?
-function Ticker:peek_next()
+function methods:peek_next()
   if not self:has_pending() then
     return nil
   end
-  ---@diagnostic disable-next-line: need-check-nil
-  return self._pending:peek_min()
+  local pending = self._pending
+  if not pending then
+    return nil
+  end
+  return pending:peek_min()
 end
 
 ---@param ticker Spoke.Ticker
@@ -256,18 +266,17 @@ local function check_loop_guard(ticker, next_epoch)
 end
 
 ---@return Spoke.Epoch
-function Ticker:tick_next()
+function methods:tick_next()
   if not self._in_on_tick then
     error("tick_next() must be called from within an on_tick block", 2)
   end
-  if not self:has_pending() then
+  local pending = self._pending
+  if not pending or not self:has_pending() then
     error("Ticker has no pending epochs", 2)
   end
   self._did_continue = true
-  ---@diagnostic disable-next-line: need-check-nil
-  check_loop_guard(self, self._pending:peek_min())
-  ---@diagnostic disable-next-line: need-check-nil
-  local epoch = self._pending:remove_min()
+  check_loop_guard(self, pending:peek_min())
+  local epoch = pending:remove_min()
   epoch:_tick()
   if not self:has_pending() then
     reset_loop_guard(self)
@@ -275,14 +284,14 @@ function Ticker:tick_next()
   return epoch
 end
 
-function Ticker:pause()
+function methods:pause()
   if self._paused then
     return
   end
   self._paused = true
 end
 
-function Ticker:resume()
+function methods:resume()
   if not self._paused then
     return
   end
@@ -292,12 +301,13 @@ function Ticker:resume()
   end
 end
 
-function Ticker:_discard_pending()
-  if not self._pending then
+function methods:_discard_pending()
+  local pending = self._pending
+  if not pending then
     return
   end
-  while self._pending:count() > 0 do
-    local epoch = self._pending:remove_min()
+  while pending:count() > 0 do
+    local epoch = pending:remove_min()
     epoch._is_pending = false
     if type(epoch._discard_pending) == "function" then
       epoch:_discard_pending()
@@ -305,7 +315,7 @@ function Ticker:_discard_pending()
   end
 end
 
-function Ticker:_clear_pending()
+function methods:_clear_pending()
   self:_discard_pending()
 end
 
@@ -375,12 +385,12 @@ end
 
 ---@param fn fun()
 function TickerBuilder:on_cleanup(fn)
-  return self._builder:on_cleanup(fn)
+  self._builder:on_cleanup(fn)
 end
 
 ---@param message any
 function TickerBuilder:log(message)
-  return self._builder:log(message)
+  self._builder:log(message)
 end
 
 ---@return boolean

@@ -83,7 +83,7 @@ function DependencyTracker:_schedule_from_index(index)
 end
 
 ---@param ... any
----@return Spoke.TriggerList?
+---@return Spoke.Subscribable<any>[]?
 local function collect_triggers(...)
   local count = select("#", ...)
   if count == 0 then
@@ -134,7 +134,7 @@ end
 ---@field _add_static_trigger fun(self: Spoke.Computation, trigger: Spoke.Subscribable<any>)
 ---@field _add_dynamic_trigger fun(self: Spoke.Computation, trigger: Spoke.Subscribable<any>)
 ---@field DependencyTracker Spoke.DependencyTracker
----@field _collect_triggers fun(...: any): Spoke.TriggerList?
+---@field _collect_triggers fun(...: any): Spoke.Subscribable<any>[]?
 ---@field _parse_effect_args fun(a: any, b?: any, ...: any): string?, (fun(s: Spoke.EffectBuilder): any)?, Spoke.TriggerList?
 local Computation = Epoch.extend("Computation", {
   ---@param self Spoke.Computation

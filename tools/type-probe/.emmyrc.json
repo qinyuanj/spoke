@@ -1,0 +1,35 @@
+{
+  "$schema": "https://raw.githubusercontent.com/EmmyLuaLs/emmylua-analyzer-rust/refs/heads/main/crates/emmylua_code_analysis/resources/schema.json",
+  "runtime": {
+    "version": "Lua5.4",
+    "requirePattern": [
+      "?.lua",
+      "?/init.lua"
+    ]
+  },
+  "workspace": {
+    "library": [
+      "../../meta"
+    ]
+  },
+  "strict": {
+    "requirePath": true,
+    "typeCall": true,
+    "arrayIndex": true
+  },
+  "diagnostics": {
+    "enables": [
+      "assign-type-mismatch",
+      "param-type-mismatch",
+      "return-type-mismatch",
+      "undefined-field",
+      "undefined-global",
+      "need-check-nil",
+      "missing-fields",
+      "missing-return",
+      "access-invisible",
+      "call-non-callable",
+      "generic-constraint-mismatch"
+    ]
+  }
+}

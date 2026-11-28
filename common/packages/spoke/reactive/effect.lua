@@ -18,7 +18,11 @@ end
 ---@field _block Spoke.EffectBlock?
 ---@field _output_state Spoke.State<T>
 ---@field _was_signal boolean
----@field new fun(name_or_block: string | Spoke.EffectBlock?, block_or_triggers?: Spoke.EffectBlock | Spoke.TriggerList, triggers?: Spoke.TriggerList): Spoke.Effect<any>
+---@field now fun(self: Spoke.Effect<T>): T
+---@field subscribe fun(self: Spoke.Effect<T>, fn: fun(value: T)): Spoke.SpokeHandle
+---@field unsubscribe fun(self: Spoke.Effect<T>, fn: fun(value: T))
+
+---@class Spoke.EffectClass
 local Effect = Computation.extend("Effect", {
   ---@param self Spoke.Effect<any>
   ---@param block? Spoke.EffectBlock
@@ -66,20 +70,32 @@ local Effect = Computation.extend("Effect", {
   end,
 })
 
----@return any
-function Effect:now()
+local raw_new = (Effect --[[@as table]]).new
+
+---@generic T
+---@overload fun(name: string, block: (fun(s: Spoke.EffectBuilder): Spoke.Signal<T>?), triggers?: Spoke.TriggerList): Spoke.Effect<T>
+---@overload fun(block: (fun(s: Spoke.EffectBuilder): Spoke.Signal<T>?), triggers?: Spoke.TriggerList): Spoke.Effect<T>
+---@overload fun(name: string, block: nil, triggers?: Spoke.TriggerList): Spoke.Effect<nil>
+---@overload fun(block?: nil, triggers?: Spoke.TriggerList): Spoke.Effect<nil>
+---@param ... any
+---@return Spoke.Effect<any>
+function Effect.new(...)
+  return raw_new(...)
+end
+
+---@class Spoke.EffectImpl: Spoke.Effect<any>
+local methods = Effect --[[@as Spoke.EffectImpl]]
+
+function methods:now()
   return self._output_state:now()
 end
 
----@param fn fun(value: any)
----@return Spoke.SpokeHandle
-function Effect:subscribe(fn)
+function methods:subscribe(fn)
   return self._output_state:subscribe(fn)
 end
 
----@param fn fun(value: any)
-function Effect:unsubscribe(fn)
-  return self._output_state:unsubscribe(fn)
+function methods:unsubscribe(fn)
+  self._output_state:unsubscribe(fn)
 end
 
 return Effect

@@ -5,7 +5,7 @@
 ---@field auto_arm_tick_after_init? boolean
 ---@field [string] any
 
----@class Spoke.EpochClass
+---@class Spoke.EpochClassFactory
 local EpochClass = {}
 
 ---@param class table

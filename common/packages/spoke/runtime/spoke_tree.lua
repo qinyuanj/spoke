@@ -8,6 +8,9 @@ local TreeFlush = require("common.packages.spoke.runtime.spoke_tree_flush")
 ---@alias Spoke.FlushMode "Auto" | "Manual"
 ---@alias Spoke.DriveCommand "flush" | "tick"
 
+---@class Spoke.SpokeTreeClass
+local SpokeTree = {}
+
 ---@class Spoke.SpokeTree: Spoke.Ticker
 ---@field main Spoke.Epoch
 ---@field flush_mode Spoke.FlushMode
@@ -22,12 +25,12 @@ local TreeFlush = require("common.packages.spoke.runtime.spoke_tree_flush")
 ---@field _ports Spoke.TickerPorts?
 ---@field _timestamp integer?
 ---@field _runtime_pending boolean
-local SpokeTree = {}
-SpokeTree.__index = SpokeTree
-SpokeTree.__tostring = Epoch.__tostring
-SpokeTree._default_name = "SpokeTree"
-SpokeTree.is_ticker = true
-SpokeTree.auto_arm_tick_after_init = false
+local methods = SpokeTree --[[@as table]]
+methods.__index = methods
+methods.__tostring = Epoch.__tostring
+methods._default_name = "SpokeTree"
+methods.is_ticker = true
+methods.auto_arm_tick_after_init = false
 setmetatable(SpokeTree, { __index = Ticker })
 
 ---@generic T
@@ -107,7 +110,7 @@ end
 ---@param mode? Spoke.FlushMode
 ---@param layer? integer
 ---@param services? table<string, any>
-function SpokeTree:constructor(root, mode, layer, services)
+function methods:constructor(root, mode, layer, services)
   local _ = services
   self.main = root
   self.flush_mode = mode or "Auto"
@@ -176,7 +179,7 @@ end
 
 ---@param s Spoke.TickerBuilder
 ---@return Spoke.Epoch
-function SpokeTree:bootstrap(s)
+function methods:bootstrap(s)
   local found, logger = s:try_import("logger")
   if found then
     self._logger = logger
@@ -190,7 +193,7 @@ end
 
 ---@param other Spoke.SpokeTree
 ---@return integer
-function SpokeTree:compare_to(other)
+function methods:compare_to(other)
   local by_layer = Ordering.compare(self._flush_layer, other._flush_layer)
   if by_layer ~= 0 then
     return by_layer
@@ -200,7 +203,7 @@ end
 
 ---@param message string
 ---@param error_value any
-function SpokeTree:_log_error(message, error_value)
+function methods:_log_error(message, error_value)
   local logger = self._logger
   if type(logger) == "table" and type(logger.error) == "function" then
     pcall(function()
@@ -212,12 +215,12 @@ function SpokeTree:_log_error(message, error_value)
 end
 
 ---@param context Spoke.TickContext
-function SpokeTree:_drive_pending(context)
+function methods:_drive_pending(context)
   TreeFlush.drive(self, context)
 end
 
 ---@param command Spoke.DriveCommand
-function SpokeTree:_drive_manual(command)
+function methods:_drive_manual(command)
   if self.flush_mode ~= "Manual" then
     error("Only Manual trees can be explicitly driven", 2)
   end
@@ -234,15 +237,15 @@ function SpokeTree:_drive_manual(command)
   self._driving = false
 end
 
-function SpokeTree:flush()
+function methods:flush()
   self:_drive_manual("flush")
 end
 
-function SpokeTree:tick()
+function methods:tick()
   self:_drive_manual("tick")
 end
 
-function SpokeTree:dispose()
+function methods:dispose()
   self:detach()
 end
 
