@@ -1,4 +1,5 @@
 local Epoch = require("common.packages.spoke.runtime.epoch")
+local LambdaEpoch = require("common.packages.spoke.runtime.lambda_epoch")
 local SpokeError = require("common.packages.spoke.runtime.spoke_error")
 local SpokeException = require("common.packages.spoke.runtime.spoke_exception")
 local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
@@ -357,6 +358,49 @@ describe("SpokeTree", function()
         SpokeTree.new({})
       end)
     assert.is_truthy(tostring(err):find("SpokeTree.spawn expects an unattached Epoch root", 1, true), tostring(err))
+  end)
+
+  it("spawn_rejects_an_already_attached_root", function()
+    local root = LambdaEpoch.new("Root", function()
+      return nil
+    end)
+    local first = SpokeTree.spawn(root)
+    local err = assert.has_error(function()
+      SpokeTree.spawn(root)
+    end)
+    assert.is_truthy(tostring(err):find("SpokeTree.spawn expects an unattached Epoch root", 1, true), tostring(err))
+    first:dispose()
+  end)
+
+  it("dispose_detaches_three_level_subtree_in_reverse_order", function()
+    local log = {}
+    local tree = SpokeTree.spawn(LambdaEpoch.new("L1", function(s1)
+      s1:on_cleanup(function()
+        log[#log + 1] = "L1-clean"
+      end)
+      s1:call(LambdaEpoch.new("L2a", function(s2)
+        s2:on_cleanup(function()
+          log[#log + 1] = "L2a-clean"
+        end)
+        s2:call(LambdaEpoch.new("L3", function(s3)
+          s3:on_cleanup(function()
+            log[#log + 1] = "L3-clean"
+          end)
+          return nil
+        end))
+        return nil
+      end))
+      s1:call(LambdaEpoch.new("L2b", function(s2)
+        s2:on_cleanup(function()
+          log[#log + 1] = "L2b-clean"
+        end)
+        return nil
+      end))
+      return nil
+    end))
+
+    tree:dispose()
+    assert.are.same(log, { "L2b-clean", "L3-clean", "L2a-clean", "L1-clean" })
   end)
 
   it("spawn_eager_uses_a_lower_flush_layer_than_spawn", function()

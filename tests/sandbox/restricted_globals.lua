@@ -11,15 +11,20 @@
 -- the window: this file name stays outside the default pattern.
 
 local PREFIX = "common.packages.spoke"
-local REMOVED = { "io", "os", "package", "debug" }
+local HOST_PREFIX = "common.packages.spoke_eggy"
+local REMOVED = { "io", "os", "package", "debug", "rawset", "rawequal" }
 
 local PUBLIC = {
   "Epoch", "Ticker", "SpokeTree", "Dock", "LambdaEpoch", "SpokeHandle",
   "Trigger", "State", "Effect", "Reaction", "Memo", "Phase", "EffectBuilder",
 }
 
+local function matches_prefix(name, prefix)
+  return name == prefix or name:sub(1, #prefix + 1) == prefix .. "."
+end
+
 local function is_spoke_module(name)
-  return name == PREFIX or name:sub(1, #PREFIX + 1) == PREFIX .. "."
+  return matches_prefix(name, PREFIX) or matches_prefix(name, HOST_PREFIX)
 end
 
 -- Each test pays a cold load: the point of the lane is that the modules survive
@@ -33,23 +38,26 @@ local function forget_spoke()
   end
 end
 
+local real_rawget = rawget
+local real_rawset = rawset
+
 local function enter()
   local saved = {
-    require = rawget(_G, "require"),
-    setmetatable = rawget(_G, "setmetatable"),
+    require = real_rawget(_G, "require"),
+    setmetatable = real_rawget(_G, "setmetatable"),
     globals = {},
   }
   local real_require = saved.require
   local real_setmetatable = saved.setmetatable
 
-  rawset(_G, "require", function(name)
+  real_rawset(_G, "require", function(name)
     if not is_spoke_module(name) then
       error("SE sandbox: require('" .. tostring(name) .. "') leaves " .. PREFIX, 2)
     end
     return real_require(name)
   end)
 
-  rawset(_G, "setmetatable", function(target, mt)
+  real_rawset(_G, "setmetatable", function(target, mt)
     if type(mt) == "table" and mt.__gc ~= nil then
       error("SE sandbox: setmetatable refuses __gc", 2)
     end
@@ -57,8 +65,8 @@ local function enter()
   end)
 
   for _, name in ipairs(REMOVED) do
-    saved.globals[name] = rawget(_G, name)
-    rawset(_G, name, nil)
+    saved.globals[name] = real_rawget(_G, name)
+    real_rawset(_G, name, nil)
   end
 
   return saved
@@ -66,10 +74,10 @@ end
 
 local function leave(saved)
   for _, name in ipairs(REMOVED) do
-    rawset(_G, name, saved.globals[name])
+    real_rawset(_G, name, saved.globals[name])
   end
-  rawset(_G, "require", saved.require)
-  rawset(_G, "setmetatable", saved.setmetatable)
+  real_rawset(_G, "require", saved.require)
+  real_rawset(_G, "setmetatable", saved.setmetatable)
 end
 
 -- Only the code under test runs inside the window: assertions stay outside,
@@ -89,8 +97,8 @@ end
 -- land in the middle of the busted report.
 local function with_captured_print(fn)
   local logged = {}
-  local real_print = rawget(_G, "print")
-  rawset(_G, "print", function(...)
+  local real_print = real_rawget(_G, "print")
+  real_rawset(_G, "print", function(...)
     local parts = {}
     for i = 1, select("#", ...) do
       parts[i] = tostring((select(i, ...)))
@@ -98,7 +106,7 @@ local function with_captured_print(fn)
     logged[#logged + 1] = table.concat(parts, "\t")
   end)
   local ok, err = pcall(fn)
-  rawset(_G, "print", real_print)
+  real_rawset(_G, "print", real_print)
   return ok, err, logged
 end
 
@@ -107,13 +115,13 @@ describe("SE sandbox lane", function()
   before_each(function()
     forget_spoke()
     for _, name in ipairs(REMOVED) do
-      assert.is_not_nil(rawget(_G, name), name .. " must be present before the window opens")
+      assert.is_not_nil(real_rawget(_G, name), name .. " must be present before the window opens")
     end
   end)
 
   after_each(function()
     for _, name in ipairs(REMOVED) do
-      assert.is_not_nil(rawget(_G, name), name .. " must be restored after the window closes")
+      assert.is_not_nil(real_rawget(_G, name), name .. " must be restored after the window closes")
     end
   end)
 
@@ -121,7 +129,7 @@ describe("SE sandbox lane", function()
     local probe = under_se(function()
       local absent = {}
       for _, name in ipairs(REMOVED) do
-        absent[name] = rawget(_G, name)
+        absent[name] = real_rawget(_G, name)
       end
       local ordinary = setmetatable({}, { __index = { answer = 42 } })
       return {
@@ -228,6 +236,56 @@ describe("SE sandbox lane", function()
     assert.is_truthy(probe.cause, "the fault must be recorded on the tree")
     assert.is_truthy((probe.cause or ""):find("tick-boom", 1, true))
     assert.is_true(probe.logged > 0, "SpokeError.log must still emit with debug removed")
+  end)
+
+  it("cold-loads spoke_eggy and drives behaviour lifecycle in the sandbox", function()
+    local probe = under_se(function()
+      local spoke_eggy = require(HOST_PREFIX .. ".api")
+      local destroy_fn
+      local destroyed_conn_disconnected = false
+      local tick_disconnected = false
+      local seen = {}
+      local unit = {
+        Name = "SandboxUnit",
+        Destroying = {
+          Connect = function(_, fn)
+            destroy_fn = fn
+            return {
+              Disconnect = function()
+                destroyed_conn_disconnected = true
+              end,
+            }
+          end,
+        },
+      }
+      local tick_signal = {
+        Connect = function(_, _)
+          return {
+            Disconnect = function()
+              tick_disconnected = true
+            end,
+          }
+        end,
+      }
+      local b = spoke_eggy.behaviour(unit, function(s, self)
+        spoke_eggy.connect(s, tick_signal, function() end)
+        s:effect(function(es)
+          seen[#seen + 1] = es:d(self.is_alive)
+        end)
+      end)
+      destroy_fn()
+      return {
+        seen = seen,
+        detached = b.root.is_detached,
+        destroyed_conn_disconnected = destroyed_conn_disconnected,
+        tick_disconnected = tick_disconnected,
+      }
+    end)
+
+    assert.are.same({ true, false }, probe.seen)
+    assert.is_true(probe.detached)
+    assert.is_true(probe.destroyed_conn_disconnected)
+    assert.is_true(probe.tick_disconnected)
   end)
 
 end)

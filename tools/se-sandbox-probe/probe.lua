@@ -74,4 +74,14 @@ do
   say("F2b", "setmetatable_gc=" .. tostring(ok_gc) .. " err=" .. tostring(ok_gc and "none" or err))
 end
 
+-- F3: unprobed standard globals and helpers outside the minimal whitelist table.
+do
+  say("F3", "rawget=" .. type(rawget) .. " rawset=" .. type(rawset) .. " rawequal=" .. type(rawequal))
+  say("F3", "math.ult=" .. type(math and math.ult))
+  if type(math) == "table" and type(math.ult) == "function" then
+    say("F3", "ult_check=" .. tostring(math.ult(1, -1)) .. ":" .. tostring(math.ult(-1, 1)))
+  end
+  say("F3", "table.pack=" .. type(table and table.pack) .. " table.unpack=" .. type(table and table.unpack))
+end
+
 say("END", "se-sandbox-probe")

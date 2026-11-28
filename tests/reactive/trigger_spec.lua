@@ -278,4 +278,48 @@ describe("Trigger", function()
     tree:dispose()
   end)
 
+  it("dispatch_does_not_retain_unsubscribed_callbacks_after_invoke", function()
+    local t = Trigger.new()
+    local weak = setmetatable({}, { __mode = "v" })
+
+    do
+      local upvalue_token = { label = "panel" }
+      weak.token = upvalue_token
+      local handle
+      handle = t:subscribe(function()
+        local _ = upvalue_token
+        handle:dispose()
+      end)
+      weak.fn = handle
+    end
+
+    t:invoke()
+    weak.fn = nil
+    collectgarbage("collect")
+    collectgarbage("collect")
+
+    assert.is_nil(weak.token)
+  end)
+
+  it("repeated_and_reentrant_invokes_preserve_fifo_after_queue_drain", function()
+    local t = Trigger.new()
+    local log = {}
+
+    t:subscribe(function(v)
+      log[#log + 1] = v
+      if v == 1 then
+        t:invoke(2)
+        t:invoke(3)
+      end
+    end)
+
+    for round = 0, 9 do
+      t:invoke(1)
+      assert.are.same(#log, (round + 1) * 3)
+      assert.are.same(log[round * 3 + 1], 1)
+      assert.are.same(log[round * 3 + 2], 2)
+      assert.are.same(log[round * 3 + 3], 3)
+    end
+  end)
+
 end)

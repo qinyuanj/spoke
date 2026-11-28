@@ -157,4 +157,35 @@ describe("SpokeIntrospect", function()
     tree:dispose()
   end)
 
+  it("get_children_and_tree_trace_omit_detached_children", function()
+    local parent
+    local child_a = LambdaEpoch.new("Alive", function()
+      return nil
+    end)
+    local child_b = LambdaEpoch.new("Detached", function()
+      return nil
+    end)
+    local Root = Epoch.extend("Root", {
+      init = function(self, s)
+        parent = self
+        s:call(child_a)
+        s:call(child_b)
+        return nil
+      end,
+    })
+
+    local tree = SpokeTree.spawn("T", Root.new("Root"))
+    child_b:detach()
+
+    local children = SpokeIntrospect.get_children(parent)
+    assert.are.same(#children, 1)
+    assert.are.same(children[1], child_a)
+
+    local trace = SpokeIntrospect.tree_trace({ { epoch = parent, type = "Init" } })
+    assert.is_truthy(trace:find("Alive", 1, true))
+    assert.is_falsy(trace:find("Detached", 1, true))
+
+    tree:dispose()
+  end)
+
 end)

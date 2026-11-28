@@ -21,6 +21,9 @@ local LIBRARIES = {
   { name = "os", pattern = "%f[%w_]os%s*[%.:]" },
   { name = "package", pattern = "%f[%w_]package%s*[%.:]" },
   { name = "debug", pattern = "%f[%w_]debug%s*[%.:]", guard = GUARDED_DEBUG },
+  { name = "rawset", pattern = "%f[%w_]rawset%s*%(" },
+  { name = "rawequal", pattern = "%f[%w_]rawequal%s*%(" },
+  { name = "table.pack", pattern = "%f[%w_]table%.pack%s*%(" },
 }
 
 local METATABLE_FIELDS = { "__gc" }

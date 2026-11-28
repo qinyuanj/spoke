@@ -1,47 +1,41 @@
 # spoke test-porting coverage audit (vs upstream Spoke Tests~)
 
-Suite: `.toolcache/luarocks/bin/busted` ran **263 successes, 0 failures, 0 errors, 0 pending** (Lua 5.4).
-Upstream: 142 [Test] methods in 17 files (48 ReactiveTests + 94 RuntimeTests). Lua: 263 specs after
-library-only repository trimming removed the example suites.
-
-> Historical snapshot taken before upstream v1.3.2; these counts are not the current suite inventory.
+Suite: `busted` ran **307 successes, 0 failures, 0 errors, 0 pending** and `busted --run=sandbox` ran **6 successes, 0 failures, 0 errors** (Lua 5.4).
+Upstream (v1.3.2): 149 `[Test]` methods in 17 files (48 ReactiveTests + 101 RuntimeTests).
 
 ## 1. Coverage table (counts per group)
 
 | Upstream group | # | Lua counterpart file(s) | Ported | Gaps |
 |---|---|---|---|---|
-| EffectTests | 17 | effect_spec.lua(23), computation_spec.lua(18), effect_builder_spec.lua(18) | 16 full + 1 partial | EffectT_Composes uses State+child-effects, never s:memo |
-| MemoTests | 5 | memo_spec.lua(13) | 5/5 | via Computation stand-in TestEffect (memo_spec.lua) |
-| PhaseTests | 3 | phase_spec.lua(8) | 3/3 | |
-| ReactionTests | 2 | reaction_spec.lua(11) | 2/2 | |
-| StateTests | 7 | state_spec.lua(26) | 7/7 | |
-| TriggerTests | 14 | trigger_spec.lua(19) | 14/14 | #38 closed the former TriggerInvoke_BatchesStateMutations gap |
-| DockTests | 13 | dock_spec.lua(21) | 13/13 | faithful; churn is deterministic upstream (no RNG) |
-| EpochTests | 17 | epoch_spec.lua(31) | 17/17 | #41 closed the already-attached / ancestor-walk / dispose-throw partials |
+| EffectTests | 17 | effect_spec.lua, computation_spec.lua, effect_builder_spec.lua | 17/17 | nested `s:memo` signal-Effect composition covered |
+| MemoTests | 5 | memo_spec.lua | 5/5 | |
+| PhaseTests | 3 | phase_spec.lua | 3/3 | |
+| ReactionTests | 2 | reaction_spec.lua | 2/2 | |
+| StateTests | 7 | state_spec.lua | 7/7 | |
+| TriggerTests | 14 | trigger_spec.lua | 14/14 | includes dispatch list non-retention + FIFO cursor drain |
+| DockTests | 13 | dock_spec.lua | 13/13 | faithful; churn is deterministic upstream |
+| EpochTests | 17 | epoch_spec.lua | 17/17 | includes deferred detach vs request_tick guard |
 | FaultTests | 5 | epoch_spec.lua + spoke_tree_spec.lua | 5/5 | |
-| HeapTests | 5 | heap_spec.lua(2) | 3 full + 1 partial + 1 unported | Stress_RandomInserts unported; PeekMin transitive |
-| PackedTreeCoordsTests | 7 | packed_tree_coords_spec.lua(10) | 7/7 | +3 new tests |
-| ReadOnlyListTests | 16 | (no Lua module exists) | 0/16 | entire group unported |
-| SpokeHandleTests | 4 | epoch_spec.lua | 2/4 | equality/hashcode unported (Lua handle has no __eq) |
-| SpokePoolTests | 3 | (no SpokePool in Lua) | 0/3 | entire group unported |
-| SpokeRuntimeTests | 7 | spoke_runtime_spec.lua(5), spoke_tree_spec.lua(20) | 7/7 | #46 re-aligned the three weak spawn_eager/boost scenarios and mutation-verified eager layer priority |
-| SpokeTreeTests | 10 | spoke_tree_spec.lua(20) | 9 full + 1 partial | Dispose_DetachesEntireSubtree (only epoch/dock-level equivalents) |
-| TickerTests | 7 | ticker_spec.lua(10) | 7/7 | #40 closed chaotic-scheduling and scrambled re-arm gaps |
+| HeapTests | 5 | heap_spec.lua | 5/5 | PeekMin count + deterministic random-insert stress ported |
+| PackedTreeCoordsTests | 7 | packed_tree_coords_spec.lua | 7/7 | +3 Lua-specific bit-budget tests |
+| ReadOnlyListTests | 16 | (no Lua module exists) | 0/16 | intentionally unported (spec §4.5) |
+| SpokeHandleTests | 4 | epoch_spec.lua | 2/4 | equality/hashcode unported (Lua handle uses table identity, spec §7) |
+| SpokePoolTests | 3 | (no SpokePool in Lua) | 0/3 | intentionally unported (ADR 0003) |
+| SpokeRuntimeTests | 7 | spoke_runtime_spec.lua, spoke_tree_spec.lua | 7/7 | |
+| SpokeTreeTests | 12 | spoke_tree_spec.lua | 12/12 | includes 3-level subtree reverse dispose + loop-guard cases |
+| TickerTests | 12 | ticker_spec.lua | 12/12 | includes v1.3.2 Ticker loop-guard suite |
 
-Totals: **117 full matches, 3 partial, 22 fully unported** (of 142).
+Totals: **128 full matches, 0 partial, 21 intentionally unported** (of 149).
 
-## 2. Unported upstream tests (22) with behavior
+## 2. Intentionally unported upstream tests (21) with rationale
 
-HeapTests (1): Stress_RandomInserts_RemoveMinIsSorted (HeapTests.cs:44) - random-insert stress; heap_spec.lua only covers deterministic insert/peek/empty-throw paths.
-ReadOnlyListTests (16, ReadOnlyListTests.cs:11-121): .NET versioned read-only list wrapper used by State dedup. Count/indexer, enumeration, null-list (count 0 / empty enum / indexer throws), Contains, ToList (copy + storeIn reuse), versioned equality (same list+version equal; same list diff version not; different lists same contents not; default==default), EqualityComparer, hashcode. No Lua module or test exists - the concept was not ported (Lua State dedups by value equality).
-SpokePoolTests (3, SpokePoolTests.cs:10-34): generic object pool - Get returns new when empty; Return then Get returns same instance; Return invokes reset action and clears contents. No Lua equivalent in the trimmed library; the game-level entity pool tests were removed with the examples.
-SpokeHandleTests (2): Equals_AndHashCode_AreConsistent + Equals_DifferentId_AreNotEqual (SpokeHandleTests.cs:24,34) - same-id handles equal with equal hashcode; different-id unequal. Lua SpokeHandle (common/packages/spoke/runtime/spoke_handle.lua) has no __eq metamethod.
+ReadOnlyListTests (16, ReadOnlyListTests.cs:11-121): .NET versioned read-only list wrapper used by State dedup. Not ported (spec §4.5); Lua State accepts a caller-supplied `equals` comparator directly.
+SpokePoolTests (3, SpokePoolTests.cs:10-34): generic object pool for internal temporary lists. Not ported (ADR 0003).
+SpokeHandleTests (2, SpokeHandleTests.cs:24,34): struct value equality and hashcode. Lua SpokeHandle is a reference-typed table without `__eq` (spec §7).
 
-## 3. Partial coverage (3)
+## 3. Partial coverage (0)
 
-- EffectT_ComposesInnerReactives_AndExposesDerivedSignal -> signal_effect_can_attach_nested_children_before_returning_signal (effect_spec.lua): asserts same values 3->11 but via State + 2 child effects; the s:memo composition path (effect_builder.lua exposes memo) is never exercised.
-- HeapTests.PeekMin_DoesNotRemove: only transitive inside heap_spec.lua; no post-peek count assertion.
-- SpokeTreeTests.Dispose_DetachesEntireSubtree (SpokeTreeTests.cs:84): no 3-level tree dispose cleanup-order test; equivalent ordering covered at epoch and dock level.
+All three former partial items (`EffectT_ComposesInnerReactives` via `s:memo`, `HeapTests.PeekMin_DoesNotRemove`, and `SpokeTreeTests.Dispose_DetachesEntireSubtree`) plus `HeapTests.Stress_RandomInserts_RemoveMinIsSorted` are now covered directly.
 
 ## 4. Weakened assertions
 

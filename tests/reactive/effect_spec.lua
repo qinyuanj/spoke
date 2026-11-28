@@ -467,6 +467,44 @@ describe("Effect", function()
     tree:dispose()
   end)
 
+  it("signal_effect_composes_nested_memo_and_handles_repeated_nil_reruns", function()
+    local mode = State.new(1)
+    local base = State.new(3)
+    local observed = {}
+
+    local tree = SpokeTree.spawn(Effect.new("root", function(s)
+      local derived = s:effect(function(s2)
+        local current_mode = s2:d(mode)
+        if current_mode == 1 then
+          return s2:memo(function(m)
+            return m:d(base) * 2 + 1
+          end)
+        end
+        return nil
+      end)
+      s:effect(function(s2)
+        local val = s2:d(derived)
+        observed[#observed + 1] = val == nil and "NIL" or val
+      end)
+    end))
+
+    assert.are.same({ 7 }, observed)
+
+    base:set(5)
+    assert.are.same({ 7, 11 }, observed)
+
+    mode:set(2)
+    assert.are.same({ 7, 11, "NIL" }, observed)
+
+    mode:set(3)
+    assert.are.same({ 7, 11, "NIL" }, observed)
+
+    mode:set(1)
+    assert.are.same({ 7, 11, "NIL", 11 }, observed)
+
+    tree:dispose()
+  end)
+
 -- Regression for #25: is_signal must stay module-local, not leak onto _G.
 -- The eggy host shares one global env across scripts; a leaked helper could
 -- be overwritten by (or mislead autocomplete for) unrelated scripts.

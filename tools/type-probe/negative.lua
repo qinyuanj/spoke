@@ -1,6 +1,7 @@
 -- Negative consumer type probe: every marked line MUST produce the expected diagnostic.
 local spoke = require("common.packages.spoke.api")
 local spoke_eggy = require("common.packages.spoke_eggy.api")
+local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 
 local count = spoke.State.new(10)
 ---@type string
@@ -94,6 +95,7 @@ local beh = spoke_eggy.behaviour(fake_unit, function(s, self)
   local _ = neg_alive
 end)
 local neg_beh_priv = beh._connection -- EXPECT: access-invisible
+SpokeRuntime._reset_for_tests() -- EXPECT: access-invisible
 beh:dispose()
 tree:dispose()
 
