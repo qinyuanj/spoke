@@ -305,5 +305,75 @@ describe("spoke_eggy behaviour", function()
     assert.is_true(handle.root.is_detached)
   end)
 
+  it("honours logger supplied through options.services when options.logger is absent", function()
+    local unit = fake_unit("Broken")
+    local service_logged = {}
+
+    local b = spoke_eggy.behaviour(unit, function()
+      error("service-logger-boom")
+    end, {
+      services = {
+        logger = {
+          error = function(_, text)
+            service_logged[#service_logged + 1] = text
+          end,
+        },
+      },
+    })
+
+    assert.are.equal(1, #service_logged)
+    assert.is_truthy(service_logged[1]:find("service-logger-boom", 1, true))
+    b:dispose()
+  end)
+
+  it("connect binds a host Signal and disconnects on rerun and dispose", function()
+    local unit = fake_unit("Panel")
+    local _, heartbeat = fake_unit("Heartbeat")
+    local gate = spoke.State.new(1)
+    local ticks = 0
+
+    local b = spoke_eggy.behaviour(unit, function(s)
+      s:effect(function(es)
+        local _ = es:d(gate)
+        spoke_eggy.connect(es, heartbeat, function()
+          ticks = ticks + 1
+        end)
+      end)
+    end)
+
+    assert.are.equal(1, #heartbeat.connections)
+    assert.is_true(heartbeat.connections[1].is_connected)
+
+    heartbeat:fire()
+    assert.are.equal(1, ticks)
+
+    gate:set(2)
+    assert.are.equal(2, #heartbeat.connections)
+    assert.is_false(heartbeat.connections[1].is_connected)
+    assert.is_true(heartbeat.connections[2].is_connected)
+
+    heartbeat:fire()
+    assert.are.equal(2, ticks)
+
+    b:dispose()
+    assert.is_false(heartbeat.connections[2].is_connected)
+    heartbeat:fire()
+    assert.are.equal(2, ticks)
+  end)
+
+  it("connect rejects a sealed builder without touching the host Signal", function()
+    local unit = fake_unit("Panel")
+    local _, heartbeat = fake_unit("Heartbeat")
+    local escaped
+    local b = spoke_eggy.behaviour(unit, function(s)
+      escaped = s
+    end)
+
+    assert.has_error(function()
+      spoke_eggy.connect(escaped, heartbeat, function() end)
+    end)
+    assert.are.equal(0, #heartbeat.connections)
+    b:dispose()
+  end)
 
 end)

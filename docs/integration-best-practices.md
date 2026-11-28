@@ -25,7 +25,9 @@ end)
 ## 树的组织
 
 - **多棵小树**：每个 EUI 面板 / 玩法实体 / manager 一棵 Auto 树，不要做全局一棵大树。
-- **共享状态**走单例树（如 GameState）+ `s:export` / `s:import`（字符串 key）。
+- **跨树共享状态**放在共享模块表里，或通过 `SpokeTree.spawn(name, root, services)` /
+  `spoke_eggy.behaviour(unit, init, { services = ... })` 在挂载时注入，树内再用 `s:import` 读取。
+  `s:export` / `s:import` 只沿单棵树内部的父链解析，不能跨树发现另一棵树的导出。
 - **组合根用 Effect**：`effect/memo/phase/dock` 这些组合原语只在 EffectBuilder 上
   （Epoch builder 没有），所以树根通常是一个不读信号的 `Effect`，块只在挂载时跑一次，
   负责搭出子结构。
@@ -34,6 +36,8 @@ end)
 
 - **Dock 捕获**：挂载窗口内 `local dock = s:dock(...)` 存进 upvalue；宿主事件在窗口外
   `dock:call(id, epoch)` / `dock:drop(id)`。builder 本身在窗口外是密封的，Dock 不是。
+  Dock 键必须是非空字符串；SE 客户端 `Unit.Name` 可能返回空串 `""`，不要直接拿 `unit.Name`
+  作 Dock 键，改用业务分配的稳定字符串 ID（如 `tostring(role_id)` 或自增句柄串）。
 - **结构事件 vs 值变化**：join/leave 这类结构变化不改变任何 State 的值，动态依赖不会
   触发重跑——结构变化走静态 `Trigger`（`s:effect(block, { roster_changed })`），值变化
   走 `s:d(signal)`。
