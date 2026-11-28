@@ -583,4 +583,59 @@ describe("Dock", function()
     assert.are.same(cleanups, 1, "dock detach cleans up its child effects")
   end)
 
+  it("reentrant_drop_from_child_cleanup_is_safe_and_idempotent", function()
+    local cleanups = 0
+    local dock
+
+    local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+      dock = s:call(Dock.new())
+      return nil
+    end))
+
+    dock:call("k", LambdaEpoch.new(function(s)
+      s:on_cleanup(function()
+        cleanups = cleanups + 1
+        dock:drop("k")
+      end)
+      return nil
+    end))
+
+    dock:drop("k")
+    assert.are.same(cleanups, 1)
+
+    tree:dispose()
+  end)
+
+  it("reentrant_call_same_key_from_child_cleanup_keeps_replacement_live", function()
+    local log = {}
+    local dock
+
+    local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+      dock = s:call(Dock.new())
+      return nil
+    end))
+
+    dock:call("k", LambdaEpoch.new(function(s)
+      s:on_cleanup(function()
+        log[#log + 1] = "first-cleanup"
+        dock:call("k", LambdaEpoch.new(function(s2)
+          log[#log + 1] = "replacement-init"
+          s2:on_cleanup(function()
+            log[#log + 1] = "replacement-cleanup"
+          end)
+          return nil
+        end))
+      end)
+      return nil
+    end))
+
+    dock:drop("k")
+    assert.are.same(log, { "first-cleanup", "replacement-init" })
+
+    dock:drop("k")
+    assert.are.same(log, { "first-cleanup", "replacement-init", "replacement-cleanup" })
+
+    tree:dispose()
+  end)
+
 end)

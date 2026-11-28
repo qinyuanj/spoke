@@ -125,6 +125,8 @@ local Dock = Epoch.extend("Dock", {
       return
     end
 
+    DockSlots.release(self, key)
+
     local handle = child._frame_handle
     if handle and handle:is_alive() then
       handle:on_pop_self(function()
@@ -133,8 +135,6 @@ local Dock = Epoch.extend("Dock", {
     else
       child:detach()
     end
-
-    DockSlots.release(self, key)
   end,
 
   ---@param self Spoke.Dock

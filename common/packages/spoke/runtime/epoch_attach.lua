@@ -34,7 +34,7 @@ end
 
 ---@param epoch Spoke.Epoch
 ---@param parent? Spoke.Epoch
----@param tree? Spoke.SpokeTree
+---@param tree? Spoke.SpokeTree | Spoke.Epoch
 ---@return Spoke.SpokeTree | Spoke.Epoch | nil
 local function tree_of(epoch, parent, tree)
   if tree then
@@ -50,7 +50,7 @@ end
 ---@param parent? Spoke.Epoch
 ---@param index integer
 ---@param ticker? Spoke.Ticker
----@param tree? Spoke.SpokeTree
+---@param tree? Spoke.SpokeTree | Spoke.Epoch
 function EpochAttach.link_into_tree(epoch, parent, index, ticker, tree)
   epoch._parent = parent
   epoch._coord_index = index

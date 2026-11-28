@@ -37,7 +37,7 @@ local EpochTeardown = require("common.packages.spoke.runtime.epoch_teardown")
 ---@field _coords Spoke.PackedTreeCoords
 ---@field _tick_cursor Spoke.PackedTreeCoords
 ---@field _ticker Spoke.Ticker?
----@field _tree Spoke.SpokeTree?
+---@field _tree (Spoke.SpokeTree | Spoke.Epoch)?
 ---@field _request_tick (fun())?
 ---@field _tick_block Spoke.EpochTickFn?
 ---@field _discard_pending? fun(self: Spoke.Epoch)
@@ -89,8 +89,10 @@ end
 ---@param other Spoke.Epoch
 ---@return integer
 local function compare_across_trees(epoch, other)
-  if epoch._tree and type(epoch._tree.compare_to) == "function" then
-    return epoch._tree:compare_to(other._tree --[[@as Spoke.SpokeTree]])
+  local tree_a = epoch._tree
+  local tree_b = other._tree
+  if tree_a and tree_b and tree_a._is_tree and tree_b._is_tree then
+    return (tree_a --[[@as Spoke.SpokeTree]]):compare_to(tree_b --[[@as Spoke.SpokeTree]])
   end
   return 0
 end
@@ -123,7 +125,7 @@ end
 ---@param index integer
 ---@param ticker? Spoke.Ticker
 ---@param services? table<string, any>
----@param tree? Spoke.SpokeTree
+---@param tree? Spoke.SpokeTree | Spoke.Epoch
 function Epoch:_attach(parent, index, ticker, services, tree)
   if self._attached then
     error("Tried to attach an epoch which was already attached", 2)

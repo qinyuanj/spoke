@@ -49,6 +49,9 @@ end
 ---@param key string
 function DockSlots.release(dock, key)
   local index = dock._slot_by_key[key]
+  if index == nil then
+    return
+  end
   dock._child_slots[index + 1] = { key = key, epoch = nil }
   dock._slot_by_key[key] = nil
   dock._live_count = dock._live_count - 1

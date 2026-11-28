@@ -755,4 +755,45 @@ describe("Epoch", function()
     assert.are.same(logged, 1)
   end)
 
+  it("compare_to_across_standalone_epochs_returns_zero_without_recursing", function()
+    local first = attach_root(Epoch.new("First"))
+    local second = attach_root(Epoch.new("Second"))
+
+    assert.are.same(first:compare_to(second), 0)
+    assert.are.same(second:compare_to(first), 0)
+
+    first:detach()
+    second:detach()
+  end)
+
+  it("standalone_child_cleanup_failure_passes_message_and_error_to_fallback_logger", function()
+    local captured = {}
+    local previous_logger = Epoch._log_error
+    Epoch._log_error = function(message, error_value)
+      captured[#captured + 1] = { message = message, error_value = error_value }
+    end
+
+    local Child = Epoch.extend("Child", {
+      init = function(_, s)
+        s:on_cleanup(function()
+          error("child-cleanup-boom")
+        end)
+      end,
+    })
+    local Root = Epoch.extend("Root", {
+      init = function(_, s)
+        s:call(Child.new())
+      end,
+    })
+
+    local root = attach_root(Root.new())
+    root:detach()
+    Epoch._log_error = previous_logger
+
+    assert.are.same(#captured, 1)
+    assert.are.same(type(captured[1].message), "string")
+    assert.is_truthy(captured[1].message:find("Child", 1, true))
+    assert.is_truthy(tostring(captured[1].error_value):find("child-cleanup-boom", 1, true))
+  end)
+
 end)

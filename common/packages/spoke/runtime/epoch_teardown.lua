@@ -43,8 +43,8 @@ local RELEASERS = {
 ---@param fallback_log fun(message: string, error_value: any)
 local function report(epoch, message, error_value, fallback_log)
   local tree = epoch._tree
-  if tree and tree ~= epoch and type(tree._log_error) == "function" then
-    tree:_log_error(message, error_value)
+  if tree and tree._is_tree and tree ~= epoch and type(tree._log_error) == "function" then
+    (tree --[[@as Spoke.SpokeTree]]):_log_error(message, error_value)
   else
     fallback_log(message, error_value)
   end
