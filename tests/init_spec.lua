@@ -1,23 +1,32 @@
--- Facade test: require("common.packages.spoke.api") aggregates exactly the 13 public classes
--- from the #2 decision, identical to the deep requires; internals stay out.
+-- Facade test: require("common.packages.spoke.api") aggregates the 13 public classes
+-- plus the batch function, identical to the deep requires; internals stay out.
 
 describe("Init", function()
 
-local PUBLIC = {
+local PUBLIC_TABLES = {
   "Epoch", "Ticker", "SpokeTree", "Dock", "LambdaEpoch", "SpokeHandle",
   "Trigger", "State", "Effect", "Reaction", "Memo", "Phase", "EffectBuilder",
+}
+local PUBLIC_FUNCTIONS = {
+  "batch",
 }
 
   it("facade_exposes_exactly_the_public_surface", function()
     local spoke = require("common.packages.spoke.api")
     assert.are.same(type(spoke), "table")
 
-    for _, name in ipairs(PUBLIC) do
+    for _, name in ipairs(PUBLIC_TABLES) do
       assert.are.same(type(spoke[name]), "table", name .. " missing from facade")
+    end
+    for _, name in ipairs(PUBLIC_FUNCTIONS) do
+      assert.are.same(type(spoke[name]), "function", name .. " missing from facade")
     end
 
     local public_set = {}
-    for _, name in ipairs(PUBLIC) do
+    for _, name in ipairs(PUBLIC_TABLES) do
+      public_set[name] = true
+    end
+    for _, name in ipairs(PUBLIC_FUNCTIONS) do
       public_set[name] = true
     end
     local count = 0
@@ -25,7 +34,8 @@ local PUBLIC = {
       count = count + 1
       assert.is_true(public_set[key] == true, "unexpected export: " .. tostring(key))
     end
-    assert.are.same(count, #PUBLIC)
+    assert.are.same(count, #PUBLIC_TABLES + #PUBLIC_FUNCTIONS)
+    assert.are.same(count, 14)
 
     -- Internal types are not promoted into the facade (#2: 保持内部).
     assert.is_nil(spoke.SpokeRuntime)
@@ -49,6 +59,7 @@ local PUBLIC = {
     assert.are.equal(spoke.Memo, require("common.packages.spoke.reactive.memo"))
     assert.are.equal(spoke.Phase, require("common.packages.spoke.reactive.phase"))
     assert.are.equal(spoke.EffectBuilder, require("common.packages.spoke.reactive.effect_builder"))
+    assert.are.equal(spoke.batch, require("common.packages.spoke.runtime.spoke_runtime").batch)
   end)
 
   it("facade_smoke_tree_and_reactive", function()
