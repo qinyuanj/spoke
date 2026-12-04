@@ -105,6 +105,9 @@ local fault = beh.root.fault
 SpokeRuntime.batch(function(delta)
   count:set(count:now() + delta)
 end, 1)
+spoke.batch(function(delta)
+  count:set(count:now() + delta)
+end, 1)
 beh:dispose()
 
 local _ = { ok_now, ok_named_num, ok_label, fault }

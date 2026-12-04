@@ -14,10 +14,11 @@ local PREFIX = "common.packages.spoke"
 local HOST_PREFIX = "common.packages.spoke_eggy"
 local REMOVED = { "io", "os", "package", "debug", "rawset", "rawequal" }
 
-local PUBLIC = {
+local PUBLIC_TABLES = {
   "Epoch", "Ticker", "SpokeTree", "Dock", "LambdaEpoch", "SpokeHandle",
   "Trigger", "State", "Effect", "Reaction", "Memo", "Phase", "EffectBuilder",
 }
+local PUBLIC_FUNCTIONS = { "batch" }
 
 local function matches_prefix(name, prefix)
   return name == prefix or name:sub(1, #prefix + 1) == prefix .. "."
@@ -153,16 +154,23 @@ describe("SE sandbox lane", function()
   it("cold-loads the facade", function()
     local probe = under_se(function()
       local spoke = require(PREFIX .. ".api")
-      local kinds = { facade = type(spoke) }
-      for _, name in ipairs(PUBLIC) do
+      local kinds = { facade = type(spoke), runtime_hidden = spoke.SpokeRuntime == nil }
+      for _, name in ipairs(PUBLIC_TABLES) do
+        kinds[name] = type(spoke[name])
+      end
+      for _, name in ipairs(PUBLIC_FUNCTIONS) do
         kinds[name] = type(spoke[name])
       end
       return kinds
     end)
 
     assert.are.same("table", probe.facade)
-    for _, name in ipairs(PUBLIC) do
+    assert.is_true(probe.runtime_hidden, "SpokeRuntime must stay hidden")
+    for _, name in ipairs(PUBLIC_TABLES) do
       assert.are.same("table", probe[name], name .. " missing from the facade")
+    end
+    for _, name in ipairs(PUBLIC_FUNCTIONS) do
+      assert.are.same("function", probe[name], name .. " missing from the facade")
     end
   end)
 
