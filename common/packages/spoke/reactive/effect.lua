@@ -74,7 +74,7 @@ local Effect = Computation.extend("Effect", {
       return
     end
     self._current_signal = nil
-    local builder = EffectBuilder.new(self._add_dynamic_fn, s)
+    local builder = EffectBuilder.new(self._add_dynamic_fn, s, self._tracker)
     local result = self._block(builder)
 
     if is_signal(result) then
