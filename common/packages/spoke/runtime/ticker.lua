@@ -170,36 +170,45 @@ local function heap_pop(ticker)
   ticker._pending_count = count
   local index = 1
   if not ticker._has_invalid_cursor then
-    local l_hi = last._cursor_hi_key
-    local l_lo = last._cursor_lo_key
-    local l_depth = last._cursor_depth
-    while true do
+    local half = count >> 1
+    while index <= half do
       local left = index + index
-      if left > count then
-        break
-      end
       local smallest = left
       local sv = values[left]
-      local s_hi = sv._cursor_hi_key
       local right = left + 1
       if right <= count then
         local rv = values[right]
         local r_hi = rv._cursor_hi_key
+        local s_hi = sv._cursor_hi_key
         if r_hi < s_hi
           or (r_hi == s_hi and (rv._cursor_lo_key < sv._cursor_lo_key
             or (rv._cursor_lo_key == sv._cursor_lo_key and rv._cursor_depth < sv._cursor_depth))) then
           smallest = right
           sv = rv
-          s_hi = r_hi
         end
-      end
-      if s_hi > l_hi
-        or (s_hi == l_hi and (sv._cursor_lo_key > l_lo
-          or (sv._cursor_lo_key == l_lo and sv._cursor_depth >= l_depth))) then
-        break
       end
       values[index] = sv
       index = smallest
+    end
+    local l_hi = last._cursor_hi_key
+    local l_lo = last._cursor_lo_key
+    local l_depth = last._cursor_depth
+    while index > 1 do
+      local parent = index >> 1
+      local pv = values[parent]
+      local p_hi = pv._cursor_hi_key
+      if l_hi ~= p_hi then
+        if l_hi > p_hi then break end
+      else
+        local p_lo = pv._cursor_lo_key
+        if l_lo ~= p_lo then
+          if l_lo > p_lo then break end
+        elseif l_depth >= pv._cursor_depth then
+          break
+        end
+      end
+      values[index] = pv
+      index = parent
     end
     values[index] = last
     return minimum
