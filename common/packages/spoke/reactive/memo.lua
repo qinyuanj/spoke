@@ -28,14 +28,13 @@ local Memo = Computation.extend("Memo", {
   end,
 
   ---@param self Spoke.MemoImpl
-  ---@param s Spoke.EpochBuilder
+  ---@param s Spoke.MemoBuilder
   on_run = function(self, s)
     local selector = self._selector
     if selector == nil then
       return
     end
-    local builder = MemoBuilder.new(nil, s, self._tracker)
-    local next_value = selector(builder)
+    local next_value = selector(s)
     if self._value ~= next_value then
       self._value = next_value
       local trigger = self._trigger
@@ -64,6 +63,10 @@ end
 ---@field package _value any
 ---@field package _trigger Spoke.Trigger<any>?
 local methods = Memo --[[@as table]]
+
+function methods._make_tick_builder(epoch, frame)
+  return MemoBuilder.for_tick(epoch, frame, epoch._tracker)
+end
 
 function methods:now()
   return self._value

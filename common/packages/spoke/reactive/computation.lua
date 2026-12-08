@@ -177,6 +177,17 @@ local function normalize_triggers(triggers)
   error("Computation triggers must be a trigger or an array of triggers", 3)
 end
 
+---@param tick_s Spoke.EpochBuilderInternal
+local function run_computation_tick(tick_s)
+  local self = tick_s._owner --[[@as Spoke.Computation]]
+  local tracker = self._tracker
+  tracker._dep_index = 0
+  self:on_run(tick_s)
+  if tracker._dep_index < tracker._dyn_count then
+    tracker:end_dynamic()
+  end
+end
+
 ---@class Spoke.Computation: Spoke.Epoch
 ---@field package _triggers Spoke.Subscribable<any>[]
 ---@field package _tracker Spoke.DependencyTracker
@@ -207,13 +218,7 @@ local Computation = Epoch.extend("Computation", {
         tracker:add_static(triggers[i])
       end
     end
-    return function(tick_s)
-      tracker._dep_index = 0
-      self:on_run(tick_s)
-      if tracker._dep_index < tracker._dyn_count then
-        tracker:end_dynamic()
-      end
-    end
+    return run_computation_tick
   end,
 
   ---@param self Spoke.Computation

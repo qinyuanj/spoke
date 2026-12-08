@@ -1,3 +1,4 @@
+local EpochBuilder = require("common.packages.spoke.runtime.epoch_builder")
 local Computation = require("common.packages.spoke.reactive.computation")
 local Dock = require("common.packages.spoke.runtime.dock")
 local SpokeHandle = require("common.packages.spoke.runtime.spoke_handle")
@@ -231,11 +232,24 @@ function MemoBuilder.new(add_dynamic, epoch_builder, tracker)
   }, memo_methods)
 end
 
+---@param owner Spoke.EpochInternal
+---@param frame Spoke.FrameHandle
+---@param tracker Spoke.DependencyTracker
+---@return Spoke.MemoBuilder
+function MemoBuilder.for_tick(owner, frame, tracker)
+  return setmetatable({
+    _owner = owner,
+    _frame_handle = frame,
+    _active = true,
+    _tracker = tracker,
+  }, memo_methods)
+end
+
 ---@generic T
 ---@param signal Spoke.Signal<T>
 ---@return T
 function memo_methods:d(signal)
-  local s = self._s
+  local s = self._s or self
   local fh = s._frame_handle
   if not s._active or not fh then
     error("Tried to mutate an Epoch that's been sealed for further changes.", 2)
@@ -261,8 +275,13 @@ end
 
 ---@param fn fun()
 function memo_methods:on_cleanup(fn)
-  assert_active(self)
-  self._s:on_cleanup(fn)
+  local s = self._s
+  if s ~= nil then
+    assert_active(self)
+    s:on_cleanup(fn)
+  else
+    EpochBuilder.on_cleanup(self, fn)
+  end
 end
 
 EffectBuilder.MemoBuilder = MemoBuilder

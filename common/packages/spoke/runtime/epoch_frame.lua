@@ -58,7 +58,13 @@ function EpochFrame.run(epoch, phase, body, arg)
     epoch._reusable_handle = frame
   end
   epoch._frame_handle = frame
-  local builder = EpochBuilder.new(epoch, frame)
+  local make_builder = epoch._make_tick_builder
+  local builder
+  if phase == "Tick" and make_builder ~= nil then
+    builder = make_builder(epoch, frame)
+  else
+    builder = EpochBuilder.new(epoch, frame)
+  end
   local ok, result = xpcall(body, identity_error, builder, arg)
   builder._active = false
   if epoch._is_ticker and phase == "Tick" then
