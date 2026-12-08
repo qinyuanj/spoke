@@ -1,4 +1,5 @@
 local Epoch = require("common.packages.spoke.runtime.epoch")
+local EpochScheduling = require("common.packages.spoke.runtime.epoch_scheduling")
 
 ---@class Spoke.DependencyTracker: Spoke.DisposableTable
 ---@field private _schedule fun()
@@ -171,9 +172,8 @@ local Computation = Epoch.extend("Computation", {
   ---@param s Spoke.EpochBuilder
   ---@return Spoke.EpochTickFn
   init = function(self, s)
-    local ports = s:ports()
     local tracker = DependencyTracker.new(function()
-      ports:request_tick()
+      EpochScheduling.request_tick_deferred(self --[[@as Spoke.EpochInternal]])
     end)
     s:use(tracker)
     self._tracker = tracker
@@ -184,9 +184,11 @@ local Computation = Epoch.extend("Computation", {
       tracker:add_static(trigger)
     end
     return function(tick_s)
-      tracker:begin_dynamic()
+      tracker._dep_index = 0
       local ok, err = pcall(self.on_run, self, tick_s)
-      tracker:end_dynamic()
+      if tracker._dep_index < tracker._dyn_count then
+        tracker:end_dynamic()
+      end
       if not ok then
         error(err, 0)
       end

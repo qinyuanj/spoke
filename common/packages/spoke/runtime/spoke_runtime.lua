@@ -201,7 +201,7 @@ local function take_next_tree()
 end
 
 function SpokeRuntime.try_flush()
-  if SpokeRuntime._hold_count > 0 then
+  if SpokeRuntime._hold_count > 0 or SpokeRuntime._scheduled_trees._count == 0 then
     return
   end
 

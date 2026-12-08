@@ -221,7 +221,7 @@ function methods:invoke(payload)
   end
   local hold = SpokeRuntime._hold_count - 1
   SpokeRuntime._hold_count = hold
-  if hold == 0 then
+  if hold == 0 and SpokeRuntime._scheduled_trees._count > 0 then
     SpokeRuntime.try_flush()
   end
 end
