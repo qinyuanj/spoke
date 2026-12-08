@@ -1,6 +1,7 @@
 # 分发方式由消费方选择：SHA、同源与整包字节镜像是契约
 
-> **Status: accepted**
+> **Status: superseded by [ADR 0014](0014-general-purpose-lua-54-library.md)** —
+> 本仓已移除 `spoke_eggy` 与 SE 专属分发约定并转为通用 Lua 5.4 库；正文保留历史记录。
 >
 > 取代 [ADR 0005](0005-distribution-submodule-deploy-copy.md) 的 submodule-only 引入机制；
 > 物理落位、包布局与宿主包边界仍分别由 ADR 0009、0012 规定。

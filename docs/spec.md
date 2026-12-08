@@ -8,14 +8,15 @@ then records the Lua-specific interface choices already made by the map.
 
 ## 1. Destination and Scope
 
-The destination is a usable, testable Lua 5.4 library that faithfully ports the upstream Spoke
-Runtime and Reactive layers for the 蛋仔 SE (world editor) Lua host:
+The destination is a general-purpose, zero-dependency Lua 5.4 library that faithfully ports the
+upstream Spoke Runtime and Reactive layers:
 
-- `common/packages/spoke/runtime/` contains the execution tree and scheduler.
-- `common/packages/spoke/reactive/` contains triggers, state, computations, and reactive variants.
-- `tests/` contains busted specs runnable by the repository's local tool tree.
-- The core library has no dependency on the SE host: no service lookups, no `RunService.Heartbeat`
-  subscription, no host timers, no host UI calls.
+- `spoke/init.lua` exports the public facade (`require("spoke")`).
+- `spoke/runtime/` contains the execution tree and scheduler.
+- `spoke/reactive/` contains triggers, state, computations, and reactive variants.
+- `tests/` contains busted specs runnable with Lua 5.4 and busted.
+- The library has no dependency on any host runtime, OS, filesystem, or engine API: no service
+  lookups, no frame callbacks, no host timers, and no host UI calls.
 
 "Faithful" means preserving lifecycle, cleanup ordering, scheduling order, batching,
 re-entrancy, fault boundaries, dependency tracking, and the upstream edge cases. It does not
@@ -23,9 +24,8 @@ mean preserving C# syntax, generic type parameters, delegate types, or identifie
 
 The following are not part of this port:
 
-- migration of the monopoly project to this library;
-- an SE frame/timer adapter inside the core library;
-- a Unity integration layer;
+- a host-specific frame, timer, or lifecycle adapter inside the library;
+- a Unity or game-engine integration layer;
 - a deep equality implementation for arbitrary Lua tables;
 - a required object-pool optimization before behavior is correct.
 
@@ -33,29 +33,19 @@ The following are not part of this port:
 
 ### 2.1 Loading
 
-The repository root is the module root. These paths must work in tests and in the 蛋仔 SE host.
-The host sandbox removes the `package` library and restricts `require` to the script project
-directory, so there is no `package.path` to configure on the host: the library's
-`common/packages/spoke/` tree must be **physically placed** at `common/packages/spoke/` under
-the consumer's script project root (via a pinned git submodule plus a deploy-time copy, or a
-vendored byte mirror recorded at the same upstream commit SHA — see ADR 0013). SE's `require`
-takes a directory-prefixed module path with no `.lua` suffix
-and cannot cross ends (`server` cannot require `client`), so the package must sit under
-`common/` — the both-ends directory — to be usable from either end.
-
-The SE manual does not declare a Lua version; the sandbox was measured at Lua 5.4
-(`print(_VERSION)`, see `docs/research/se-sandbox-probe-evidence.md`). The library only relies
-on language features present since Lua 5.3 (bitwise operators, `math.maxinteger`), so the
-documented floor is >= 5.3.
+The repository root is the module root. Standard Lua 5.4 `package.path` patterns
+(`?.lua;?/init.lua`) resolve the facade and all submodules directly (see ADR 0014). The library
+targets Lua 5.4 and relies on language features present since Lua 5.3 (integer bitwise operators
+and `math.maxinteger`), with no dependency on `io`, `os`, `package`, `debug`, or `__gc`.
 
 ```lua
-local spoke = require("common.packages.spoke.api")
-local State = require("common.packages.spoke.reactive.state")
+local spoke = require("spoke")
+local State = require("spoke.reactive.state")
 ```
 
-`common/packages/spoke/api.lua` returns the supported facade. A file returns one module table, and files
-are named in `snake_case`. Type tables and their default names use the glossary's PascalCase
-terms. Instance methods use `snake_case` and are called with `:`.
+`spoke/init.lua` returns the supported facade. A file returns one module table, and files are
+named in `snake_case`. Type tables and their default names use the glossary's PascalCase terms.
+Instance methods use `snake_case` and are called with `:`.
 
 The facade exports:
 
@@ -73,6 +63,7 @@ spoke.Reaction
 spoke.Memo
 spoke.Phase
 spoke.EffectBuilder
+spoke.batch
 ```
 
 `SpokeRuntime`, `EpochBuilder`, `TickerBuilder`, `MemoBuilder`, `Computation`,
@@ -193,7 +184,7 @@ Lua callers may use `LambdaEpoch` for composition. For custom runtime nodes, `Ep
 returns a concrete type whose `init(self, s)` method implements the lifecycle protocol:
 
 ```lua
-local Epoch = require("common.packages.spoke.runtime.epoch")
+local Epoch = require("spoke.runtime.epoch")
 
 local Counter = Epoch.extend("Counter", {
   init = function(self, s)
@@ -479,7 +470,7 @@ or subscribers still run. They do not automatically fault a tree.
 ### 4.5 Introspection and allocation helpers
 
 Upstream's `ReadOnlyList` and `SpokePool` are **not ported**. `SpokeIntrospect` is ported
-(`common.packages.spoke.runtime.spoke_introspect`): it exposes `get_children(epoch, store)`,
+(`spoke.runtime.spoke_introspect`): it exposes `get_children(epoch, store)`,
 `get_parent(epoch)`, `stack_trace(frames)`, and `tree_trace(frames)`; `frame_trace` is kept as a
 compatibility alias of `stack_trace`. `stack_trace` renders 0-based, right-aligned numbered frame
 lines; `tree_trace` emits both trace headers plus a four-space-indented tree, labels frame epochs
@@ -690,7 +681,7 @@ The following scenarios are normative:
 | --- | --- | --- | --- |
 | Types | Generic classes, interfaces, delegates | Duck-typed Lua tables and callbacks | Lua 5.4 has no C# type parameters or overloads |
 | Names | PascalCase methods/properties | PascalCase type tables, snake_case methods | Repository Lua convention; behavior is unchanged |
-| Modules | C# namespaces/projects | Root-relative `common.packages.spoke.*` modules and a facade | Test and host loading are simple and deterministic |
+| Modules | C# namespaces/projects | Standard `spoke.*` modules with `spoke/init.lua` facade | Standard Lua 5.4 loading with zero path-prefix workarounds (ADR 0014) |
 | Export/Import | Type identity keys | Non-empty string keys | Lua has no equivalent runtime generic type identity |
 | Dock keys | Any object key | String keys | Align dynamic ownership with Export/Import and the map decision |
 | State equality | `EqualityComparer<T>.Default` | `==` by default, optional caller-supplied `equals` | Lua tables need an explicit domain equality policy |
@@ -712,12 +703,12 @@ and step debugging:
 ```lua
 local tree = SpokeTree.spawn_manual(root)
 tree:flush()  -- Manual trees need one initial flush to finish mounting
--- Drive a Manual tree from RunService.Heartbeat:
+-- Drive a Manual tree from your host frame or timer callback:
 tree:flush()
 ```
 
 See `docs/integration-best-practices.md` for the full patterns. The core must not register
-host callbacks (for SE, e.g. `RunService.Heartbeat`), create host timers, or read host globals.
+host callbacks, create host timers, or read host globals.
 
 ## 8. Acceptance and Test Mapping
 
@@ -757,9 +748,9 @@ host runtime, or the upstream C# project at test runtime.
 The primary behavior sources are the upstream repository
 <https://github.com/Adam4lexander/Spoke>, specifically `Spoke.Runtime/`, `Spoke.Reactive/`, their `Docs/Core/` pages, and `Tests~/`. Local decisions that supersede an upstream integration assumption are recorded in:
 
-- `CONTEXT.md` for domain vocabulary;
+- `GLOSSARY.md` for domain vocabulary;
 - `docs/adr/0001-tree-coords-128bit-simulation.md` for coordinate representation;
 - `docs/adr/0002-auto-mode-synchronous-flush.md` for host-independent Auto mode;
 - `docs/adr/0004-auto-first-integration-paradigm.md` for the host integration paradigm;
-- `docs/research/packed-tree-coords-facts.md` for extracted coordinate/runtime invariants;
-- the Wayfinder map and its closed decision tickets for scope and API choices.
+- `docs/adr/0014-general-purpose-lua-54-library.md` for the general-purpose Lua 5.4 package layout;
+- `docs/research/packed-tree-coords-facts.md` for extracted coordinate/runtime invariants.

@@ -1,5 +1,8 @@
 # 库形态：整包落位 `common/packages/spoke/`，门面 `api.lua`
 
+> **Status: superseded by [ADR 0014](0014-general-purpose-lua-54-library.md)** —
+> 本仓已转为通用 Lua 5.4 库，落位改为 `spoke/`、门面改为 `spoke/init.lua`；正文保留历史记录。
+>
 > **目标宿主已切换为 SE 世界编辑器**（[ADR 0011](0011-se-is-the-only-target-host.md)）。
 > 本文的落位/分发机制与宿主能力无关，继续有效；正文中的原点版举例按历史记录读。
 > 「一个包」指核心包本身仍是一个包；SE 宿主层是它平级的第二个包，方向见
