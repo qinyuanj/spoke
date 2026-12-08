@@ -233,7 +233,7 @@ function internal:_tick()
   if not ok then
     local tracker = self._tracker
     if tracker ~= nil and tracker._dep_index < tracker._dyn_count then
-      tracker:end_dynamic()
+      pcall(tracker.end_dynamic, tracker)
     end
     EpochFrame.fail(self, "Tick", frame, result)
   end

@@ -151,7 +151,11 @@ local function heap_insert(ticker, value)
       for i = 1, prev_count do
         values[i] = values[i + shift]
       end
-      for i = prev_count + 1, prev_count + shift do
+      local clear_from = prev_count + 1
+      if head > clear_from then
+        clear_from = head
+      end
+      for i = clear_from, prev_count + shift do
         values[i] = nil
       end
       ticker._pending_head = 1

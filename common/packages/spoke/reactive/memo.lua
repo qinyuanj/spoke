@@ -73,6 +73,9 @@ function methods:now()
 end
 
 function methods:subscribe(fn)
+  if type(fn) ~= "function" then
+    error("Trigger.subscribe expects a function", 2)
+  end
   local trigger = self._trigger
   if trigger == nil then
     trigger = Trigger.new()
