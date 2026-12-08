@@ -1,5 +1,6 @@
 local SpokeException = require("common.packages.spoke.runtime.spoke_exception")
 local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
+local RuntimeFrames = require("common.packages.spoke.runtime.runtime_frames")
 local EpochBuilder = require("common.packages.spoke.runtime.epoch_builder")
 
 ---@class Spoke.EpochFrame
@@ -52,7 +53,7 @@ function EpochFrame.run(epoch, phase, body, arg)
   else
     frame_obj = { type = phase, epoch = epoch }
   end
-  local frame = SpokeRuntime.push(frame_obj, reuse)
+  local frame = RuntimeFrames.push(SpokeRuntime, frame_obj, reuse)
   if depth == 1 and reuse == nil then
     epoch._reusable_handle = frame
   end
