@@ -45,12 +45,9 @@ function Trigger.new(name)
     _subs = {},
     _dead_count = 0,
     _id_count = 0,
-    _events = {},
     _event_head = 1,
     _event_tail = 0,
     _is_flushing = false,
-    _dispatch_list = nil,
-    _unsub_fn = nil,
   }, methods)
 end
 
@@ -203,9 +200,14 @@ end
 
 function methods:invoke(payload)
   if self._is_flushing then
+    local events = self._events
+    if events == nil then
+      events = {}
+      self._events = events
+    end
     local tail = self._event_tail + 1
     self._event_tail = tail
-    self._events[tail] = payload
+    events[tail] = payload
     return
   end
   SpokeRuntime._hold_count = SpokeRuntime._hold_count + 1
