@@ -53,7 +53,16 @@ end
 ---@param signal Spoke.Signal<T>
 ---@return T
 function methods:d(signal)
-  assert_active(self)
+  local s = self._s
+  local fh = s._frame_handle
+  if not s._active or not fh then
+    error("Tried to mutate an Epoch that's been sealed for further changes.", 2)
+  end
+  local rt = fh._runtime
+  local idx = fh._index
+  if idx ~= rt._frame_count or rt._frame_versions[idx] ~= fh._version then
+    error("Tried to mutate an Epoch that's been sealed for further changes.", 2)
+  end
   local tracker = self._tracker
   if tracker ~= nil then
     local slot_idx = tracker._dep_index + 1
@@ -226,7 +235,16 @@ end
 ---@param signal Spoke.Signal<T>
 ---@return T
 function memo_methods:d(signal)
-  assert_active(self)
+  local s = self._s
+  local fh = s._frame_handle
+  if not s._active or not fh then
+    error("Tried to mutate an Epoch that's been sealed for further changes.", 2)
+  end
+  local rt = fh._runtime
+  local idx = fh._index
+  if idx ~= rt._frame_count or rt._frame_versions[idx] ~= fh._version then
+    error("Tried to mutate an Epoch that's been sealed for further changes.", 2)
+  end
   local tracker = self._tracker
   if tracker ~= nil then
     local slot_idx = tracker._dep_index + 1

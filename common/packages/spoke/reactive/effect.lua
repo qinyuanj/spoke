@@ -70,12 +70,19 @@ local Effect = Computation.extend("Effect", {
   ---@param self Spoke.EffectImpl
   ---@param s Spoke.EpochBuilder
   on_run = function(self, s)
-    if self._block == nil then
+    local block = self._block
+    if block == nil then
       return
     end
     self._current_signal = nil
-    local builder = EffectBuilder.new(self._add_dynamic_fn, s, self._tracker)
-    local result = self._block(builder)
+    local builder = self._effect_builder
+    if builder == nil then
+      builder = EffectBuilder.new(self._add_dynamic_fn, s, self._tracker)
+      self._effect_builder = builder
+    else
+      builder._s = s --[[@as Spoke.EpochBuilderInternal]]
+    end
+    local result = block(builder)
 
     if is_signal(result) then
       ensure_output_state(self)

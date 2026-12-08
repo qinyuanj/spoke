@@ -31,11 +31,18 @@ local Memo = Computation.extend("Memo", {
   ---@param self Spoke.MemoImpl
   ---@param s Spoke.EpochBuilder
   on_run = function(self, s)
-    if self._selector == nil then
+    local selector = self._selector
+    if selector == nil then
       return
     end
-    local builder = MemoBuilder.new(self._add_dynamic_fn, s, self._tracker)
-    self._state:set(self._selector(builder))
+    local builder = self._memo_builder
+    if builder == nil then
+      builder = MemoBuilder.new(self._add_dynamic_fn, s, self._tracker)
+      self._memo_builder = builder
+    else
+      builder._s = s --[[@as Spoke.EpochBuilderInternal]]
+    end
+    self._state:set(selector(builder))
   end,
 })
 
