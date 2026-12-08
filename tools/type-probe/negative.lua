@@ -1,7 +1,6 @@
 -- Negative consumer type probe: every marked line MUST produce the expected diagnostic.
-local spoke = require("common.packages.spoke.api")
-local spoke_eggy = require("common.packages.spoke_eggy.api")
-local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
+local spoke = require("spoke")
+local SpokeRuntime = require("spoke.runtime.spoke_runtime")
 
 local count = spoke.State.new(10)
 ---@type string
@@ -79,24 +78,7 @@ local neg_tree_sched = tree._schedule -- EXPECT: undefined-field
 local neg_tree_atts = tree._attachments -- EXPECT: undefined-field
 local neg_tree_pending = tree._pending -- EXPECT: undefined-field
 
--- spoke_eggy consumer flow
----@type SpokeEggy.Unit
-local fake_unit = {
-  Name = "Panel",
-  Destroying = {
-    Connect = function(_, _fn)
-      return { Disconnect = function() end }
-    end,
-  },
-}
-local beh = spoke_eggy.behaviour(fake_unit, function(s, self)
-  ---@type integer
-  local neg_alive = s:d(self.is_alive) -- EXPECT: assign-type-mismatch
-  local _ = neg_alive
-end)
-local neg_beh_priv = beh._connection -- EXPECT: access-invisible
 SpokeRuntime._reset_for_tests() -- EXPECT: access-invisible
-beh:dispose()
 tree:dispose()
 
-local _ = { neg_now, neg_inst_new, neg_ambig, neg_priv, neg_trig_priv, neg_tree_attach, neg_tree_sched, neg_tree_atts, neg_tree_pending, neg_beh_priv }
+local _ = { neg_now, neg_inst_new, neg_ambig, neg_priv, neg_trig_priv, neg_tree_attach, neg_tree_sched, neg_tree_atts, neg_tree_pending }

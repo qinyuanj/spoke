@@ -1,19 +1,13 @@
--- Guard: the library source must stay loadable in the SE sandbox.
--- docs/research/eggy-u5-lua-runtime.md records what the host keeps: io / os /
--- package / debug are removed, setmetatable refuses __gc, and require
--- only reaches the script project. tests/sandbox/restricted_globals.lua proves the
--- load at run time (`busted --run=sandbox`); this spec proves no source path
--- reaches for what the host removes, including paths the lane never executes.
---
--- Both packages ship into a consumer's project tree, so both are scanned: the core
--- package and the SE host package (ADR 0012). The sandbox lane still cold-loads the
--- core only; the host package is proved host-global-free in the default lane
--- (tests/host/spoke_eggy_spec.lua), which is where its fake Unit lives.
+-- Guard: the library source must stay loadable in restricted Lua 5.4 hosts
+-- where io / os / package / debug are omitted and __gc is forbidden.
+-- tests/sandbox/restricted_globals.lua proves the load at run time
+-- (`busted --run=sandbox`); this spec proves no source path reaches for those
+-- globals, including paths the runtime lane does not execute.
 
-local ROOTS = { "common/packages/spoke", "common/packages/spoke_eggy" }
+local ROOTS = { "spoke" }
 
--- The one shape the sandbox tolerates: a guarded stack probe that degrades to nil
--- when the host has no debug library (spoke_error.lua, spoke_exception.lua).
+-- Guarded stack probe that degrades to nil when the host omits debug
+-- (spoke_error.lua, spoke_exception.lua).
 local GUARDED_DEBUG = "type%(%s*debug%s*%)%s*==%s*[\"']table[\"']"
 
 local LIBRARIES = {
@@ -21,9 +15,6 @@ local LIBRARIES = {
   { name = "os", pattern = "%f[%w_]os%s*[%.:]" },
   { name = "package", pattern = "%f[%w_]package%s*[%.:]" },
   { name = "debug", pattern = "%f[%w_]debug%s*[%.:]", guard = GUARDED_DEBUG },
-  { name = "rawset", pattern = "%f[%w_]rawset%s*%(" },
-  { name = "rawequal", pattern = "%f[%w_]rawequal%s*%(" },
-  { name = "table.pack", pattern = "%f[%w_]table%.pack%s*%(" },
 }
 
 local METATABLE_FIELDS = { "__gc" }
@@ -66,7 +57,6 @@ local function read_file(path)
   return text
 end
 
--- Comment lines talk about the sandbox in prose; only executable lines are scanned.
 local function code_lines(path)
   local lines = {}
   local number = 0
@@ -97,27 +87,25 @@ local function scan(rules, allow)
   return offenders
 end
 
-describe("SE sandbox source rules", function()
+describe("restricted sandbox source rules", function()
 
-  it("discovers both packages", function()
+  it("discovers core modules under spoke/", function()
     local found = {}
     for _, path in ipairs(all_lua_files()) do
       local normalized = path:gsub("\\", "/"):lower()
       for _, root in ipairs(ROOTS) do
-        local marker = "/" .. root:lower() .. "/"
-        local at = normalized:find(marker, 1, true)
-        if at then
-          found[root .. "/" .. normalized:sub(at + marker:len())] = true
+        local rel = normalized:match("^.*/" .. root:lower() .. "/(.+)$")
+        if rel then
+          found[root .. "/" .. rel] = true
         end
       end
     end
-    assert.is_true(found["common/packages/spoke/api.lua"])
-    assert.is_true(found["common/packages/spoke/runtime/epoch.lua"])
-    assert.is_true(found["common/packages/spoke/reactive/state.lua"])
-    assert.is_true(found["common/packages/spoke_eggy/api.lua"])
+    assert.is_true(found["spoke/init.lua"])
+    assert.is_true(found["spoke/runtime/epoch.lua"])
+    assert.is_true(found["spoke/reactive/state.lua"])
   end)
 
-  it("never touches a library the host removes", function()
+  it("never touches io, os, package, or unguarded debug", function()
     local offenders = scan(LIBRARIES, function(line, rule)
       return rule.name == "debug" and line:find(GUARDED_DEBUG) ~= nil
     end)

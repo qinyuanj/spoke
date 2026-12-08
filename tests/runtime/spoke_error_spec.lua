@@ -1,22 +1,14 @@
-local SpokeError = require("common.packages.spoke.runtime.spoke_error")
+local SpokeError = require("spoke.runtime.spoke_error")
 
--- A host decides whether a stack is capturable at all. SE removes the debug
--- library but keeps a global `traceback` that stands in for debug.traceback
--- (docs/research/eggy-u5-lua-runtime.md), so each case installs one of the three
--- host shapes for the duration of the call. A table of overrides cannot express
--- "remove this global" (a nil value leaves no key), hence the explicit fields.
 -- Only the code under test runs inside the window: luassert itself needs `debug`,
 -- so every assertion stays outside (same rule as tests/sandbox/restricted_globals.lua).
-local function with_host(host, fn)
+local function with_debug(enabled, fn)
   local saved_debug = rawget(_G, "debug")
-  local saved_traceback = rawget(_G, "traceback")
-  rawset(_G, "debug", host.debug and saved_debug or nil)
-  rawset(_G, "traceback", host.traceback or nil)
+  rawset(_G, "debug", enabled and saved_debug or nil)
 
   local ok, result = pcall(fn)
 
   rawset(_G, "debug", saved_debug)
-  rawset(_G, "traceback", saved_traceback)
   if not ok then
     error(result, 0)
   end
@@ -45,7 +37,7 @@ end
 describe("SpokeError.log", function()
 
   it("writes_the_message_and_the_cause", function()
-    local result = with_host({ debug = false, traceback = false }, function()
+    local result = with_debug(false, function()
       return capture(function()
         SpokeError.log("log-a1", "the-cause")
       end)
@@ -58,7 +50,7 @@ describe("SpokeError.log", function()
   end)
 
   it("carries_call_frames_when_the_host_has_debug", function()
-    local result = with_host({ debug = true, traceback = false }, function()
+    local result = with_debug(true, function()
       return capture(function()
         SpokeError.log("log-a2")
       end)
@@ -70,23 +62,8 @@ describe("SpokeError.log", function()
       "the local lane must still append debug.traceback frames")
   end)
 
-  it("falls_back_to_the_SE_global_traceback_without_debug", function()
-    local result = with_host({ debug = false, traceback = function(message, level)
-      return "SE-STACK@" .. tostring(level) .. tostring(message)
-    end }, function()
-      return capture(function()
-        SpokeError.log("log-a3")
-      end)
-    end)
-
-    assert.is_true(result.ok, tostring(result.err))
-    assert.are.same(1, #result.lines)
-    assert.is_truthy(result.lines[1]:find("SE-STACK@2", 1, true),
-      "a host with only the global traceback must still yield a stack")
-  end)
-
-  it("degrades_to_the_bare_message_when_neither_exists", function()
-    local result = with_host({ debug = false, traceback = false }, function()
+  it("degrades_to_the_bare_message_when_debug_is_absent", function()
+    local result = with_debug(false, function()
       return capture(function()
         SpokeError.log("log-a4")
       end)

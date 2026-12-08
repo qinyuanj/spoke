@@ -1,9 +1,9 @@
-local Computation = require("common.packages.spoke.reactive.computation")
-local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
-local Memo = require("common.packages.spoke.reactive.memo")
-local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
-local State = require("common.packages.spoke.reactive.state")
-local Trigger = require("common.packages.spoke.reactive.trigger")
+local Computation = require("spoke.reactive.computation")
+local EffectBuilder = require("spoke.reactive.effect_builder")
+local Memo = require("spoke.reactive.memo")
+local SpokeTree = require("spoke.runtime.spoke_tree")
+local State = require("spoke.reactive.state")
+local Trigger = require("spoke.reactive.trigger")
 
 -- Minimal Computation subclass driving an EffectBuilder, standing in for
 -- Effect (ported later).

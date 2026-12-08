@@ -1,5 +1,8 @@
 # 分层：宿主包 `spoke_eggy` 在核心包之外，依赖单向
 
+> **Status: superseded by [ADR 0014](0014-general-purpose-lua-54-library.md)** —
+> `spoke_eggy` 已删除，本仓不再携带宿主包；正文保留历史记录。
+>
 > 承接 [ADR 0011](0011-se-is-the-only-target-host.md) 的单宿主裁决与 [ADR 0009](0009-package-layout-common-packages.md) 的整包落位：核心包内不写宿主抽象层，宿主层仍是 `common/packages/<包>/` 下的另一个包。
 
 ADR 0011 定了「核心包内不出现宿主判断」，把「那宿主装配放哪」留给边界裁决。边界（issue #22）

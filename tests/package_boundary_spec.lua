@@ -1,18 +1,7 @@
--- Guard: the two packages stay loadable on their own, and the dependency between
--- them only ever points one way.
---
--- Every require inside common/packages/spoke/ has to stay inside the core package
--- (ADR 0009): a library that reaches out to consumer modules cannot be dropped
--- into a consumer's common/packages/ tree. The facade must be api.lua, not
--- init.lua, so loading never depends on directory folding in the host.
---
--- The host package is the one consumer the core must not depend on (ADR 0012):
--- common/packages/spoke_eggy/ may require the core and itself; the core may name
--- it nowhere. Both directions are asserted here, because the half nobody writes
--- code into is exactly the half that rots.
+-- Guard: spoke stays self-contained with zero external dependencies and exposes
+-- spoke/init.lua as its standard Lua package entry point.
 
-local CORE = { root = "common/packages/spoke", prefix = "common.packages.spoke" }
-local HOST = { root = "common/packages/spoke_eggy", prefix = "common.packages.spoke_eggy" }
+local CORE = { root = "spoke", prefix = "spoke" }
 
 local function list_lua_files(root)
   local sep = package.config:sub(1, 1)
@@ -40,19 +29,6 @@ local function read_file(path)
   local text = handle:read("*a")
   handle:close()
   return text
-end
-
--- Comment lines talk about the packages in prose; only executable lines are scanned.
-local function code_lines(source)
-  local lines = {}
-  local number = 0
-  for line in (source .. "\n"):gmatch("([^\n]*)\n") do
-    number = number + 1
-    if line:gsub("^%s+", ""):sub(1, 2) ~= "--" then
-      lines[number] = line
-    end
-  end
-  return lines
 end
 
 local function required_names(source)
@@ -90,69 +66,31 @@ local function requires_outside(pkg, allowed)
   return offenders
 end
 
-local function mentions(pkg, needle)
-  local offenders = {}
-  for _, path in ipairs(list_lua_files(pkg.root)) do
-    for number, line in pairs(code_lines(read_file(path))) do
-      if line:find(needle, 1, true) then
-        offenders[#offenders + 1] = path .. ":" .. number
-      end
-    end
-  end
-  table.sort(offenders)
-  return offenders
-end
-
-local function exposes_facade(pkg)
-  local facade = io.open(pkg.root .. "/api.lua", "r")
-  assert(facade, pkg.root .. " must expose api.lua")
-  facade:close()
-
-  local folding = io.open(pkg.root .. "/init.lua", "r")
-  if folding then
-    folding:close()
-  end
-  return folding == nil
-end
-
 describe("package boundary", function()
 
-  it("discovers both packages", function()
-    local function discovered(root)
-      local found = {}
-      for _, path in ipairs(list_lua_files(root)) do
-        local normalized = path:gsub("\\", "/"):lower()
-        local marker = "/" .. root:lower() .. "/"
-        local at = normalized:find(marker, 1, true)
-        if at then
-          found[normalized:sub(at + marker:len())] = true
-        end
+  it("discovers core modules under spoke/", function()
+    local found = {}
+    for _, path in ipairs(list_lua_files(CORE.root)) do
+      local normalized = path:gsub("\\", "/"):lower()
+      local rel = normalized:match("^.*/" .. CORE.root:lower() .. "/(.+)$")
+      if rel then
+        found[rel] = true
       end
-      return found
     end
 
-    local core = discovered(CORE.root)
-    assert.is_true(core["api.lua"])
-    assert.is_true(core["runtime/epoch.lua"])
-    assert.is_true(core["reactive/state.lua"])
-    assert.is_true(discovered(HOST.root)["api.lua"])
+    assert.is_true(found["init.lua"])
+    assert.is_true(found["runtime/epoch.lua"])
+    assert.is_true(found["reactive/state.lua"])
   end)
 
-  it("the core requires nothing outside common.packages.spoke", function()
+  it("requires nothing outside spoke", function()
     assert.are.same({}, requires_outside(CORE, { CORE.prefix }))
   end)
 
-  it("the core names the host package nowhere", function()
-    assert.are.same({}, mentions(CORE, "spoke_eggy"))
-  end)
-
-  it("the host requires only the core and itself", function()
-    assert.are.same({}, requires_outside(HOST, { CORE.prefix, HOST.prefix }))
-  end)
-
-  it("both packages expose api.lua and fold through no init.lua", function()
-    assert.is_true(exposes_facade(CORE))
-    assert.is_true(exposes_facade(HOST))
+  it("exposes init.lua as the package facade", function()
+    local facade = io.open(CORE.root .. "/init.lua", "r")
+    assert.is_truthy(facade, CORE.root .. " must expose init.lua")
+    facade:close()
   end)
 
 end)

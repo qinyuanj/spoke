@@ -1,9 +1,9 @@
-local Effect = require("common.packages.spoke.reactive.effect")
-local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
-local SpokeError = require("common.packages.spoke.runtime.spoke_error")
-local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
-local State = require("common.packages.spoke.reactive.state")
-local Trigger = require("common.packages.spoke.reactive.trigger")
+local Effect = require("spoke.reactive.effect")
+local EffectBuilder = require("spoke.reactive.effect_builder")
+local SpokeError = require("spoke.runtime.spoke_error")
+local SpokeTree = require("spoke.runtime.spoke_tree")
+local State = require("spoke.reactive.state")
+local Trigger = require("spoke.reactive.trigger")
 
 describe("Effect", function()
 
@@ -506,8 +506,8 @@ describe("Effect", function()
   end)
 
 -- Regression for #25: is_signal must stay module-local, not leak onto _G.
--- The eggy host shares one global env across scripts; a leaked helper could
--- be overwritten by (or mislead autocomplete for) unrelated scripts.
+-- Embedded Lua hosts often share one global env across scripts; a leaked
+-- helper could collide with unrelated scripts.
   it("is_signal_helper_not_leaked_to_global", function()
     assert.is_nil(rawget(_G, "is_signal"))
   end)

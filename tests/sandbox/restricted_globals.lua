@@ -1,18 +1,12 @@
--- SE sandbox lane: the library must load and run with the SE global set installed.
+-- Restricted-globals sandbox lane: spoke must load and run in a minimal Lua 5.4
+-- host without io / os / package / debug, without __gc, and with require
+-- confined to spoke.*.
 --
--- docs/research/eggy-u5-lua-runtime.md records what the host keeps: io / os /
--- package / debug are removed, setmetatable refuses __gc but permits measured
--- __mode weak tables (docs/research/se-sandbox-probe-evidence.md), and require
--- only reaches the script project. This lane reproduces that global set around a
--- cold load of common.packages.spoke.api and drives a tree under it, so "spoke
--- loads in SE" is something the suite proves instead of something prose claims.
---
--- Run it with `busted --run=sandbox` (see .busted). The default lane never opens
+-- Run with `busted --run=sandbox` (see .busted). The default lane never opens
 -- the window: this file name stays outside the default pattern.
 
-local PREFIX = "common.packages.spoke"
-local HOST_PREFIX = "common.packages.spoke_eggy"
-local REMOVED = { "io", "os", "package", "debug", "rawset", "rawequal" }
+local PREFIX = "spoke"
+local REMOVED = { "io", "os", "package", "debug" }
 
 local PUBLIC_TABLES = {
   "Epoch", "Ticker", "SpokeTree", "Dock", "LambdaEpoch", "SpokeHandle",
@@ -20,17 +14,10 @@ local PUBLIC_TABLES = {
 }
 local PUBLIC_FUNCTIONS = { "batch" }
 
-local function matches_prefix(name, prefix)
-  return name == prefix or name:sub(1, #prefix + 1) == prefix .. "."
-end
-
 local function is_spoke_module(name)
-  return matches_prefix(name, PREFIX) or matches_prefix(name, HOST_PREFIX)
+  return name == PREFIX or name:sub(1, #PREFIX + 1) == PREFIX .. "."
 end
 
--- Each test pays a cold load: the point of the lane is that the modules survive
--- being *loaded* under the restricted globals, not that they were already
--- resident when the window opened.
 local function forget_spoke()
   for name in pairs(package.loaded) do
     if is_spoke_module(name) then
@@ -53,14 +40,14 @@ local function enter()
 
   real_rawset(_G, "require", function(name)
     if not is_spoke_module(name) then
-      error("SE sandbox: require('" .. tostring(name) .. "') leaves " .. PREFIX, 2)
+      error("sandbox: require('" .. tostring(name) .. "') leaves " .. PREFIX, 2)
     end
     return real_require(name)
   end)
 
   real_rawset(_G, "setmetatable", function(target, mt)
     if type(mt) == "table" and mt.__gc ~= nil then
-      error("SE sandbox: setmetatable refuses __gc", 2)
+      error("sandbox: setmetatable refuses __gc", 2)
     end
     return real_setmetatable(target, mt)
   end)
@@ -82,9 +69,8 @@ local function leave(saved)
 end
 
 -- Only the code under test runs inside the window: assertions stay outside,
--- because luassert is host code and has no business running with the host
--- libraries removed. `fn` collects what the assertions need and returns it.
-local function under_se(fn)
+-- because luassert needs host libraries.
+local function under_sandbox(fn)
   local saved = enter()
   local ok, result = pcall(fn)
   leave(saved)
@@ -94,8 +80,6 @@ local function under_se(fn)
   return result
 end
 
--- SpokeError.log writes through `print`; capture it so a wrapped fault does not
--- land in the middle of the busted report.
 local function with_captured_print(fn)
   local logged = {}
   local real_print = real_rawget(_G, "print")
@@ -111,7 +95,7 @@ local function with_captured_print(fn)
   return ok, err, logged
 end
 
-describe("SE sandbox lane", function()
+describe("restricted globals sandbox lane", function()
 
   before_each(function()
     forget_spoke()
@@ -127,7 +111,7 @@ describe("SE sandbox lane", function()
   end)
 
   it("installs the window it claims to install", function()
-    local probe = under_se(function()
+    local probe = under_sandbox(function()
       local absent = {}
       for _, name in ipairs(REMOVED) do
         absent[name] = real_rawget(_G, name)
@@ -146,14 +130,14 @@ describe("SE sandbox lane", function()
       assert.is_nil(probe.absent[name], name .. " must be gone inside the window")
     end
     assert.is_false(probe.require_outside_ok, "require must not reach outside " .. PREFIX)
-    assert.is_true(probe.weak_ok, "measured SE permits __mode weak tables")
+    assert.is_true(probe.weak_ok, "weak tables with __mode must remain permitted")
     assert.is_false(probe.gc_ok, "setmetatable must refuse __gc")
     assert.are.same(42, probe.answer, "ordinary metatables must keep working")
   end)
 
   it("cold-loads the facade", function()
-    local probe = under_se(function()
-      local spoke = require(PREFIX .. ".api")
+    local probe = under_sandbox(function()
+      local spoke = require(PREFIX)
       local kinds = { facade = type(spoke), runtime_hidden = spoke.SpokeRuntime == nil }
       for _, name in ipairs(PUBLIC_TABLES) do
         kinds[name] = type(spoke[name])
@@ -175,8 +159,8 @@ describe("SE sandbox lane", function()
   end)
 
   it("flushes an auto tree inline on a state change", function()
-    local probe = under_se(function()
-      local spoke = require(PREFIX .. ".api")
+    local probe = under_sandbox(function()
+      local spoke = require(PREFIX)
       local source = spoke.State.new(0)
       local readings = {}
       local tree = spoke.SpokeTree.spawn(spoke.Effect.new("reader", function(s)
@@ -195,8 +179,8 @@ describe("SE sandbox lane", function()
   end)
 
   it("keeps a manual tree inert until it is driven", function()
-    local probe = under_se(function()
-      local spoke = require(PREFIX .. ".api")
+    local probe = under_sandbox(function()
+      local spoke = require(PREFIX)
       local ticks = 0
       local tree = spoke.SpokeTree.spawn_manual(spoke.LambdaEpoch.new("root", function()
         return function()
@@ -219,8 +203,8 @@ describe("SE sandbox lane", function()
   end)
 
   it("wraps a tree fault with no debug library and no escape to the host", function()
-    local probe = under_se(function()
-      local spoke = require(PREFIX .. ".api")
+    local probe = under_sandbox(function()
+      local spoke = require(PREFIX)
       local tree
       local ok, err, logged = with_captured_print(function()
         local Root = spoke.Epoch.extend("Root", {
@@ -244,56 +228,6 @@ describe("SE sandbox lane", function()
     assert.is_truthy(probe.cause, "the fault must be recorded on the tree")
     assert.is_truthy((probe.cause or ""):find("tick-boom", 1, true))
     assert.is_true(probe.logged > 0, "SpokeError.log must still emit with debug removed")
-  end)
-
-  it("cold-loads spoke_eggy and drives behaviour lifecycle in the sandbox", function()
-    local probe = under_se(function()
-      local spoke_eggy = require(HOST_PREFIX .. ".api")
-      local destroy_fn
-      local destroyed_conn_disconnected = false
-      local tick_disconnected = false
-      local seen = {}
-      local unit = {
-        Name = "SandboxUnit",
-        Destroying = {
-          Connect = function(_, fn)
-            destroy_fn = fn
-            return {
-              Disconnect = function()
-                destroyed_conn_disconnected = true
-              end,
-            }
-          end,
-        },
-      }
-      local tick_signal = {
-        Connect = function(_, _)
-          return {
-            Disconnect = function()
-              tick_disconnected = true
-            end,
-          }
-        end,
-      }
-      local b = spoke_eggy.behaviour(unit, function(s, self)
-        spoke_eggy.connect(s, tick_signal, function() end)
-        s:effect(function(es)
-          seen[#seen + 1] = es:d(self.is_alive)
-        end)
-      end)
-      destroy_fn()
-      return {
-        seen = seen,
-        detached = b.root.is_detached,
-        destroyed_conn_disconnected = destroyed_conn_disconnected,
-        tick_disconnected = tick_disconnected,
-      }
-    end)
-
-    assert.are.same({ true, false }, probe.seen)
-    assert.is_true(probe.detached)
-    assert.is_true(probe.destroyed_conn_disconnected)
-    assert.is_true(probe.tick_disconnected)
   end)
 
 end)

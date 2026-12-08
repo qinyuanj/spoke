@@ -1,4 +1,4 @@
-local IntrospectLabels = require("common.packages.spoke.runtime.introspect_labels")
+local IntrospectLabels = require("spoke.runtime.introspect_labels")
 
 -- A tiny object whose tostring is predictable, so we can assert on whole labels.
 local function named_epoch(name)
@@ -15,10 +15,10 @@ describe("IntrospectLabels", function()
   it("frame_epoch_label_works_without_global_rawequal", function()
     local saved_rawequal = rawequal
     _G.rawequal = nil
-    package.loaded["common.packages.spoke.runtime.introspect_labels"] = nil
+    package.loaded["spoke.runtime.introspect_labels"] = nil
 
     local ok, err = pcall(function()
-      local Labels = require("common.packages.spoke.runtime.introspect_labels")
+      local Labels = require("spoke.runtime.introspect_labels")
       local epoch = named_epoch("E")
       local frames = {
         { epoch = epoch },
@@ -31,7 +31,7 @@ describe("IntrospectLabels", function()
     end)
 
     _G.rawequal = saved_rawequal
-    package.loaded["common.packages.spoke.runtime.introspect_labels"] = nil
+    package.loaded["spoke.runtime.introspect_labels"] = nil
 
     assert.is_true(ok, err)
   end)

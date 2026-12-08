@@ -1,5 +1,8 @@
 # 目标宿主是 SE 世界编辑器：单宿主、不写宿主抽象层、版本只写文档
 
+> **Status: superseded by [ADR 0014](0014-general-purpose-lua-54-library.md)** —
+> 本仓已移除蛋仔 SE 绑定并转为通用 Lua 5.4 库；正文保留历史记录。
+
 spoke 最初的叙述是按**原点版（帧同步）**蛋仔宿主写的：宿主全局是 `GlobalAPI` / `GameAPI` /
 `SetTimeOut` / `EditorAPI`，唯一的重复原语是 `EVENT.REPEAT_TIMEOUT`，集成范式还带着"宿主没有
 每帧回调"的前提句（ADR 0002 / ADR 0004）。原点版与 **SE（世界编辑器）**是蛋仔的两个**并行编辑器**，
