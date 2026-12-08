@@ -157,7 +157,12 @@ function methods:_dispatch(payload)
     if fn ~= nil then
       local ok, err = pcall(fn, payload)
       if not ok then
-        SpokeError.log("Trigger subscriber error", err)
+        local log_ok, log_err = pcall(SpokeError.log, "Trigger subscriber error", err)
+        if not log_ok then
+          self._is_flushing = false
+          SpokeRuntime._hold_count = SpokeRuntime._hold_count - 1
+          error(log_err, 0)
+        end
       end
     end
     return
@@ -180,7 +185,15 @@ function methods:_dispatch(payload)
     dispatch_list[index] = nil
     local ok, err = pcall(fn, payload)
     if not ok then
-      SpokeError.log("Trigger subscriber error", err)
+      local log_ok, log_err = pcall(SpokeError.log, "Trigger subscriber error", err)
+      if not log_ok then
+        for clear = index + 1, count do
+          dispatch_list[clear] = nil
+        end
+        self._is_flushing = false
+        SpokeRuntime._hold_count = SpokeRuntime._hold_count - 1
+        error(log_err, 0)
+      end
     end
   end
 end

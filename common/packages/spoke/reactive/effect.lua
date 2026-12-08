@@ -75,13 +75,7 @@ local Effect = Computation.extend("Effect", {
       return
     end
     self._current_signal = nil
-    local builder = self._effect_builder
-    if builder == nil then
-      builder = EffectBuilder.new(self._add_dynamic_fn, s, self._tracker)
-      self._effect_builder = builder
-    else
-      builder._s = s --[[@as Spoke.EpochBuilderInternal]]
-    end
+    local builder = EffectBuilder.new(nil, s, self._tracker)
     local result = block(builder)
 
     if is_signal(result) then

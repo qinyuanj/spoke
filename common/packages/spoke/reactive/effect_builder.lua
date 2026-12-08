@@ -66,7 +66,7 @@ function methods:d(signal)
   local tracker = self._tracker
   if tracker ~= nil then
     local slot_idx = tracker._dep_index + 1
-    if tracker._dyn_triggers[slot_idx] == signal then
+    if signal ~= nil and tracker._dyn_triggers[slot_idx] == signal then
       tracker._dep_index = slot_idx
     else
       tracker:add_dynamic(signal)
@@ -248,7 +248,7 @@ function memo_methods:d(signal)
   local tracker = self._tracker
   if tracker ~= nil then
     local slot_idx = tracker._dep_index + 1
-    if tracker._dyn_triggers[slot_idx] == signal then
+    if signal ~= nil and tracker._dyn_triggers[slot_idx] == signal then
       tracker._dep_index = slot_idx
     else
       tracker:add_dynamic(signal)

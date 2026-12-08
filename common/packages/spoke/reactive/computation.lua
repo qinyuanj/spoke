@@ -180,7 +180,6 @@ end
 ---@class Spoke.Computation: Spoke.Epoch
 ---@field package _triggers Spoke.Subscribable<any>[]
 ---@field package _tracker Spoke.DependencyTracker
----@field protected _add_dynamic_fn fun(signal: Spoke.Subscribable<any>)
 ---@field constructor fun(self: Spoke.Computation, triggers?: Spoke.TriggerList)
 ---@field on_run fun(self: Spoke.Computation, s: Spoke.EpochBuilder)
 ---@field protected _add_static_trigger fun(self: Spoke.Computation, trigger: Spoke.Subscribable<any>)
@@ -210,9 +209,12 @@ local Computation = Epoch.extend("Computation", {
     end
     return function(tick_s)
       tracker._dep_index = 0
-      self:on_run(tick_s)
+      local ok, err = pcall(self.on_run, self, tick_s)
       if tracker._dep_index < tracker._dyn_count then
         tracker:end_dynamic()
+      end
+      if not ok then
+        error(err, 0)
       end
     end
   end,

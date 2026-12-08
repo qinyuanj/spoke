@@ -35,13 +35,7 @@ local Memo = Computation.extend("Memo", {
     if selector == nil then
       return
     end
-    local builder = self._memo_builder
-    if builder == nil then
-      builder = MemoBuilder.new(self._add_dynamic_fn, s, self._tracker)
-      self._memo_builder = builder
-    else
-      builder._s = s --[[@as Spoke.EpochBuilderInternal]]
-    end
+    local builder = MemoBuilder.new(nil, s, self._tracker)
     self._state:set(selector(builder))
   end,
 })
