@@ -1,7 +1,15 @@
 local Epoch = require("common.packages.spoke.runtime.epoch")
 local EpochClass = require("common.packages.spoke.runtime.epoch_class")
+local EpochCursor = require("common.packages.spoke.runtime.epoch_cursor")
 local Heap = require("common.packages.spoke.runtime.heap")
 local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
+
+local ult = math.ult or function(a, b)
+  if (a ~ b) < 0 then
+    return a >= 0
+  end
+  return a < b
+end
 
 ---@class Spoke.TickerClass
 local Ticker = {}
@@ -82,6 +90,27 @@ end
 ---@param b Spoke.EpochInternal
 ---@return integer
 local function compare_epochs(a, b)
+  if a._tree == b._tree then
+    local ca = a._tick_cursor
+    local cb = b._tick_cursor
+    local da = ca.depth
+    local db = cb.depth
+    if da < 255 and db < 255 then
+      local a_hi, b_hi = ca.hi, cb.hi
+      if a_hi ~= b_hi then
+        return ult(a_hi, b_hi) and -1 or 1
+      end
+      local a_lo, b_lo = ca.lo, cb.lo
+      if a_lo ~= b_lo then
+        return ult(a_lo, b_lo) and -1 or 1
+      end
+      if da == db then
+        return 0
+      end
+      return da < db and -1 or 1
+    end
+    return EpochCursor.compare(a, b)
+  end
   return a:compare_to(b)
 end
 
@@ -194,45 +223,15 @@ function internal:_request_upstream()
   end
 end
 
----@param node Spoke.Epoch
+---@param pending Spoke.Heap<Spoke.EpochInternal>?
 ---@return boolean
-local function is_live(node)
-  return not (node.is_detached or node.fault)
-end
-
----@param ticker Spoke.TickerInternal
----@param had_pending boolean
----@return boolean
-local function should_request_upstream(ticker, had_pending)
-  return not ticker._is_ticking
-    and not had_pending
-    and not ticker._paused
-end
-
----@param epoch Spoke.EpochInternal
-function internal:_schedule(epoch)
-  if not (is_live(self) and is_live(epoch)) then
-    return
-  end
-  local pending = self._pending
-  if not pending then
-    return
-  end
-  local had_pending = self:has_pending()
-  pending:insert(epoch)
-  if should_request_upstream(self, had_pending) then
-    self:_request_upstream()
-  end
-end
-
----@return boolean
-function methods:has_pending()
-  local pending = (self --[[@as Spoke.TickerInternal]])._pending
+local function pending_has_live(pending)
   if not pending then
     return false
   end
-  while pending:count() > 0 do
-    local epoch = pending:peek_min()
+  local values = (pending --[[@as Spoke.HeapImpl]])._values
+  while (pending --[[@as Spoke.HeapImpl]])._count > 0 do
+    local epoch = values[1]
     if epoch.is_detached or epoch.fault then
       pending:remove_min()
     else
@@ -240,6 +239,27 @@ function methods:has_pending()
     end
   end
   return false
+end
+
+---@param epoch Spoke.EpochInternal
+function internal:_schedule(epoch)
+  if self.is_detached or self.fault or epoch.is_detached or epoch.fault then
+    return
+  end
+  local pending = self._pending
+  if not pending then
+    return
+  end
+  local had_pending = pending_has_live(pending)
+  pending:insert(epoch)
+  if not self._is_ticking and not had_pending and not self._paused then
+    self:_request_upstream()
+  end
+end
+
+---@return boolean
+function methods:has_pending()
+  return pending_has_live((self --[[@as Spoke.TickerInternal]])._pending)
 end
 
 ---@return Spoke.Epoch?
@@ -273,7 +293,7 @@ local function check_loop_guard(ticker, next_epoch)
     if ticker._last_ticked == next_epoch then
       went_backwards = not next_epoch._is_ticker
     else
-      went_backwards = ticker._last_ticked:compare_to(next_epoch) > 0
+      went_backwards = compare_epochs(ticker._last_ticked, next_epoch) > 0
     end
     if went_backwards then
       ticker._pass_count = ticker._pass_count + 1
@@ -293,14 +313,15 @@ function methods:tick_next()
     error("tick_next() must be called from within an on_tick block", 2)
   end
   local pending = this._pending
-  if not pending or not this:has_pending() then
+  if not pending_has_live(pending) then
     error("Ticker has no pending epochs", 2)
   end
+  ---@cast pending -nil
   this._did_continue = true
-  check_loop_guard(this, pending:peek_min())
+  check_loop_guard(this, (pending --[[@as Spoke.HeapImpl]])._values[1])
   local epoch = pending:remove_min()
   epoch:_tick()
-  if not this:has_pending() then
+  if not pending_has_live(pending) then
     reset_loop_guard(this)
   end
   return epoch
