@@ -1,7 +1,6 @@
 -- Positive consumer type probe: must pass emmylua_check with 0 warnings/errors.
-local spoke = require("common.packages.spoke.api")
-local spoke_eggy = require("common.packages.spoke_eggy.api")
-local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
+local spoke = require("spoke")
+local SpokeRuntime = require("spoke.runtime.spoke_runtime")
 
 local count = spoke.State.new(10)
 ---@type integer
@@ -79,35 +78,13 @@ local tree = spoke.SpokeTree.spawn("Root", spoke.Effect.new("Init", function(s)
 end))
 tree:dispose()
 
----@type SpokeEggy.Unit
-local fake_unit = {
-  Name = "Panel",
-  Destroying = {
-    Connect = function(_, _fn)
-      return { Disconnect = function() end }
-    end,
-  },
-}
-local beh = spoke_eggy.behaviour(fake_unit, function(s, self)
-  spoke_eggy.connect(s, fake_unit.Destroying, function() end)
-  ---@type boolean
-  local alive = s:d(self.is_alive)
-  local _ = alive
-end, {
-  logger = {
-    error = function(_, msg)
-      local _ = msg
-    end,
-  },
-})
 ---@type Spoke.SpokeException?
-local fault = beh.root.fault
+local fault = tree.fault
 SpokeRuntime.batch(function(delta)
   count:set(count:now() + delta)
 end, 1)
 spoke.batch(function(delta)
   count:set(count:now() + delta)
 end, 1)
-beh:dispose()
 
 local _ = { ok_now, ok_named_num, ok_label, fault }

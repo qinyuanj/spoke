@@ -1,4 +1,4 @@
--- Facade test: require("common.packages.spoke.api") aggregates the 13 public classes
+-- Facade test: require("spoke") aggregates the 13 public classes
 -- plus the batch function, identical to the deep requires; internals stay out.
 
 describe("Init", function()
@@ -12,7 +12,7 @@ local PUBLIC_FUNCTIONS = {
 }
 
   it("facade_exposes_exactly_the_public_surface", function()
-    local spoke = require("common.packages.spoke.api")
+    local spoke = require("spoke")
     assert.are.same(type(spoke), "table")
 
     for _, name in ipairs(PUBLIC_TABLES) do
@@ -45,25 +45,25 @@ local PUBLIC_FUNCTIONS = {
   end)
 
   it("facade_entries_are_the_deep_require_classes", function()
-    local spoke = require("common.packages.spoke.api")
-    assert.are.equal(spoke.Epoch, require("common.packages.spoke.runtime.epoch"))
-    assert.are.equal(spoke.Ticker, require("common.packages.spoke.runtime.ticker"))
-    assert.are.equal(spoke.SpokeTree, require("common.packages.spoke.runtime.spoke_tree"))
-    assert.are.equal(spoke.Dock, require("common.packages.spoke.runtime.dock"))
-    assert.are.equal(spoke.LambdaEpoch, require("common.packages.spoke.runtime.lambda_epoch"))
-    assert.are.equal(spoke.SpokeHandle, require("common.packages.spoke.runtime.spoke_handle"))
-    assert.are.equal(spoke.Trigger, require("common.packages.spoke.reactive.trigger"))
-    assert.are.equal(spoke.State, require("common.packages.spoke.reactive.state"))
-    assert.are.equal(spoke.Effect, require("common.packages.spoke.reactive.effect"))
-    assert.are.equal(spoke.Reaction, require("common.packages.spoke.reactive.reaction"))
-    assert.are.equal(spoke.Memo, require("common.packages.spoke.reactive.memo"))
-    assert.are.equal(spoke.Phase, require("common.packages.spoke.reactive.phase"))
-    assert.are.equal(spoke.EffectBuilder, require("common.packages.spoke.reactive.effect_builder"))
-    assert.are.equal(spoke.batch, require("common.packages.spoke.runtime.spoke_runtime").batch)
+    local spoke = require("spoke")
+    assert.are.equal(spoke.Epoch, require("spoke.runtime.epoch"))
+    assert.are.equal(spoke.Ticker, require("spoke.runtime.ticker"))
+    assert.are.equal(spoke.SpokeTree, require("spoke.runtime.spoke_tree"))
+    assert.are.equal(spoke.Dock, require("spoke.runtime.dock"))
+    assert.are.equal(spoke.LambdaEpoch, require("spoke.runtime.lambda_epoch"))
+    assert.are.equal(spoke.SpokeHandle, require("spoke.runtime.spoke_handle"))
+    assert.are.equal(spoke.Trigger, require("spoke.reactive.trigger"))
+    assert.are.equal(spoke.State, require("spoke.reactive.state"))
+    assert.are.equal(spoke.Effect, require("spoke.reactive.effect"))
+    assert.are.equal(spoke.Reaction, require("spoke.reactive.reaction"))
+    assert.are.equal(spoke.Memo, require("spoke.reactive.memo"))
+    assert.are.equal(spoke.Phase, require("spoke.reactive.phase"))
+    assert.are.equal(spoke.EffectBuilder, require("spoke.reactive.effect_builder"))
+    assert.are.equal(spoke.batch, require("spoke.runtime.spoke_runtime").batch)
   end)
 
   it("facade_smoke_tree_and_reactive", function()
-    local spoke = require("common.packages.spoke.api")
+    local spoke = require("spoke")
 
     -- Runtime smoke: a LambdaEpoch tree ticks and flushes.
     local ticks = 0

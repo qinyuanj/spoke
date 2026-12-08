@@ -1,11 +1,11 @@
-local Computation = require("common.packages.spoke.reactive.computation")
-local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
-local LambdaEpoch = require("common.packages.spoke.runtime.lambda_epoch")
-local Memo = require("common.packages.spoke.reactive.memo")
-local SpokeError = require("common.packages.spoke.runtime.spoke_error")
-local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
-local State = require("common.packages.spoke.reactive.state")
-local Trigger = require("common.packages.spoke.reactive.trigger")
+local Computation = require("spoke.reactive.computation")
+local EffectBuilder = require("spoke.reactive.effect_builder")
+local LambdaEpoch = require("spoke.runtime.lambda_epoch")
+local Memo = require("spoke.reactive.memo")
+local SpokeError = require("spoke.runtime.spoke_error")
+local SpokeTree = require("spoke.runtime.spoke_tree")
+local State = require("spoke.reactive.state")
+local Trigger = require("spoke.reactive.trigger")
 
 local MemoBuilder = EffectBuilder.MemoBuilder
 
@@ -245,7 +245,7 @@ describe("EffectBuilder", function()
 -- node, and the child is rolled back with its owning tick.
   it("log_mounts_structural_child_cleaned_up_on_rerun", function()
     local state = State.new(0)
-    local SpokeIntrospect = require("common.packages.spoke.runtime.spoke_introspect")
+    local SpokeIntrospect = require("spoke.runtime.spoke_introspect")
     local captured
 
     local tree = SpokeTree.spawn(TestEffect.new("e", function(s)

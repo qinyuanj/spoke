@@ -1,4 +1,4 @@
-local Heap = require("common.packages.spoke.runtime.heap")
+local Heap = require("spoke.runtime.heap")
 
 describe("Heap", function()
 

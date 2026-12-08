@@ -7,11 +7,6 @@
       "?/init.lua"
     ]
   },
-  "workspace": {
-    "library": [
-      "../../meta"
-    ]
-  },
   "strict": {
     "requirePath": true,
     "typeCall": true,

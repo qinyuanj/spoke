@@ -1,4 +1,4 @@
-local EpochCursor = require("common.packages.spoke.runtime.epoch_cursor")
+local EpochCursor = require("spoke.runtime.epoch_cursor")
 
 -- Build a minimal fake epoch tree: only the fields EpochCursor reads.
 local function make_epoch(name, parent, coord_index, depth, tick_index)
@@ -26,10 +26,10 @@ describe("EpochCursor", function()
   it("compare_works_without_global_rawequal", function()
     local saved_rawequal = rawequal
     _G.rawequal = nil
-    package.loaded["common.packages.spoke.runtime.epoch_cursor"] = nil
+    package.loaded["spoke.runtime.epoch_cursor"] = nil
 
     local ok, err = pcall(function()
-      local EpochCursorNoRaw = require("common.packages.spoke.runtime.epoch_cursor")
+      local EpochCursorNoRaw = require("spoke.runtime.epoch_cursor")
       local root = make_epoch("root", nil, 0, 0, -1)
       local a = make_epoch("a", root, 0, 1, -1)
       local b = make_epoch("b", root, 1, 1, -1)
@@ -40,7 +40,7 @@ describe("EpochCursor", function()
     end)
 
     _G.rawequal = saved_rawequal
-    package.loaded["common.packages.spoke.runtime.epoch_cursor"] = nil
+    package.loaded["spoke.runtime.epoch_cursor"] = nil
 
     assert.is_true(ok, err)
   end)

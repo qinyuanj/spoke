@@ -4,10 +4,10 @@ return {
     pattern = "_spec%.lua$",
     ROOT = { "tests" },
   },
-  -- SE sandbox lane: run with `busted --run=sandbox`. It loads only
-  -- tests/sandbox/restricted_globals.lua, which installs the SE global set around a
-  -- cold load of the library. The default lane never opens that window, and this
-  -- file name stays out of the default pattern.
+  -- Restricted-globals sandbox lane: run with `busted --run=sandbox`. It loads
+  -- only tests/sandbox/restricted_globals.lua, which strips io/os/package/debug
+  -- and blocks __gc around a cold load of spoke. The default lane never opens
+  -- that window, and this file name stays out of the default pattern.
   sandbox = {
     lpath = "./?.lua;./?/init.lua",
     pattern = "restricted",

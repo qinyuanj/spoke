@@ -1,6 +1,6 @@
-local Epoch = require("common.packages.spoke.runtime.epoch")
-local SpokeHandle = require("common.packages.spoke.runtime.spoke_handle")
-local SpokeException = require("common.packages.spoke.runtime.spoke_exception")
+local Epoch = require("spoke.runtime.epoch")
+local SpokeHandle = require("spoke.runtime.spoke_handle")
+local SpokeException = require("spoke.runtime.spoke_exception")
 
 local function attach_root(epoch, services, tree)
   epoch:_attach(nil, 0, nil, services, tree or epoch)

@@ -1,7 +1,7 @@
-local Reaction = require("common.packages.spoke.reactive.reaction")
-local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
-local State = require("common.packages.spoke.reactive.state")
-local Trigger = require("common.packages.spoke.reactive.trigger")
+local Reaction = require("spoke.reactive.reaction")
+local SpokeTree = require("spoke.runtime.spoke_tree")
+local State = require("spoke.reactive.state")
+local Trigger = require("spoke.reactive.trigger")
 
 describe("Reaction", function()
 
