@@ -40,6 +40,7 @@ methods.__index = methods
 ---@field _frame_depth integer
 ---@field _frame_handle Spoke.FrameHandle?
 ---@field _reusable_handle Spoke.FrameHandle?
+---@field _reusable_frame Spoke.Frame?
 ---@field _epoch_ports Spoke.Ports?
 ---@field _detach_requested boolean
 ---@field _detaching? boolean
@@ -147,7 +148,9 @@ end
 ---@param builder Spoke.EpochBuilderInternal
 local function run_tick(builder)
   local epoch = builder._owner
-  epoch:_detach_from(epoch._tick_index)
+  if #epoch._attachments > epoch._tick_index then
+    epoch:_detach_from(epoch._tick_index)
+  end
   local tick_block = epoch._tick_block
   if tick_block then
     return tick_block(builder)
@@ -226,7 +229,9 @@ function internal:_tick()
     EpochFrame.fail(self, "Tick", frame, result)
   end
 
-  EpochFrame.settle_detach_request(self, frame)
+  if self._detach_requested then
+    EpochFrame.settle_detach_request(self, frame)
+  end
   SpokeRuntime.pop()
 end
 

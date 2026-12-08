@@ -38,11 +38,21 @@ end
 function EpochFrame.run(epoch, phase, body, arg)
   local depth = epoch._frame_depth + 1
   epoch._frame_depth = depth
-  local reuse = depth == 1 and epoch._reusable_handle or nil
-  local frame = SpokeRuntime.push({
-    type = phase,
-    epoch = epoch,
-  }, reuse)
+  local frame_obj
+  local reuse
+  if depth == 1 then
+    reuse = epoch._reusable_handle
+    frame_obj = epoch._reusable_frame
+    if frame_obj == nil then
+      frame_obj = { type = phase, epoch = epoch }
+      epoch._reusable_frame = frame_obj
+    else
+      frame_obj.type = phase
+    end
+  else
+    frame_obj = { type = phase, epoch = epoch }
+  end
+  local frame = SpokeRuntime.push(frame_obj, reuse)
   if depth == 1 and reuse == nil then
     epoch._reusable_handle = frame
   end
