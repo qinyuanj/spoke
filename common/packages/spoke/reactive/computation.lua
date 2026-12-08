@@ -209,12 +209,9 @@ local Computation = Epoch.extend("Computation", {
     end
     return function(tick_s)
       tracker._dep_index = 0
-      local ok, err = pcall(self.on_run, self, tick_s)
+      self:on_run(tick_s)
       if tracker._dep_index < tracker._dyn_count then
         tracker:end_dynamic()
-      end
-      if not ok then
-        error(err, 0)
       end
     end
   end,
