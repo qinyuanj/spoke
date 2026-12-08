@@ -1,7 +1,7 @@
-local Epoch = require("spoke.runtime.epoch")
-local SpokeException = require("spoke.runtime.spoke_exception")
-local SpokeTree = require("spoke.runtime.spoke_tree")
-local Ticker = require("spoke.runtime.ticker")
+local Epoch = require("common.packages.spoke.runtime.epoch")
+local SpokeException = require("common.packages.spoke.runtime.spoke_exception")
+local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
+local Ticker = require("common.packages.spoke.runtime.ticker")
 
 describe("Ticker", function()
 

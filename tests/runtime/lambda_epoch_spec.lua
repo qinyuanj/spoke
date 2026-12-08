@@ -1,5 +1,5 @@
-local LambdaEpoch = require("spoke.runtime.lambda_epoch")
-local SpokeTree = require("spoke.runtime.spoke_tree")
+local LambdaEpoch = require("common.packages.spoke.runtime.lambda_epoch")
+local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 
 describe("LambdaEpoch", function()
 

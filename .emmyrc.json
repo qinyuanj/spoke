@@ -8,6 +8,9 @@
     ]
   },
   "workspace": {
+    "library": [
+      "meta"
+    ],
     "ignoreDir": [
       ".agents",
       ".git",

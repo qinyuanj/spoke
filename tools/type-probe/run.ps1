@@ -5,7 +5,7 @@ $repoRoot = (Resolve-Path (Join-Path $probeDir "..\..")).Path
 $config = Join-Path $probeDir ".emmyrc.json"
 $negative = Join-Path $probeDir "negative.lua"
 
-$baseIgnore = ".agents/**,.git/**,.toolcache/**,assets/**,docs/**,learning-records/**,lessons/**,reference/**,tests/**,tmp/**"
+$baseIgnore = ".agents/**,.git/**,.toolcache/**,assets/**,docs/**,learning-records/**,lessons/**,reference/**,tests/**,tmp/**,tools/se-*/**"
 
 Write-Host "[type-probe] Checking positive.lua (expect 0 warnings/errors)..."
 emmylua_check -c $config -i "$baseIgnore,tools/type-probe/negative.lua" --warnings-as-errors $repoRoot

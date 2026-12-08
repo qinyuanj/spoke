@@ -1,6 +1,6 @@
-local State = require("spoke.reactive.state")
-local SpokeError = require("spoke.runtime.spoke_error")
-local SpokeRuntime = require("spoke.runtime.spoke_runtime")
+local State = require("common.packages.spoke.reactive.state")
+local SpokeError = require("common.packages.spoke.runtime.spoke_error")
+local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 
 describe("State", function()
 

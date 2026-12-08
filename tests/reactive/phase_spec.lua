@@ -1,7 +1,7 @@
-local Phase = require("spoke.reactive.phase")
-local SpokeTree = require("spoke.runtime.spoke_tree")
-local State = require("spoke.reactive.state")
-local Trigger = require("spoke.reactive.trigger")
+local Phase = require("common.packages.spoke.reactive.phase")
+local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
+local State = require("common.packages.spoke.reactive.state")
+local Trigger = require("common.packages.spoke.reactive.trigger")
 
 describe("Phase", function()
 

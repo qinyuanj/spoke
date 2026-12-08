@@ -1,10 +1,10 @@
-local Dock = require("spoke.runtime.dock")
-local Epoch = require("spoke.runtime.epoch")
-local LambdaEpoch = require("spoke.runtime.lambda_epoch")
-local SpokeError = require("spoke.runtime.spoke_error")
-local SpokeIntrospect = require("spoke.runtime.spoke_introspect")
-local SpokeRuntime = require("spoke.runtime.spoke_runtime")
-local SpokeTree = require("spoke.runtime.spoke_tree")
+local Dock = require("common.packages.spoke.runtime.dock")
+local Epoch = require("common.packages.spoke.runtime.epoch")
+local LambdaEpoch = require("common.packages.spoke.runtime.lambda_epoch")
+local SpokeError = require("common.packages.spoke.runtime.spoke_error")
+local SpokeIntrospect = require("common.packages.spoke.runtime.spoke_introspect")
+local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
+local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 
 describe("SpokeIntrospect", function()
 
