@@ -13,6 +13,8 @@ methods.__index = methods
 ---@class Spoke.TickerInternal: Spoke.Ticker, Spoke.EpochInternal
 ---@field _pending_values Spoke.EpochInternal[]?
 ---@field _pending_count integer
+---@field _pending_head integer
+---@field _pending_sorted boolean
 ---@field _on_tick (fun(context: Spoke.TickContext))[]
 ---@field _paused boolean
 ---@field _is_ticking boolean
@@ -106,15 +108,55 @@ end
 ---@param value Spoke.EpochInternal
 local function heap_insert(ticker, value)
   local values = ticker._pending_values --[[@as Spoke.EpochInternal[] ]]
-  local count = ticker._pending_count + 1
+  local prev_count = ticker._pending_count
+  local count = prev_count + 1
   ticker._pending_count = count
   local v_depth = value._cursor_depth
   if v_depth >= 255 then
     ticker._has_invalid_cursor = true
   end
-  if count == 1 then
+  if prev_count == 0 then
+    ticker._pending_head = 1
+    ticker._pending_sorted = not ticker._has_invalid_cursor
     values[1] = value
     return
+  end
+  if ticker._pending_sorted then
+    if not ticker._has_invalid_cursor then
+      local head = ticker._pending_head
+      local tail = head + prev_count - 1
+      local tv = values[tail]
+      local v_hi = value._cursor_hi_key
+      local t_hi = tv._cursor_hi_key
+      local ge
+      if v_hi ~= t_hi then
+        ge = v_hi > t_hi
+      else
+        local v_lo = value._cursor_lo_key
+        local t_lo = tv._cursor_lo_key
+        if v_lo ~= t_lo then
+          ge = v_lo > t_lo
+        else
+          ge = v_depth >= tv._cursor_depth
+        end
+      end
+      if ge then
+        values[tail + 1] = value
+        return
+      end
+    end
+    local head = ticker._pending_head
+    if head > 1 then
+      local shift = head - 1
+      for i = 1, prev_count do
+        values[i] = values[i + shift]
+      end
+      for i = prev_count + 1, prev_count + shift do
+        values[i] = nil
+      end
+      ticker._pending_head = 1
+    end
+    ticker._pending_sorted = false
   end
   local index = count
   if not ticker._has_invalid_cursor then
@@ -157,10 +199,26 @@ end
 local function heap_pop(ticker)
   local values = ticker._pending_values --[[@as Spoke.EpochInternal[] ]]
   local count = ticker._pending_count
+  if ticker._pending_sorted then
+    local head = ticker._pending_head
+    local minimum = values[head]
+    values[head] = nil
+    count = count - 1
+    ticker._pending_count = count
+    if count == 0 then
+      ticker._pending_head = 1
+      ticker._has_invalid_cursor = false
+    else
+      ticker._pending_head = head + 1
+    end
+    return minimum
+  end
   local minimum = values[1]
   if count == 1 then
     values[1] = nil
     ticker._pending_count = 0
+    ticker._pending_head = 1
+    ticker._pending_sorted = true
     ticker._has_invalid_cursor = false
     return minimum
   end
@@ -296,6 +354,8 @@ function methods:init(builder)
   local this = self --[[@as Spoke.TickerInternal]]
   this._pending_values = {}
   this._pending_count = 0
+  this._pending_head = 1
+  this._pending_sorted = true
   this._has_invalid_cursor = false
   this._on_tick = {}
   this._paused = false
@@ -357,7 +417,7 @@ local function pending_has_live(ticker)
     return false
   end
   while ticker._pending_count > 0 do
-    local epoch = values[1]
+    local epoch = values[ticker._pending_head]
     if epoch.is_detached or epoch.fault then
       heap_pop(ticker)
     else
@@ -393,7 +453,7 @@ function methods:peek_next()
   if not pending_has_live(this) then
     return nil
   end
-  return this._pending_values[1]
+  return this._pending_values[this._pending_head]
 end
 
 ---@param ticker Spoke.TickerInternal
@@ -438,7 +498,7 @@ function methods:tick_next()
     error("Ticker has no pending epochs", 2)
   end
   this._did_continue = true
-  check_loop_guard(this, this._pending_values[1])
+  check_loop_guard(this, this._pending_values[this._pending_head])
   local epoch = heap_pop(this)
   epoch:_tick()
   if not pending_has_live(this) then
@@ -460,7 +520,7 @@ function internal:_flush_all_pending()
   end
   local max_passes = self._max_passes
   while self._pending_count > 0 do
-    local head = values[1]
+    local head = values[self._pending_head]
     if head.is_detached or head.fault then
       heap_pop(self)
     else
