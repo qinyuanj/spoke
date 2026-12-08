@@ -22,9 +22,7 @@ end
 
 ---@param tree Spoke.SpokeTreeInternal
 local function flush_all(tree)
-  while tree:has_pending() do
-    tree:tick_next()
-  end
+  tree:_flush_all_pending()
 end
 
 ---@param tree Spoke.SpokeTreeInternal

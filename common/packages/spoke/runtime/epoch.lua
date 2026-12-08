@@ -56,6 +56,9 @@ methods.__index = methods
 ---@field _depth integer
 ---@field _coords Spoke.PackedTreeCoords
 ---@field _tick_cursor Spoke.PackedTreeCoords
+---@field _cursor_hi integer
+---@field _cursor_lo integer
+---@field _cursor_depth integer
 ---@field _ticker Spoke.TickerInternal?
 ---@field _tree (Spoke.SpokeTreeInternal | Spoke.EpochInternal)?
 ---@field _request_tick (fun())?
@@ -237,7 +240,11 @@ end
 
 function internal:_refresh_coords()
   self._coords = EpochCursor.resolve_coords(self)
-  self._tick_cursor = EpochCursor.resolve_cursor(self)
+  local cursor = EpochCursor.resolve_cursor(self)
+  self._tick_cursor = cursor
+  self._cursor_hi = cursor.hi
+  self._cursor_lo = cursor.lo
+  self._cursor_depth = cursor.depth
   for _, record in ipairs(self._attachments) do
     if record.kind == "call" and not record.value.is_detached then
       record.value:_refresh_coords()

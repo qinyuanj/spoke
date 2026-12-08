@@ -56,8 +56,12 @@ function EpochAttach.link_into_tree(epoch, parent, index, ticker, tree)
   epoch._coord_index = index
   epoch._import_index = import_index_of(parent)
   epoch._depth = depth_of(parent)
-  epoch._coords = coords_of(parent, index)
-  epoch._tick_cursor = epoch._coords
+  local coords = coords_of(parent, index)
+  epoch._coords = coords
+  epoch._tick_cursor = coords
+  epoch._cursor_hi = coords.hi
+  epoch._cursor_lo = coords.lo
+  epoch._cursor_depth = coords.depth
   epoch._ticker = ticker
   epoch._tree = tree_of(epoch, parent, tree)
   epoch._attached = true
@@ -100,7 +104,11 @@ end
 ---@param epoch Spoke.EpochInternal
 function EpochAttach.open_tick_window(epoch)
   epoch._tick_index = #epoch._attachments
-  epoch._tick_cursor = epoch._coords:extend(epoch._tick_index)
+  local cursor = epoch._coords:extend(epoch._tick_index)
+  epoch._tick_cursor = cursor
+  epoch._cursor_hi = cursor.hi
+  epoch._cursor_lo = cursor.lo
+  epoch._cursor_depth = cursor.depth
 end
 
 return EpochAttach
