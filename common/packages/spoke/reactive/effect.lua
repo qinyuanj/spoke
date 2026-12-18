@@ -1,5 +1,6 @@
+local require_module = require
 local Computation = require("common.packages.spoke.reactive.computation")
-local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
+local EffectBuilder = require_module("common.packages.spoke.reactive.effect_builder")
 local LambdaEpoch = require("common.packages.spoke.runtime.lambda_epoch")
 local State = require("common.packages.spoke.reactive.state")
 

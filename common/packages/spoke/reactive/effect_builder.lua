@@ -1,3 +1,4 @@
+local require_module = require
 local EpochBuilder = require("common.packages.spoke.runtime.epoch_builder")
 local Computation = require("common.packages.spoke.reactive.computation")
 local Dock = require("common.packages.spoke.runtime.dock")
@@ -164,7 +165,7 @@ end
 ---@return Spoke.Memo<any>
 function methods:memo(a, b, ...)
   assert_active(self)
-  local Memo = require("common.packages.spoke.reactive.memo")
+  local Memo = require_module("common.packages.spoke.reactive.memo")
   return call_block_factory(self, Memo, a, b, ...) --[[@as Spoke.Memo<any>]]
 end
 
@@ -193,7 +194,7 @@ end
 ---@return Spoke.Reaction
 function methods:reaction(a, b, ...)
   assert_active(self)
-  local Reaction = require("common.packages.spoke.reactive.reaction")
+  local Reaction = require_module("common.packages.spoke.reactive.reaction")
   return call_block_factory(self, Reaction, a, b, ...) --[[@as Spoke.Reaction]]
 end
 
@@ -206,7 +207,7 @@ end
 ---@return Spoke.Phase
 function methods:phase(a, b, c, ...)
   assert_active(self)
-  local Phase = require("common.packages.spoke.reactive.phase")
+  local Phase = require_module("common.packages.spoke.reactive.phase")
   if type(a) == "string" then
     return self:call(Phase.new(a, b, c, collect_triggers(...)))
   end
