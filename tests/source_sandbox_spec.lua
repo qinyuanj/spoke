@@ -12,18 +12,20 @@
 
 local ROOTS = { "common/packages/spoke", "common/packages/spoke_eggy" }
 
--- The one shape the sandbox tolerates: a guarded stack probe that degrades to nil
--- when the host has no debug library (spoke_error.lua, spoke_exception.lua).
-local GUARDED_DEBUG = "type%(%s*debug%s*%)%s*==%s*[\"']table[\"']"
-
 local LIBRARIES = {
   { name = "io", pattern = "%f[%w_]io%s*[%.:]" },
   { name = "os", pattern = "%f[%w_]os%s*[%.:]" },
   { name = "package", pattern = "%f[%w_]package%s*[%.:]" },
-  { name = "debug", pattern = "%f[%w_]debug%s*[%.:]", guard = GUARDED_DEBUG },
+  { name = "debug", pattern = "%f[%w_]debug%s*[%.:]" },
+  { name = "_G", pattern = "%f[%w_]_G%f[^%w_]" },
+  { name = "rawget", pattern = "%f[%w_]rawget%s*%(" },
   { name = "rawset", pattern = "%f[%w_]rawset%s*%(" },
   { name = "rawequal", pattern = "%f[%w_]rawequal%s*%(" },
   { name = "table.pack", pattern = "%f[%w_]table%.pack%s*%(" },
+  { name = "_ENV[io]", pattern = "%f[%w_]_ENV%s*%[%s*[\"']io[\"']%s*%]" },
+  { name = "_ENV[os]", pattern = "%f[%w_]_ENV%s*%[%s*[\"']os[\"']%s*%]" },
+  { name = "_ENV[package]", pattern = "%f[%w_]_ENV%s*%[%s*[\"']package[\"']%s*%]" },
+  { name = "_ENV.debug", pattern = "%f[%w_]_ENV%s*%.%s*debug%f[^%w_]" },
 }
 
 local METATABLE_FIELDS = { "__gc" }
@@ -118,9 +120,28 @@ describe("SE sandbox source rules", function()
   end)
 
   it("never touches a library the host removes", function()
-    local offenders = scan(LIBRARIES, function(line, rule)
-      return rule.name == "debug" and line:find(GUARDED_DEBUG) ~= nil
-    end)
+    local offenders = scan(LIBRARIES)
+    assert.are.same({}, offenders)
+  end)
+
+  it("only probes _ENV[\"debug\"] behind a table type guard for traceback", function()
+    local offenders = {}
+    for _, path in ipairs(all_lua_files()) do
+      local lines = code_lines(path)
+      for number, line in pairs(lines) do
+        if line:find("%f[%w_]_ENV%s*%[%s*[\"']debug[\"']%s*%]") then
+          local var = line:match("^%s*local%s+([%w_]+)%s*=%s*_ENV%s*%[%s*[\"']debug[\"']%s*%]%s*$")
+          local next_line = lines[number + 1]
+          local guarded = var ~= nil and next_line ~= nil
+            and next_line:find("type%(%s*" .. var .. "%s*%)%s*==%s*[\"']table[\"']") ~= nil
+            and next_line:find("%f[%w_]" .. var .. "%.traceback%f[^%w_]") ~= nil
+          if not guarded then
+            offenders[#offenders + 1] = path .. ":" .. number .. " -> unguarded _ENV[debug]"
+          end
+        end
+      end
+    end
+    table.sort(offenders)
     assert.are.same({}, offenders)
   end)
 

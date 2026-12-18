@@ -10,11 +10,18 @@ local SpokeError = require("common.packages.spoke.runtime.spoke_error")
 local function with_host(host, fn)
   local saved_debug = rawget(_G, "debug")
   local saved_traceback = rawget(_G, "traceback")
+  local saved_mt = getmetatable(_G)
   rawset(_G, "debug", host.debug and saved_debug or nil)
   rawset(_G, "traceback", host.traceback or nil)
+  if host.metatable ~= nil then
+    setmetatable(_G, host.metatable)
+  end
 
   local ok, result = pcall(fn)
 
+  if host.metatable ~= nil then
+    setmetatable(_G, saved_mt)
+  end
   rawset(_G, "debug", saved_debug)
   rawset(_G, "traceback", saved_traceback)
   if not ok then
@@ -83,6 +90,32 @@ describe("SpokeError.log", function()
     assert.are.same(1, #result.lines)
     assert.is_truthy(result.lines[1]:find("SE-STACK@2", 1, true),
       "a host with only the global traceback must still yield a stack")
+  end)
+
+  it("prefers_debug_provided_through_global_metatable_over_traceback", function()
+    local result = with_host({
+      debug = false,
+      traceback = function()
+        return "FALLBACK-TRACEBACK"
+      end,
+      metatable = {
+        __index = {
+          debug = {
+            traceback = function(message, level)
+              return "MT-DEBUG@" .. tostring(level) .. tostring(message)
+            end,
+          },
+        },
+      },
+    }, function()
+      return capture(function()
+        SpokeError.log("log-mt")
+      end)
+    end)
+
+    assert.is_true(result.ok, tostring(result.err))
+    assert.are.same(1, #result.lines)
+    assert.is_truthy(result.lines[1]:find("MT-DEBUG@2", 1, true))
   end)
 
   it("degrades_to_the_bare_message_when_neither_exists", function()
