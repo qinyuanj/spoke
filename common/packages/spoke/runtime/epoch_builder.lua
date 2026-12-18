@@ -1,4 +1,3 @@
-local require_module = require
 local SpokeError = require("common.packages.spoke.runtime.spoke_error")
 local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 local EpochScheduling = require("common.packages.spoke.runtime.epoch_scheduling")
@@ -163,7 +162,8 @@ end
 ---@param message any
 function EpochBuilder:log(message)
   assert_active(self)
-  local LambdaEpoch = require_module("common.packages.spoke.runtime.lambda_epoch")
+  local lazy_require = require
+  local LambdaEpoch = lazy_require("common.packages.spoke.runtime.lambda_epoch")
   self:call(LambdaEpoch.new("Log: " .. tostring(message), function(log_s)
     return emit_log(log_s, message)
   end))

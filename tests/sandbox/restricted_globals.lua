@@ -12,7 +12,7 @@
 
 local PREFIX = "common.packages.spoke"
 local HOST_PREFIX = "common.packages.spoke_eggy"
-local REMOVED = { "io", "os", "package", "debug", "rawset", "rawequal" }
+local REMOVED = { "io", "os", "package", "debug", "rawget", "rawset", "rawequal" }
 
 local PUBLIC_TABLES = {
   "Epoch", "Ticker", "SpokeTree", "Dock", "LambdaEpoch", "SpokeHandle",
@@ -294,6 +294,59 @@ describe("SE sandbox lane", function()
     assert.is_true(probe.detached)
     assert.is_true(probe.destroyed_conn_disconnected)
     assert.is_true(probe.tick_disconnected)
+  end)
+
+  it("executes lazy builder and dock factories on a cold sandbox load", function()
+    local probe = under_se(function()
+      local spoke = require(PREFIX .. ".api")
+      local source = spoke.State.new(2)
+      local gate = spoke.State.new(false)
+      local reaction_seen = {}
+      local phase_events = {}
+      local dock_seen = {}
+      local memo_ref
+      local ok, err, logged = with_captured_print(function()
+        local tree = spoke.SpokeTree.spawn(spoke.Effect.new("root", function(s)
+          memo_ref = s:memo(function(m)
+            return m:d(source) * 3
+          end)
+          s:reaction(function(rs)
+            reaction_seen[#reaction_seen + 1] = rs:d(memo_ref)
+          end, memo_ref)
+          s:phase(gate, function(ps)
+            phase_events[#phase_events + 1] = "mount"
+            ps:on_cleanup(function()
+              phase_events[#phase_events + 1] = "unmount"
+            end)
+          end)
+          local dock = s:dock()
+          dock:effect("slot", function(ds)
+            dock_seen[#dock_seen + 1] = ds:d(source)
+          end)
+          s:log("sandbox-log")
+        end))
+        source:set(5)
+        gate:set(true)
+        gate:set(false)
+        tree:dispose()
+      end)
+      return {
+        ok = ok,
+        err = tostring(err),
+        memo_now = memo_ref and memo_ref:now() or nil,
+        reaction_seen = reaction_seen,
+        phase_events = phase_events,
+        dock_seen = dock_seen,
+        logged = #logged,
+      }
+    end)
+
+    assert.is_true(probe.ok, probe.err)
+    assert.are.same(15, probe.memo_now)
+    assert.are.same({ 6, 15 }, probe.reaction_seen)
+    assert.are.same({ "mount", "unmount" }, probe.phase_events)
+    assert.are.same({ 2, 5 }, probe.dock_seen)
+    assert.is_true(probe.logged > 0)
   end)
 
 end)

@@ -59,12 +59,30 @@ local function required_names(source)
   local names = {}
   for line in source:gmatch("[^\n]+") do
     if not line:match("^%s*%-%-") then
-      for name in line:gmatch("require%s*%(?%s*[\"']([%w%._%-]+)[\"']") do
+      for name in line:gmatch("%f[%w_]require%s*%(?%s*[\"']([%w%._%-]+)[\"']") do
+        names[#names + 1] = name
+      end
+      for name in line:gmatch("%f[%w_]lazy_require%s*%(?%s*[\"']([%w%._%-]+)[\"']") do
         names[#names + 1] = name
       end
     end
   end
   return names
+end
+
+local function unexpected_require_aliases(pkg)
+  local offenders = {}
+  for _, path in ipairs(list_lua_files(pkg.root)) do
+    for number, line in pairs(code_lines(read_file(path))) do
+      if line:find("=%s*require%f[^%w_]") and not line:find("=%s*require%s*[(\"'%[]") then
+        if not line:match("^%s+local%s+lazy_require%s*=%s*require%s*$") then
+          offenders[#offenders + 1] = path .. ":" .. number
+        end
+      end
+    end
+  end
+  table.sort(offenders)
+  return offenders
 end
 
 local function within(name, prefix)
@@ -153,6 +171,11 @@ describe("package boundary", function()
   it("both packages expose api.lua and fold through no init.lua", function()
     assert.is_true(exposes_facade(CORE))
     assert.is_true(exposes_facade(HOST))
+  end)
+
+  it("only aliases require as a function-local lazy_require so static scans cover every target", function()
+    assert.are.same({}, unexpected_require_aliases(CORE))
+    assert.are.same({}, unexpected_require_aliases(HOST))
   end)
 
 end)

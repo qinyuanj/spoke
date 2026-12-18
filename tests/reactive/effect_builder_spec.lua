@@ -316,6 +316,56 @@ describe("EffectBuilder", function()
     assert.are.same(log, { "init", "tick", "cleanup" })
   end)
 
+  it("reaction_skips_initial_run_and_reruns_on_dependency_change", function()
+    local state = State.new(1)
+    local seen = {}
+
+    local tree = SpokeTree.spawn(TestEffect.new("e", function(s)
+      s:reaction("watcher", function(rs)
+        local value = rs:d(state)
+        seen[#seen + 1] = "run:" .. value
+        rs:on_cleanup(function()
+          seen[#seen + 1] = "cleanup:" .. value
+        end)
+      end, state)
+    end))
+
+    assert.are.same({}, seen)
+
+    state:set(2)
+    assert.are.same({ "run:2" }, seen)
+
+    state:set(3)
+    assert.are.same({ "run:2", "cleanup:2", "run:3" }, seen)
+
+    tree:dispose()
+    assert.are.same({ "run:2", "cleanup:2", "run:3", "cleanup:3" }, seen)
+  end)
+
+  it("phase_mounts_and_unmounts_block_with_condition", function()
+    local active = State.new(false)
+    local events = {}
+
+    local tree = SpokeTree.spawn(TestEffect.new("e", function(s)
+      s:phase("panel", active, function(ps)
+        events[#events + 1] = "mount"
+        ps:on_cleanup(function()
+          events[#events + 1] = "unmount"
+        end)
+      end)
+    end))
+
+    assert.are.same({}, events)
+
+    active:set(true)
+    assert.are.same({ "mount" }, events)
+
+    active:set(false)
+    assert.are.same({ "mount", "unmount" }, events)
+
+    tree:dispose()
+  end)
+
 end)
 
 describe("MemoBuilder", function()
