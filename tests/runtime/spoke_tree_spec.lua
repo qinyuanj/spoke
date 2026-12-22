@@ -461,5 +461,375 @@ describe("SpokeTree", function()
     second:dispose()
   end)
 
+  local function tracked_resource(tag, events)
+    return {
+      dispose = function()
+        events[#events + 1] = tag
+      end,
+    }
+  end
 
+  local function rollback_constructors()
+    return {
+      { label = "spawn unnamed", call = function(root, services, options)
+        return SpokeTree.spawn(root, services, options)
+      end },
+      { label = "spawn named", call = function(root, services, options)
+        return SpokeTree.spawn("Named", root, services, options)
+      end },
+      { label = "spawn_eager unnamed", call = function(root, services, options)
+        return SpokeTree.spawn_eager(root, services, options)
+      end },
+      { label = "spawn_eager named", call = function(root, services, options)
+        return SpokeTree.spawn_eager("Eager", root, services, options)
+      end },
+      { label = "spawn_manual unnamed", call = function(root, services, options)
+        return SpokeTree.spawn_manual(root, services, options)
+      end },
+      { label = "spawn_manual named", call = function(root, services, options)
+        return SpokeTree.spawn_manual("Manual", root, services, options)
+      end },
+      { label = "new unnamed", call = function(root, services, options)
+        return SpokeTree.new(root, "Auto", 0, services, options)
+      end },
+      { label = "new named", call = function(root, services, options)
+        return SpokeTree.new("Custom", root, "Manual", 4, services, options)
+      end },
+    }
+  end
+
+  it("rollback_on_error rolls back failed root Init for every constructor form", function()
+    for _, variant in ipairs(rollback_constructors()) do
+      local events = {}
+      local log_count = 0
+      local depth_before = SpokeRuntime._frame_count
+      local Root = Epoch.extend("FailingRoot", {
+        init = function(_, s)
+          s:use(tracked_resource("res1", events))
+          s:on_cleanup(function()
+            events[#events + 1] = "cleanup"
+          end)
+          s:use(tracked_resource("res2", events))
+          error("root-boot-boom")
+        end,
+      })
+      local services = {
+        logger = {
+          error = function()
+            log_count = log_count + 1
+          end,
+        },
+      }
+
+      local results = table.pack(variant.call(Root.new(), services, { rollback_on_error = true }))
+      local tree, err = results[1], results[2]
+      assert.are.same(results.n, 2, variant.label)
+      assert.is_true(SpokeException.is(err), variant.label)
+      assert.are.same(err, tree.fault, variant.label)
+      assert.is_truthy(tostring(err.cause):find("root-boot-boom", 1, true), variant.label)
+      assert.is_true(tree.is_detached, variant.label)
+      assert.is_true(tree.main.is_detached, variant.label)
+      assert.is_true(log_count >= 1, variant.label)
+      assert.are.same(SpokeRuntime._frame_count, depth_before, variant.label)
+
+      assert.are.same(events, { "res2", "cleanup", "res1" }, variant.label)
+      tree:dispose()
+      tree:dispose()
+      assert.are.same(events, { "res2", "cleanup", "res1" }, variant.label)
+    end
+  end)
+
+  it("keeps default failure behavior unchanged for omitted, false, and non-true options", function()
+    local option_cases = {
+      { label = "omitted", options = nil, has_options_arg = false },
+      { label = "nil", options = nil, has_options_arg = true },
+      { label = "false", options = { rollback_on_error = false }, has_options_arg = true },
+      { label = "non-boolean", options = { rollback_on_error = "yes" }, has_options_arg = true },
+    }
+    for _, variant in ipairs(rollback_constructors()) do
+      for _, option_case in ipairs(option_cases) do
+        local events = {}
+        local log_count = 0
+        local Root = Epoch.extend("DefaultFail", {
+          init = function(_, s)
+            s:use(tracked_resource("res1", events))
+            s:use(tracked_resource("res2", events))
+            error("default-boom")
+          end,
+        })
+        local services = {
+          logger = {
+            error = function()
+              log_count = log_count + 1
+            end,
+          },
+        }
+        local results
+        if option_case.has_options_arg then
+          results = table.pack(variant.call(Root.new(), services, option_case.options))
+        else
+          results = table.pack(variant.call(Root.new(), services))
+        end
+        local tree, err = results[1], results[2]
+        assert.are.same(results.n, 1, variant.label .. " " .. option_case.label)
+        assert.is_nil(err)
+        assert.is_true(SpokeException.is(tree.fault))
+        assert.is_false(tree.is_detached)
+        assert.is_false(tree.main.is_detached)
+        assert.are.same(events, {})
+        assert.is_true(log_count >= 1)
+
+        tree:dispose()
+        assert.are.same(events, { "res2", "res1" })
+        tree:dispose()
+        assert.are.same(events, { "res2", "res1" })
+      end
+    end
+  end)
+
+  it("does not reinterpret a services table with rollback_on_error as options", function()
+    local disposed = 0
+    local Root = Epoch.extend("ServicesRoot", {
+      init = function(_, s)
+        assert.are.same(s:import("rollback_on_error"), true)
+        s:use({ dispose = function() disposed = disposed + 1 end })
+        error("services-not-options")
+      end,
+    })
+    local services = {
+      rollback_on_error = true,
+      logger = { error = function() end },
+    }
+
+    local tree, extra = SpokeTree.spawn(Root.new(), services)
+
+    assert.is_nil(extra)
+    assert.is_false(tree.is_detached)
+    assert.are.same(disposed, 0)
+    tree:dispose()
+    assert.are.same(disposed, 1)
+  end)
+
+  it("separates services injection from options in both positions", function()
+    for _, variant in ipairs(rollback_constructors()) do
+      local seen_service
+      local disposed = 0
+      local Root = Epoch.extend("ImportRoot", {
+        init = function(_, s)
+          seen_service = s:import("shared_value")
+          s:use({ dispose = function() disposed = disposed + 1 end })
+          if seen_service == "explode" then
+            error("after-import")
+          end
+          return function() end
+        end,
+      })
+      local ok_results = table.pack(variant.call(
+        Root.new(),
+        { shared_value = "healthy", logger = { error = function() end } },
+        { rollback_on_error = true }))
+      assert.are.same(ok_results.n, 1, variant.label)
+      assert.are.same(seen_service, "healthy")
+      assert.is_nil(ok_results[1].fault)
+      assert.is_false(ok_results[1].is_detached)
+      ok_results[1]:dispose()
+      assert.are.same(disposed, 1)
+
+      seen_service = nil
+      local fail_results = table.pack(variant.call(
+        Root.new(),
+        { shared_value = "explode", logger = { error = function() end } },
+        { rollback_on_error = true }))
+      local tree, err = fail_results[1], fail_results[2]
+      assert.are.same(fail_results.n, 2, variant.label)
+      assert.are.same(seen_service, "explode")
+      assert.are.same(err, tree.fault)
+      assert.is_true(tree.is_detached)
+      assert.are.same(disposed, 2)
+    end
+  end)
+
+  it("leaves bootstrap options returning a single working tree on success", function()
+    local auto_ticks = 0
+    local AutoRoot = Epoch.extend("HealthyAuto", {
+      init = function(_, s)
+        s:use(tracked_resource("auto", {}))
+        return function()
+          auto_ticks = auto_ticks + 1
+        end
+      end,
+    })
+    local auto_tree, auto_err = SpokeTree.spawn(AutoRoot.new(), nil, { rollback_on_error = true })
+    assert.is_nil(auto_err)
+    assert.are.same(auto_ticks, 1)
+    assert.is_nil(auto_tree.fault)
+    assert.is_false(auto_tree.is_detached)
+
+    local manual_ticks = 0
+    local ManualRoot = Epoch.extend("HealthyManual", {
+      init = function()
+        return function()
+          manual_ticks = manual_ticks + 1
+        end
+      end,
+    })
+    local manual_tree, manual_err = SpokeTree.spawn_manual(ManualRoot.new(), nil, { rollback_on_error = true })
+    assert.is_nil(manual_err)
+    manual_tree:flush()
+    assert.are.same(manual_ticks, 1)
+
+    auto_tree:dispose()
+    manual_tree:dispose()
+  end)
+
+  it("rolls back ancestor and nested child resources on escaping child Init failure", function()
+    local events = {}
+    local child_epoch
+    local Child = Epoch.extend("FailingChild", {
+      init = function(_, s)
+        s:use(tracked_resource("child-res", events))
+        error("child-boot-boom")
+      end,
+    })
+    local Root = Epoch.extend("ParentRoot", {
+      init = function(_, s)
+        s:use(tracked_resource("parent-res", events))
+        child_epoch = Child.new()
+        s:call(child_epoch)
+        s:use(tracked_resource("never-registered", events))
+      end,
+    })
+
+    local tree, err = SpokeTree.spawn(Root.new(), {
+      logger = { error = function() end },
+    }, { rollback_on_error = true })
+
+    assert.are.same(err, tree.fault)
+    assert.is_true(SpokeException.is(err))
+    assert.is_true(tree.is_detached)
+    assert.is_true(tree.main.is_detached)
+    assert.is_true(child_epoch.is_detached)
+    assert.are.same(events, { "child-res", "parent-res" })
+    assert.are.same(SpokeRuntime._frame_count, 0)
+    tree:dispose()
+    assert.are.same(events, { "child-res", "parent-res" })
+  end)
+
+  it("does not roll back when user pcall catches a child Init error inside Init", function()
+    local events = {}
+    local caught
+    local Child = Epoch.extend("CaughtChild", {
+      init = function(_, s)
+        s:use(tracked_resource("child-res", events))
+        error("caught-child-boom")
+      end,
+    })
+    local Root = Epoch.extend("CatchingRoot", {
+      init = function(_, s)
+        local ok, child_err = pcall(function()
+          s:call(Child.new())
+        end)
+        caught = child_err
+        assert.is_false(ok)
+        s:use(tracked_resource("root-res", events))
+      end,
+    })
+
+    local results = table.pack(SpokeTree.spawn(Root.new(), {
+      logger = { error = function() end },
+    }, { rollback_on_error = true }))
+
+    assert.are.same(results.n, 1)
+    local tree = results[1]
+    assert.is_nil(tree.fault)
+    assert.is_true(SpokeException.is(caught))
+    assert.is_false(tree.is_detached)
+    assert.is_false(tree.main.is_detached)
+    assert.are.same(events, {})
+    tree:dispose()
+  end)
+
+  it("restores outer virtual frames and supports healthy Auto and Manual trees afterward", function()
+    local outer_frames_seen
+    local Outer = Epoch.extend("OuterRoot", {
+      init = function(_, _)
+        local depth_before = SpokeRuntime._frame_count
+        local Inner = Epoch.extend("InnerFail", {
+          init = function(_, inner_s)
+            inner_s:use(tracked_resource("inner", {}))
+            error("nested-tree-boom")
+          end,
+        })
+        local results = table.pack(SpokeTree.spawn(Inner.new(), {
+          logger = { error = function() end },
+        }, { rollback_on_error = true }))
+        outer_frames_seen = {
+          before = depth_before,
+          after = SpokeRuntime._frame_count,
+          count = results.n,
+          detached = results[1] and results[1].is_detached,
+        }
+      end,
+    })
+    local outer_tree = SpokeTree.spawn_manual(Outer.new())
+    outer_tree:flush()
+    assert.are.same(outer_frames_seen.count, 2)
+    assert.is_true(outer_frames_seen.detached)
+    assert.is_true(outer_frames_seen.before > 0)
+    assert.are.same(outer_frames_seen.after, outer_frames_seen.before)
+
+    local auto_ticks = 0
+    local HealthyAuto = Epoch.extend("AfterAuto", {
+      init = function()
+        return function() auto_ticks = auto_ticks + 1 end
+      end,
+    })
+    local healthy_auto = SpokeTree.spawn(HealthyAuto.new())
+    assert.are.same(auto_ticks, 1)
+
+    local manual_ticks = 0
+    local HealthyManual = Epoch.extend("AfterManual", {
+      init = function()
+        return function() manual_ticks = manual_ticks + 1 end
+      end,
+    })
+    local healthy_manual = SpokeTree.spawn_manual(HealthyManual.new())
+    healthy_manual:flush()
+    assert.are.same(manual_ticks, 1)
+    assert.are.same(SpokeRuntime._frame_count, 0)
+
+    healthy_auto:dispose()
+    healthy_manual:dispose()
+    outer_tree:dispose()
+  end)
+
+  it("rejects non-table options at the public entry before bootstrap", function()
+    local init_calls = 0
+    local Root = Epoch.extend("NeverInit", {
+      init = function()
+        init_calls = init_calls + 1
+      end,
+    })
+    local bad_values = { "rollback", 123, true, function() end }
+
+    for _, bad in ipairs(bad_values) do
+      local calls = {
+        function() SpokeTree.new(Root.new(), "Auto", 0, nil, bad) end,
+        function() SpokeTree.new("N", Root.new(), "Manual", 2, nil, bad) end,
+        function() SpokeTree.spawn(Root.new(), nil, bad) end,
+        function() SpokeTree.spawn("N", Root.new(), nil, bad) end,
+        function() SpokeTree.spawn_eager(Root.new(), nil, bad) end,
+        function() SpokeTree.spawn_eager("N", Root.new(), nil, bad) end,
+        function() SpokeTree.spawn_manual(Root.new(), nil, bad) end,
+        function() SpokeTree.spawn_manual("N", Root.new(), nil, bad) end,
+      }
+      for _, call in ipairs(calls) do
+        local ok, err = pcall(call)
+        assert.is_false(ok)
+        assert.is_truthy(tostring(err):find("options", 1, true), tostring(err))
+      end
+    end
+    assert.are.same(init_calls, 0)
+    assert.are.same(SpokeRuntime._frame_count, 0)
+  end)
 end)
