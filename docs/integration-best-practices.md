@@ -41,6 +41,50 @@ end)
 - **结构事件 vs 值变化**：join/leave 这类结构变化不改变任何 State 的值，动态依赖不会
   触发重跑——结构变化走静态 `Trigger`（`s:effect(block, { roster_changed })`），值变化
   走 `s:d(signal)`。
+
+  > **警告：`Reaction` 默认跳过首轮 Tick，纯动态 `s:d` 监听会静默失效。** `Reaction` 挂载时只订阅
+  > 静态 trigger，首轮 block 不执行；Manual 树的 `tree:flush()` 也不会强制未 armed 的 `Reaction`
+  > 执行。动态订阅只在 block 运行时通过 `s:d` 注册，因此未传静态 trigger、只读动态 `s:d` 的
+  > `Reaction` 首轮不执行，也就永远不会注册动态订阅：Auto 树 `spawn` 后 block 执行次数为 0，
+  > Manual 树调用任意次 `tree:flush()` 都不执行，之后修改该 State 也不会唤醒它。
+
+  纯动态 `s:d` 副作用监听请使用 `Effect`（见 `spec` §5.5）：Auto 树 `spawn` 即同步首跑，Manual 树
+  首次 `tree:flush()` 首跑，后续 `s:d` 信号变更自动触发重跑：
+
+  ```lua
+  local spoke = require("common.packages.spoke.api")
+
+  local my_state = spoke.State.new(0)
+  local tree = spoke.SpokeTree.spawn(spoke.Effect.new(function(s)
+    s:effect(function(es)
+      local value = es:d(my_state)
+      -- 首跑与每次 value 变化时执行副作用
+    end)
+  end))
+  -- Manual 树改用 SpokeTree.spawn_manual 时，首次 tree:flush() 完成首跑。
+  ```
+
+  如果必须用 `Reaction` 建立动态依赖，传入静态 boot `Trigger` 并在挂载后调用 `boot_trigger:invoke()`
+  触发首跑（`s:reaction(block, boot_trigger)` 或 `s:reaction(name, block, boot_trigger)`）。触发一次后，
+  后续动态依赖的读取与切换由 `s:d` 正常追踪：
+
+  ```lua
+  local spoke = require("common.packages.spoke.api")
+
+  local my_state = spoke.State.new(0)
+  local boot_trigger = spoke.Trigger.new()
+  local tree = spoke.SpokeTree.spawn(spoke.Effect.new(function(s)
+    s:reaction(function(rs)
+      local value = rs:d(my_state)
+      -- boot 触发首跑与后续 value 变化时执行
+    end, boot_trigger)
+  end))
+
+  boot_trigger:invoke() -- Auto 树在 invoke 内同步完成首跑并注册 s:d。
+  -- Manual 树改用 SpokeTree.spawn_manual：先 tree:flush() 挂载根 Effect，再调用
+  -- boot_trigger:invoke()，然后在下一次 tree:flush() 完成首跑。
+  ```
+
 - **一次事件写多个状态**：用门面 `require("common.packages.spoke.api")` 导出的 `spoke.batch(fn)`
   合并成一次 flush，避免同时依赖多个状态的 effect
   被重跑多次。这是 monopoly `visual_hold` 攒批需求的对应物。

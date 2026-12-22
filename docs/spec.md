@@ -630,6 +630,24 @@ Reaction is an Effect with initial auto-arm disabled. Its static subscriptions a
 mount, but its block does not run until a trigger schedules its first Tick. After that it follows
 normal Effect cleanup and rerun semantics.
 
+> **Warning: a Reaction with only dynamic `s:d` reads and no static trigger never runs.**
+> Reaction skips its initial Tick by default. `tree:flush()` on a Manual tree does not force an
+> unarmed Reaction to run. Dynamic subscriptions are registered only when the block runs, so a
+> Reaction with no static trigger that only reads `s:d(signal)` never executes its block and never
+> registers those subscriptions. On an Auto tree its block runs 0 times after `SpokeTree.spawn`;
+> on a Manual tree any number of `tree:flush()` calls also leave it unrun, and later changes to
+> `signal` do not wake it.
+
+For a pure dynamic `s:d` side-effect listener, use an `Effect` (§5.5) instead. An Effect runs its
+block on mount (synchronously during `SpokeTree.spawn` on an Auto tree, or on the first `tree:flush()`
+on a Manual tree) and re-runs when a tracked `s:d` signal changes. To keep `Reaction` semantics and
+establish dynamic dependencies, pass a static boot `Trigger` (for example `s:reaction(block,
+boot_trigger)` or `s:reaction(name, block, boot_trigger)` per §5.4) and call `boot_trigger:invoke()`
+after the Reaction is mounted. On an Auto tree, `invoke` runs the first block synchronously. On a
+Manual tree, flush once after `SpokeTree.spawn_manual` to mount the parent and Reaction, then call
+`boot_trigger:invoke()`, and run the block on the next `tree:flush()`. After that first run, `s:d`
+tracks dynamic dependency changes normally.
+
 ### 5.7 Memo
 
 ```lua
