@@ -155,7 +155,9 @@ end
 local function run_tick(builder)
   local epoch = builder._owner
   if #epoch._attachments > epoch._tick_index then
+    builder._active = false
     epoch:_detach_from(epoch._tick_index)
+    builder._active = true
   end
   local tick_block = epoch._tick_block
   if tick_block then

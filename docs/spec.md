@@ -121,7 +121,10 @@ end
 ```
 
 `s` is valid only while the callback is executing. A captured builder used after its mutation
-window has ended must raise an error instead of mutating the tree.
+window has ended raises while the builder is sealed. A later, non-nested Tick of the same owner
+can reuse the same builder table, so an older alias is indistinguishable from the callback's
+current `s` during that Tick. Do not retain the builder. Capture `s:ports()` instead if you need
+to request a later Tick. Init and overlapping Tick windows use separate builders.
 
 An epoch records the attachment index at the end of Init. Before every Tick, the runtime
 detaches every attachment created at or after that index, in reverse order, and then invokes the
@@ -348,6 +351,8 @@ are detached, and registered `s:use` and `on_cleanup` attachments run once in LI
 Calling `tree:dispose()` again does nothing. A bootstrap that succeeds with
 `rollback_on_error = true` returns only `tree` and behaves like the default path. An error
 caught by a `pcall` inside user Init code and not rethrown does not roll back the tree.
+Tick faults, including the first synchronous Tick of an Auto tree, do not trigger bootstrap
+rollback. Check `tree.fault` before using a newly mounted tree even when `err` is nil.
 
 ### 3.7 SpokeRuntime
 
@@ -413,29 +418,17 @@ Dropped slots may remain as tombstones. Once the slot count exceeds 255 and at l
 slots are reclaimable, the Dock compacts and reindexes live children. Reindexing refreshes the
 packed coordinates of the whole moved subtree, including nested Docks.
 
-Direct-child slot indices pack into 8 bits per coordinate layer (`PackedTreeCoords.MAX_INDEX == 255`,
-the maximum valid zero-based index, so 256 valid slots per parent rather than 255 children). The first
-256 direct-child slots (`0..255`) of any parent, including a `Dock`, pack valid coordinates; the
-257th slot (`index == 256`) onward receives the shared `INVALID` coordinate (`depth == 255`).
-Whenever either compared cursor is `INVALID`, comparison falls back to walking the parent chain with
-full integer `coord_index`/`tick_index`/`depth` values, which still preserves order without
-faulting. While a Ticker's pending heap contains any `INVALID` cursor, the whole pending heap uses
-the slower comparison path until the heap drains empty. Compaction (triggered once slot count exceeds
-255 with at least half of slots reclaimable, or on coordinate refresh) reindexes live children and
-restores valid packed coordinates once their slot indices fit in `0..255`.
+Each packed coordinate layer has 256 slots, indexed `0..255` (`PackedTreeCoords.MAX_INDEX == 255`).
+The 257th direct child slot and beyond use `INVALID` coordinates. Comparisons involving an
+`INVALID` cursor walk the parent chain and preserve ordering. An `INVALID` cursor also disables
+the Ticker's sorted-queue shortcut until its queue drains. Compaction can restore packed
+coordinates when the new indices and the path fit the width and depth limits (§4.1).
 
-A `Dock` emits a one-shot overflow warning when `DockSlots.append` (on the `Dock:call` `_install`
-path) returns a zero-based slot `index > 255` and the instance has not yet warned for the current
-overflow cycle. The warning calls `logger.log` with a `[WARN]` message containing the Dock `name`
-and the current slot and live-child counts. `Dock.init` captures the logger via
-`s:try_import("logger")`, so the nearest lexical `s:export("logger", custom)` wins over outer
-services. The call is wrapped in `pcall` and never uses `logger.error` or `logger.warn`; a
-throwing logger cannot fault the Dock or tree. If no logger is imported or it has no `log` method,
-the warning falls back to `SpokeError.default_logger.log`, also under `pcall`. The warning flag
-rearms when the local slot total drops back to `<= 256` slots after `DockSlots.compact` or
-all-drop truncation, so a later overflow warns again. `PackedTreeCoords` bit budgets and ordinary
-non-Dock `s:export`/`s:call` slot behavior are unchanged; `Dock` exports no capacity constant or
-overflow counter on the public facade.
+A `Dock` logs one `[WARN]` message when an append first exceeds 256 slots, including tombstones.
+The message names the Dock and reports the slot and live-child counts. The Dock captures the
+nearest lexical `logger` at Init and uses `logger.log`. If there is no `log` method, it uses the
+default logger. Logging errors do not fault the tree. After compaction or dropping all keys
+reduces the slot count to 256 or less, the next overflow can log again.
 
 ## 4. Runtime Support Modules
 

@@ -258,10 +258,11 @@ describe("SE sandbox lane", function()
             error("sandbox-init-boom")
           end,
         })
-        local packed = table.pack(spoke.SpokeTree.spawn(Root.new(), nil, { rollback_on_error = true }))
-        count = packed.n
-        tree = packed[1]
-        err = packed[2]
+        local function capture(...)
+          count = select("#", ...)
+          tree, err = ...
+        end
+        capture(spoke.SpokeTree.spawn(Root.new(), nil, { rollback_on_error = true }))
       end)
       return {
         ok = ok,

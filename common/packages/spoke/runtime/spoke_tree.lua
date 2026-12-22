@@ -89,6 +89,7 @@ local function create(name, root, mode, layer, services, options)
     or root_internal._attached then
     error("SpokeTree.spawn expects an unattached Epoch root", 2)
   end
+  local rollback = options ~= nil and options.rollback_on_error == true
   ---@type Spoke.SpokeTreeInternal
   local tree = (Epoch --[[@as Spoke.EpochClassInternal]])._new_instance(
     SpokeTree,
@@ -98,11 +99,12 @@ local function create(name, root, mode, layer, services, options)
     layer,
     services)
   local ok, error_value = run_bootstrap(tree, mode, services)
-  local rollback = options ~= nil and options.rollback_on_error == true
   if not ok then
-    tree:_log_error("[SpokeTree] uncaught error in bootstrap", error_value)
     if rollback then
+      pcall(tree._log_error, tree, "[SpokeTree] uncaught error in bootstrap", error_value)
       tree:dispose()
+    else
+      tree:_log_error("[SpokeTree] uncaught error in bootstrap", error_value)
     end
   end
   if mode == "Auto" then

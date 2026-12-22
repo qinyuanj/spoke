@@ -1,6 +1,6 @@
 -- Steady-state allocation benchmark for Tick-path builder reuse (#53).
 -- Run from the repository root with Windows Lua 5.4:
---   lua tools/bench-builder-reuse.lua --check
+--   lua .\tools\bench-builder-reuse.lua --check
 -- Options:
 --   --root=DIR    Load common.packages.* from DIR (default: current directory).
 --   --samples=N   Number of measured samples per scenario (default: 7).
@@ -8,26 +8,29 @@
 --   --iters=N     Measured iterations per sample (default: 20000).
 --   --check       Exit with an error if targets are exceeded or work counts differ.
 
-local opts = { root = nil, samples = 7, warmup = 5000, iters = 20000, check = false }
+---@type {root: string?, samples: integer, warmup: integer, iters: integer, check: boolean}
+local opts = { samples = 7, warmup = 5000, iters = 20000, check = false }
 for i = 1, #arg do
-  local a = arg[i]
-  local k, v = a:match("^%-%-([%w_]+)=(.+)$")
-  if k == "root" then
-    opts.root = v
-  elseif k == "samples" then
-    opts.samples = tonumber(v)
-  elseif k == "warmup" then
-    opts.warmup = tonumber(v)
-  elseif k == "iters" then
-    opts.iters = tonumber(v)
-  elseif a == "--check" then
+  local option = arg[i]
+  local name, value = option:match("^%-%-([%w_]+)=(.+)$")
+  if name == "root" then
+    opts.root = value
+  elseif name == "samples" or name == "warmup" or name == "iters" then
+    local count = math.tointeger(value)
+    assert(count and count > 0, option .. " requires a positive integer")
+    if name == "samples" then
+      opts.samples = count
+    elseif name == "warmup" then
+      opts.warmup = count
+    else
+      opts.iters = count
+    end
+  elseif option == "--check" then
     opts.check = true
   else
-    error("unknown benchmark argument: " .. tostring(a), 0)
+    error("unknown benchmark argument: " .. option, 0)
   end
 end
-
-assert(opts.samples >= 1 and opts.warmup >= 1 and opts.iters >= 1, "positive counts required")
 
 if opts.root then
   local root = opts.root:gsub("/$", "")
@@ -35,6 +38,7 @@ if opts.root then
 end
 
 local Epoch = require("common.packages.spoke.runtime.epoch")
+local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 local Reaction = require("common.packages.spoke.reactive.reaction")
 local Trigger = require("common.packages.spoke.reactive.trigger")
@@ -47,19 +51,19 @@ local TARGETS = {
   ten_static_reactions = 0.05,
 }
 
+local function entry_count()
+  return SpokeRuntime._entry_count
+end
+
 local function new_zero_dirty_fixture()
   local tree = SpokeTree.spawn_manual(Epoch.new("zero-dirty-root"))
   tree:flush()
-  local raw_tick = tree._tick
-  local ticks = 0
-  tree._tick = function(self)
-    ticks = ticks + 1
-    return raw_tick(self)
-  end
+  local initial_entries = entry_count()
   local function step()
     tree:flush()
   end
   local function verify(expected)
+    local ticks = entry_count() - initial_entries
     assert(ticks == expected, string.format("expected %d tree ticks, got %d", expected, ticks))
     assert(not tree:has_pending(), "zero-dirty tree must have no pending epochs")
     assert(tree.fault == nil, "zero-dirty tree must not fault")

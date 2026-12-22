@@ -279,4 +279,28 @@ describe("Reaction", function()
     tree_b:dispose()
   end)
 
+  it("keeps the outer wrapper sealed during a nested Tick and restores it afterward", function()
+    local reaction, outer, inner
+    local resumed = false
+    reaction = Reaction.new(function(s)
+      if outer == nil then
+        outer = s
+        reaction:_tick()
+        s:on_cleanup(function() resumed = true end)
+      else
+        inner = s
+        local ok = pcall(outer.on_cleanup, outer, function() end)
+        assert.is_false(ok)
+      end
+    end)
+    local tree = SpokeTree.spawn_manual(reaction)
+    reaction:_tick()
+    assert.is_false(rawequal(outer, inner))
+    local state, trigger = State.new(0), Trigger.new()
+    assert_wrapper_sealed(inner, state, trigger)
+    assert_wrapper_sealed(outer, state, trigger)
+    tree:dispose()
+    assert.is_true(resumed)
+  end)
+
 end)

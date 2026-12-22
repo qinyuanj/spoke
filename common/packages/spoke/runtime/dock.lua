@@ -30,20 +30,19 @@ end
 
 ---@param dock Spoke.DockInternal
 ---@param slot_count integer
-local function emit_overflow_warning(dock, slot_count)
+---@param live_count integer
+local function emit_overflow_warning(dock, slot_count, live_count)
   local message = string.format(
     "[WARN] Dock '%s' exceeded 256 direct child slots (slots: %d, live children: %d); slots from the 257th onward fall back to parent-chain ordering",
-    tostring(dock.name), slot_count, dock._live_count)
+    dock.name, slot_count, live_count)
   local logger = dock._logger
   local log_fn = type(logger) == "table" and logger.log or nil
-  if type(log_fn) == "function" then
-    pcall(log_fn, logger, message)
-    return
+  if type(log_fn) ~= "function" then
+    logger = SpokeError.default_logger
+    log_fn = logger.log
   end
-  local default_logger = SpokeError.default_logger
-  local default_log = type(default_logger) == "table" and default_logger.log or nil
-  if type(default_log) == "function" then
-    pcall(default_log, default_logger, message)
+  if logger and type(log_fn) == "function" then
+    log_fn(logger, message)
   end
 end
 
@@ -114,12 +113,18 @@ function internal:_install(key, epoch)
     DockSlots.compact(self, false)
   end
   local index = DockSlots.append(self, key, epoch)
+  local child_ticker = self._is_ticker and (self --[[@as Spoke.TickerInternal]]) or self._ticker
   if index > PackedTreeCoords.MAX_INDEX and not self._overflow_warned then
     self._overflow_warned = true
-    emit_overflow_warning(self, #self._child_slots)
+    local live_count = self._live_count
+    local ok, fault = xpcall(epoch._attach, identity, epoch, self, index, child_ticker, nil, self._tree)
+    pcall(emit_overflow_warning, self, index + 1, live_count)
+    if not ok then
+      error(fault, 0)
+    end
+  else
+    epoch:_attach(self, index, child_ticker, nil, self._tree)
   end
-  local child_ticker = self._is_ticker and (self --[[@as Spoke.TickerInternal]]) or self._ticker
-  epoch:_attach(self, index, child_ticker, nil, self._tree)
   return epoch
 end
 

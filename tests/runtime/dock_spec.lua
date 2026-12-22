@@ -723,6 +723,24 @@ describe("Dock", function()
       tree:dispose()
     end)
 
+    it("attaches the overflowing child before the logger can drop it", function()
+      local dock = Dock.new("WideDock")
+      local cleanups = 0
+      local tree = SpokeTree.spawn_manual(dock, {
+        logger = { log = function() dock:drop("overflow") end },
+      })
+      for i = 1, 256 do
+        dock:call("k" .. i, LambdaEpoch.new(function() end))
+      end
+      local child = dock:call("overflow", LambdaEpoch.new(function(s)
+        s:on_cleanup(function() cleanups = cleanups + 1 end)
+      end))
+      assert.is_true(child.is_detached)
+      assert.are.equal(1, cleanups)
+      tree:dispose()
+      assert.are.equal(1, cleanups)
+    end)
+
     it("falls_back_to_default_logger_when_missing_logger_or_log_method", function()
       local no_logger_tree_dock
       local tree_no_logger = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)

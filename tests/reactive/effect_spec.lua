@@ -588,11 +588,14 @@ describe("Effect", function()
     local builders_a = {}
     local builders_b = {}
     local runs_b = 0
+    local cleanup_can_mutate
 
     local tree_a = SpokeTree.spawn(Effect.new(function(s)
       builders_a[#builders_a + 1] = s
       local _ = s:d(state)
-      s:on_cleanup(function() end)
+      s:on_cleanup(function()
+        cleanup_can_mutate = pcall(s.use, s, function() end)
+      end)
     end, trigger))
     local tree_b = SpokeTree.spawn(Effect.new(function(s)
       builders_b[#builders_b + 1] = s
@@ -608,6 +611,7 @@ describe("Effect", function()
 
     assert.are.same(#builders_a, 3)
     assert.are.same(runs_b, 3)
+    assert.is_false(cleanup_can_mutate)
     assert.is_true(rawequal(builders_a[1], builders_a[2]))
     assert.is_true(rawequal(builders_a[2], builders_a[3]))
     assert.is_false(rawequal(builders_a[1], builders_b[1]))

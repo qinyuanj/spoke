@@ -803,6 +803,46 @@ describe("SpokeTree", function()
     outer_tree:dispose()
   end)
 
+  it("uses the rollback option selected before running Init", function()
+    local options = { rollback_on_error = true }
+    local root = LambdaEpoch.new(function(s)
+      s:on_cleanup(function() end)
+      options.rollback_on_error = false
+      error("init-failed")
+    end)
+    local tree, err = SpokeTree.spawn_manual(root, { logger = { error = function() end } }, options)
+    assert.is_true(tree.is_detached)
+    assert.are.equal(tree.fault, err)
+  end)
+
+  it("rolls back even when logging and a cleanup callback throw", function()
+    local cleaned = false
+    local root = LambdaEpoch.new(function(s)
+      s:on_cleanup(function() cleaned = true end)
+      s:on_cleanup(function() error("cleanup-failed") end)
+      error("init-failed")
+    end)
+    local old_log = SpokeError.log
+    SpokeError.log = function() error("log-failed") end
+    local ok, tree, err = pcall(SpokeTree.spawn_manual, root, nil, { rollback_on_error = true })
+    SpokeError.log = old_log
+    assert.is_true(ok, tostring(tree))
+    assert.is_true(tree.is_detached)
+    assert.are.equal(tree.fault, err)
+    assert.is_true(cleaned)
+  end)
+
+  it("keeps Auto Tick faults outside bootstrap rollback", function()
+    local root = LambdaEpoch.new(function()
+      return function() error("tick-failed") end
+    end)
+    local tree, err = SpokeTree.spawn(root, { logger = { error = function() end } }, { rollback_on_error = true })
+    assert.is_nil(err)
+    assert.is_not_nil(tree.fault)
+    assert.is_false(tree.is_detached)
+    tree:dispose()
+  end)
+
   it("rejects non-table options at the public entry before bootstrap", function()
     local init_calls = 0
     local Root = Epoch.extend("NeverInit", {
