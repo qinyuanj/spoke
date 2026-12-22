@@ -38,6 +38,8 @@ end)
   `dock:call(id, epoch)` / `dock:drop(id)`。builder 本身在窗口外是密封的，Dock 不是。
   Dock 键必须是非空字符串；SE 客户端 `Unit.Name` 可能返回空串 `""`，不要直接拿 `unit.Name`
   作 Dock 键，改用业务分配的稳定字符串 ID（如 `tostring(role_id)` 或自增句柄串）。
+  单父节点直接子槽位上限为 **256**（见下节「Dock 捕获：容量与固定分片」）；需要往一个 Dock
+  塞数百实体时，按固定分片组合多个子 Dock。
 - **结构事件 vs 值变化**：join/leave 这类结构变化不改变任何 State 的值，动态依赖不会
   触发重跑——结构变化走静态 `Trigger`（`s:effect(block, { roster_changed })`），值变化
   走 `s:d(signal)`。
@@ -88,6 +90,81 @@ end)
 - **一次事件写多个状态**：用门面 `require("common.packages.spoke.api")` 导出的 `spoke.batch(fn)`
   合并成一次 flush，避免同时依赖多个状态的 effect
   被重跑多次。这是 monopoly `visual_hold` 攒批需求的对应物。
+
+### Dock 捕获：容量与固定分片
+
+- **容量边界**：树坐标每层 8bit，`PackedTreeCoords.MAX_INDEX == 255` 指最大有效零基索引是
+  `255`（不是 255 个子节点）。每个父节点（含 `Dock`）的前 **256** 个直接子槽位（零基
+  `0..255`）打包有效坐标；**第 257 个槽位**（`index == 256`）起 `coords:extend` 返回共享的
+  `INVALID` 坐标（`depth == 255`）。只要任一比较对象的 cursor 是 `INVALID`，比较就回退到
+  parent 链慢路径（按完整整数 `coord_index`/`tick_index`/`depth` 比较），**排序仍正确、不会
+  fault**；但 Ticker 的 pending 堆里只要存在 `INVALID` cursor，整堆都会退化为慢比较路径，
+  直到堆排空清空后才恢复快速插入/排序。槽位数 > 255 且至少半数槽位成为可回收墓碑时（或父
+  Dock 坐标刷新时），`Dock` 会 compact 并重建活子节点的打包坐标；槽位回落到有效范围后坐标
+  恢复有效。溢出判定依据槽位索引而非 `_live_count`（避免墓碑槽位干扰）；普通 Epoch 的
+  `s:export`/`s:call` 行为不受影响。
+- **溢出一次性告警**：`Dock` 首次追加到零基槽位 `index > 255` 时，用 `logger.log` 输出一次
+  `[WARN]` 日志（含 Dock 名称与当前槽位数/活子节点数）。logger 在 `Dock` Init 时通过
+  `s:try_import("logger")` 捕获，因此中间层 `s:export("logger", custom)` 覆盖优先于外层服务
+  logger；未导入或没有 `log` 方法时回退到 `SpokeError.default_logger.log`。调用均用 `pcall`
+  包裹（不用 `logger.error`/`logger.warn`），logger 自身抛错不会 fault 树。本地槽位总数经
+  compact 或全部 drop 回落到 `<= 256` 后重新武装，下次再溢出会再告警一次。
+- **何时分片**：预计单父节点挂载数百实体时，在 userland 组合固定数量的子 `Dock` 分片，每个分片
+  保持 **`<= 255` 实体**（比 256 槽位上限再留 1 个安全边际），避免进入 `INVALID` 慢比较与整堆退化。
+  下面是可直接复制到消费方代码里的配方（遵循 ADR 0004 Auto-first；按 ADR 0007 核心库不附带、也不
+  恢复 `examples/` 目录，内建库也不新增分片类型）：
+
+```lua
+local spoke = require("common.packages.spoke.api")
+
+local SHARD_COUNT = 4      -- 固定分片数：父节点下只有 4 个子 Dock，远低于 256 槽位上限
+local MAX_PER_SHARD = 255  -- 业务侧约束：每个分片同时存活 <= 255 个实体，留 1 槽安全边际
+
+local shards = {}
+
+-- Auto-first（ADR 0004）：默认 Auto 树 + 组合根 Effect；挂载窗口内创建固定数量子 Dock。
+local root = spoke.Effect.new("RosterRoot", function(s)
+  for i = 1, SHARD_COUNT do
+    shards[i] = s:dock("shard-" .. i)
+  end
+end)
+local tree = spoke.SpokeTree.spawn("RosterTree", root) -- Auto 树 spawn 返回时初始挂载已同步完成
+
+-- 稳定数值业务 ID（如 role_id）对分片数取模：同一 ID 始终命中同一分片，
+-- 因此 drop 仅凭稳定 ID 就能定位回同一分片和同一个 Dock 键。
+local function route(entity_id)
+  assert(type(entity_id) == "number", "entity_id must be a stable number")
+  local dock = shards[(entity_id % SHARD_COUNT) + 1]
+  local key = tostring(entity_id) -- 非空字符串键，不用可能为空的 Unit.Name
+  return dock, key
+end
+
+local function add_entity(entity_id, make_epoch)
+  local dock, key = route(entity_id)
+  dock:call(key, make_epoch(key))
+end
+
+local function remove_entity(entity_id)
+  local dock, key = route(entity_id)
+  dock:drop(key)
+end
+
+-- 使用示例：
+add_entity(1001, function(key)
+  return spoke.LambdaEpoch.new("entity-" .. key, function(s)
+    -- 在这里挂载该实体的 Reactive 子结构；返回 tick 函数或 nil。
+    return nil
+  end)
+end)
+remove_entity(1001)
+-- 销毁整棵组合树时仍走普通生命周期（ADR 0004 多棵小树各自管理）：
+-- tree:dispose()
+```
+
+- **分片后的全局顺序**：全局执行顺序变为 **shard-major**——先按分片顺序（`shard-1`、`shard-2`…）
+  依次执行各分片，片内仍保持原有的 attach order（先 `call` 先执行，drop 墓碑重排不改变相对先后）；
+  跨分片的全局插入先后顺序不再保留。若业务要求严格全局插入序，请使用单个 `Dock`（接受 256 槽位
+  限制或偶发慢路径）而不是分片。
 
 ## 生命周期
 

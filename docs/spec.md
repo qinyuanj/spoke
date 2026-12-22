@@ -391,6 +391,30 @@ Dropped slots may remain as tombstones. Once the slot count exceeds 255 and at l
 slots are reclaimable, the Dock compacts and reindexes live children. Reindexing refreshes the
 packed coordinates of the whole moved subtree, including nested Docks.
 
+Direct-child slot indices pack into 8 bits per coordinate layer (`PackedTreeCoords.MAX_INDEX == 255`,
+the maximum valid zero-based index, so 256 valid slots per parent rather than 255 children). The first
+256 direct-child slots (`0..255`) of any parent, including a `Dock`, pack valid coordinates; the
+257th slot (`index == 256`) onward receives the shared `INVALID` coordinate (`depth == 255`).
+Whenever either compared cursor is `INVALID`, comparison falls back to walking the parent chain with
+full integer `coord_index`/`tick_index`/`depth` values, which still preserves order without
+faulting. While a Ticker's pending heap contains any `INVALID` cursor, the whole pending heap uses
+the slower comparison path until the heap drains empty. Compaction (triggered once slot count exceeds
+255 with at least half of slots reclaimable, or on coordinate refresh) reindexes live children and
+restores valid packed coordinates once their slot indices fit in `0..255`.
+
+A `Dock` emits a one-shot overflow warning when `DockSlots.append` (on the `Dock:call` `_install`
+path) returns a zero-based slot `index > 255` and the instance has not yet warned for the current
+overflow cycle. The warning calls `logger.log` with a `[WARN]` message containing the Dock `name`
+and the current slot and live-child counts. `Dock.init` captures the logger via
+`s:try_import("logger")`, so the nearest lexical `s:export("logger", custom)` wins over outer
+services. The call is wrapped in `pcall` and never uses `logger.error` or `logger.warn`; a
+throwing logger cannot fault the Dock or tree. If no logger is imported or it has no `log` method,
+the warning falls back to `SpokeError.default_logger.log`, also under `pcall`. The warning flag
+rearms when the local slot total drops back to `<= 256` slots after `DockSlots.compact` or
+all-drop truncation, so a later overflow warns again. `PackedTreeCoords` bit budgets and ordinary
+non-Dock `s:export`/`s:call` slot behavior are unchanged; `Dock` exports no capacity constant or
+overflow counter on the public facade.
+
 ## 4. Runtime Support Modules
 
 These modules are not required from the facade, but their behavior is part of the implementation

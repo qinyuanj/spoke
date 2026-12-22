@@ -1,6 +1,8 @@
 local Epoch = require("common.packages.spoke.runtime.epoch")
+local PackedTreeCoords = require("common.packages.spoke.runtime.packed_tree_coords")
 local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 local DockSlots = require("common.packages.spoke.runtime.dock_slots")
+local SpokeError = require("common.packages.spoke.runtime.spoke_error")
 
 ---@generic T
 ---@param value T
@@ -26,18 +28,42 @@ local function assert_unattached_epoch(epoch)
   end
 end
 
+---@param dock Spoke.DockInternal
+---@param slot_count integer
+local function emit_overflow_warning(dock, slot_count)
+  local message = string.format(
+    "[WARN] Dock '%s' exceeded 256 direct child slots (slots: %d, live children: %d); slots from the 257th onward fall back to parent-chain ordering",
+    tostring(dock.name), slot_count, dock._live_count)
+  local logger = dock._logger
+  local log_fn = type(logger) == "table" and logger.log or nil
+  if type(log_fn) == "function" then
+    pcall(log_fn, logger, message)
+    return
+  end
+  local default_logger = SpokeError.default_logger
+  local default_log = type(default_logger) == "table" and default_logger.log or nil
+  if type(default_log) == "function" then
+    pcall(default_log, default_logger, message)
+  end
+end
+
 ---@class Spoke.DockClass
 local Dock = Epoch.extend("Dock", {
   ---@param self Spoke.DockInternal
   constructor = function(self)
     DockSlots.reset(self)
     self._is_detaching = false
+    self._overflow_warned = false
   end,
 
   ---@param self Spoke.DockInternal
   ---@param s Spoke.EpochBuilder
   ---@return nil
   init = function(self, s)
+    local found, logger = s:try_import("logger")
+    if found then
+      self._logger = logger
+    end
     s:on_cleanup(function()
       self._is_detaching = true
       DockSlots.detach_all(self)
@@ -75,6 +101,8 @@ local methods = Dock --[[@as table]]
 ---@field _slot_by_key table<string, integer>
 ---@field _live_count integer
 ---@field _is_detaching boolean
+---@field _logger Spoke.Logger?
+---@field _overflow_warned boolean
 local internal = Dock --[[@as table]]
 
 ---@param key string
@@ -86,6 +114,10 @@ function internal:_install(key, epoch)
     DockSlots.compact(self, false)
   end
   local index = DockSlots.append(self, key, epoch)
+  if index > PackedTreeCoords.MAX_INDEX and not self._overflow_warned then
+    self._overflow_warned = true
+    emit_overflow_warning(self, #self._child_slots)
+  end
   local child_ticker = self._is_ticker and (self --[[@as Spoke.TickerInternal]]) or self._ticker
   epoch:_attach(self, index, child_ticker, nil, self._tree)
   return epoch
