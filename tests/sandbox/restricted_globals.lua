@@ -246,6 +246,44 @@ describe("SE sandbox lane", function()
     assert.is_true(probe.logged > 0, "SpokeError.log must still emit with debug removed")
   end)
 
+  it("rolls back a failed bootstrap transaction without host globals", function()
+    local probe = under_se(function()
+      local spoke = require(PREFIX .. ".api")
+      local disposed = 0
+      local tree, err, count
+      local ok, _, logged = with_captured_print(function()
+        local Root = spoke.Epoch.extend("Root", {
+          init = function(_, s)
+            s:use({ dispose = function() disposed = disposed + 1 end })
+            error("sandbox-init-boom")
+          end,
+        })
+        local function capture(...)
+          count = select("#", ...)
+          tree, err = ...
+        end
+        capture(spoke.SpokeTree.spawn(Root.new(), nil, { rollback_on_error = true }))
+      end)
+      return {
+        ok = ok,
+        count = count,
+        same_err = err == (tree and tree.fault),
+        tree_detached = tree and tree.is_detached,
+        main_detached = tree and tree.main.is_detached,
+        disposed = disposed,
+        logged = #logged,
+      }
+    end)
+
+    assert.is_true(probe.ok)
+    assert.are.same(2, probe.count)
+    assert.is_true(probe.same_err)
+    assert.is_true(probe.tree_detached)
+    assert.is_true(probe.main_detached)
+    assert.are.same(1, probe.disposed)
+    assert.is_true(probe.logged > 0)
+  end)
+
   it("cold-loads spoke_eggy and drives behaviour lifecycle in the sandbox", function()
     local probe = under_se(function()
       local spoke_eggy = require(HOST_PREFIX .. ".api")

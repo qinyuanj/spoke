@@ -3,6 +3,20 @@ local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 local State = require("common.packages.spoke.reactive.state")
 local Trigger = require("common.packages.spoke.reactive.trigger")
 
+local SEALED_TEXT = "sealed for further changes"
+
+local function assert_wrapper_sealed(s, signal, trigger)
+  local function check(fn)
+    local ok, err = pcall(fn)
+    assert.is_false(ok)
+    assert.is_truthy(tostring(err):find(SEALED_TEXT, 1, true), tostring(err))
+  end
+  check(function() s:d(signal) end)
+  check(function() s:on_cleanup(function() end) end)
+  check(function() s:subscribe(trigger, function() end) end)
+  check(function() s:call(nil) end)
+end
+
 describe("Phase", function()
 
   it("mounts_and_unmounts_on_bool_flip", function()
@@ -176,6 +190,42 @@ describe("Phase", function()
     assert.are.same(runs, 3)
 
     tree:dispose()
+  end)
+
+  it("wrapper_builder_is_reused_across_mounts_and_rebound_each_run", function()
+    local gate = State.new(true)
+    local pulse = Trigger.new()
+    local src = State.new(10)
+    local builders = {}
+    local seen = {}
+
+    local phase = Phase.new(gate, function(s)
+      builders[#builders + 1] = s
+      seen[#seen + 1] = s:d(src)
+      s:on_cleanup(function() end)
+    end, pulse)
+    local tree = SpokeTree.spawn(phase)
+
+    assert.are.same(#builders, 1)
+    pulse:invoke()
+    assert.are.same(#builders, 2)
+    assert.is_true(rawequal(builders[1], builders[2]))
+
+    gate:set(false)
+    assert_wrapper_sealed(builders[2], src, pulse)
+    src:set(20)
+    assert.are.same(#builders, 2, "unmounted Phase block must not run")
+
+    gate:set(true)
+    assert.are.same(#builders, 3)
+    assert.is_true(rawequal(builders[1], builders[3]))
+    assert.are.same(seen, { 10, 10, 20 })
+    src:set(30)
+    assert.are.same(seen, { 10, 10, 20, 30 })
+    assert_wrapper_sealed(builders[3], src, pulse)
+
+    tree:dispose()
+    assert_wrapper_sealed(builders[1], src, pulse)
   end)
 
 end)

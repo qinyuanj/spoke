@@ -121,7 +121,10 @@ end
 ```
 
 `s` is valid only while the callback is executing. A captured builder used after its mutation
-window has ended must raise an error instead of mutating the tree.
+window has ended raises while the builder is sealed. A later, non-nested Tick of the same owner
+can reuse the same builder table, so an older alias is indistinguishable from the callback's
+current `s` during that Tick. Do not retain the builder. Capture `s:ports()` instead if you need
+to request a later Tick. Init and overlapping Tick windows use separate builders.
 
 An epoch records the attachment index at the end of Init. Before every Tick, the runtime
 detaches every attachment created at or after that index, in reverse order, and then invokes the
@@ -281,19 +284,26 @@ its pending descendants.
 `SpokeTree` is the root ticker and the public tree entrypoint:
 
 ```lua
-SpokeTree.spawn(root [, services])
-SpokeTree.spawn(name, root [, services])
+SpokeTree.spawn(root [, services [, options]])
+SpokeTree.spawn(name, root [, services [, options]])
 
-SpokeTree.spawn_eager(root [, services])
-SpokeTree.spawn_eager(name, root [, services])
+SpokeTree.spawn_eager(root [, services [, options]])
+SpokeTree.spawn_eager(name, root [, services [, options]])
 
-SpokeTree.spawn_manual(root [, services])
-SpokeTree.spawn_manual(name, root [, services])
+SpokeTree.spawn_manual(root [, services [, options]])
+SpokeTree.spawn_manual(name, root [, services [, options]])
+
+SpokeTree.new(root [, mode [, layer [, services [, options]]]])
+SpokeTree.new(name, root [, mode [, layer [, services [, options]]]])
 ```
 
 `root` must be an unattached epoch. `services`, when supplied, is a table keyed by string;
 each entry is exported before the root Init callback runs. For example,
-`{ logger = logger }` is available through `s:try_import("logger")`.
+`{ logger = logger }` is available through `s:try_import("logger")`. `options` is an
+optional positional table after `services`, with shape
+`{ rollback_on_error: boolean? }`. Pass `nil` for `services` when supplying only `options`.
+Constructors never inspect `services` keys to infer `options`. If `options` is neither
+`nil` nor a table, the constructor raises an argument type error before bootstrap runs.
 
 The convenience modes have these fixed scheduler settings:
 
@@ -325,7 +335,24 @@ the initiating call returns.
 
 Construction runs root Init synchronously. A bootstrap/attachment error is recorded, logged, and
 leaves the tree faulted rather than crashing the host. The tree remains faulted and does not
-automatically revive.
+automatically revive. This default error boundary follows ADR 0002. Without `options`, or when
+`options.rollback_on_error` is not `true`, a failed bootstrap returns only `tree`. The tree
+and `tree.main` stay attached, and partial attachments stay registered until the caller calls
+`tree:dispose()`. Callers of default constructors check `tree.fault` to detect bootstrap failure.
+
+When `options.rollback_on_error == true` and an error escapes bootstrap, such as a root Init
+error or a nested `s:call` child Init error not caught by user `pcall`, the constructor rolls
+back the whole tree. It waits until the Bootstrap and Init virtual frames have popped and the
+runtime frame depth has returned to its pre-bootstrap value. It logs the fault and sets
+`tree.fault` as in the default path, then calls `tree:dispose()` once without rethrowing.
+It returns two values, `tree` and `err`, where `err == tree.fault`. After rollback,
+`tree.is_detached` and `tree.main.is_detached` are `true`, partially initialized child epochs
+are detached, and registered `s:use` and `on_cleanup` attachments run once in LIFO order.
+Calling `tree:dispose()` again does nothing. A bootstrap that succeeds with
+`rollback_on_error = true` returns only `tree` and behaves like the default path. An error
+caught by a `pcall` inside user Init code and not rethrown does not roll back the tree.
+Tick faults, including the first synchronous Tick of an Auto tree, do not trigger bootstrap
+rollback. Check `tree.fault` before using a newly mounted tree even when `err` is nil.
 
 ### 3.7 SpokeRuntime
 
@@ -390,6 +417,18 @@ attach order. A call made while the Dock is detaching raises.
 Dropped slots may remain as tombstones. Once the slot count exceeds 255 and at least half of the
 slots are reclaimable, the Dock compacts and reindexes live children. Reindexing refreshes the
 packed coordinates of the whole moved subtree, including nested Docks.
+
+Each packed coordinate layer has 256 slots, indexed `0..255` (`PackedTreeCoords.MAX_INDEX == 255`).
+The 257th direct child slot and beyond use `INVALID` coordinates. Comparisons involving an
+`INVALID` cursor walk the parent chain and preserve ordering. An `INVALID` cursor also disables
+the Ticker's sorted-queue shortcut until its queue drains. Compaction can restore packed
+coordinates when the new indices and the path fit the width and depth limits (§4.1).
+
+A `Dock` logs one `[WARN]` message when an append first exceeds 256 slots, including tombstones.
+The message names the Dock and reports the slot and live-child counts. The Dock captures the
+nearest lexical `logger` at Init and uses `logger.log`. If there is no `log` method, it uses the
+default logger. Logging errors do not fault the tree. After compaction or dropping all keys
+reduces the slot count to 256 or less, the next overflow can log again.
 
 ## 4. Runtime Support Modules
 
@@ -629,6 +668,24 @@ Reaction.new(name, block [, triggers])
 Reaction is an Effect with initial auto-arm disabled. Its static subscriptions are installed at
 mount, but its block does not run until a trigger schedules its first Tick. After that it follows
 normal Effect cleanup and rerun semantics.
+
+> **Warning: a Reaction with only dynamic `s:d` reads and no static trigger never runs.**
+> Reaction skips its initial Tick by default. `tree:flush()` on a Manual tree does not force an
+> unarmed Reaction to run. Dynamic subscriptions are registered only when the block runs, so a
+> Reaction with no static trigger that only reads `s:d(signal)` never executes its block and never
+> registers those subscriptions. On an Auto tree its block runs 0 times after `SpokeTree.spawn`;
+> on a Manual tree any number of `tree:flush()` calls also leave it unrun, and later changes to
+> `signal` do not wake it.
+
+For a pure dynamic `s:d` side-effect listener, use an `Effect` (§5.5) instead. An Effect runs its
+block on mount (synchronously during `SpokeTree.spawn` on an Auto tree, or on the first `tree:flush()`
+on a Manual tree) and re-runs when a tracked `s:d` signal changes. To keep `Reaction` semantics and
+establish dynamic dependencies, pass a static boot `Trigger` (for example `s:reaction(block,
+boot_trigger)` or `s:reaction(name, block, boot_trigger)` per §5.4) and call `boot_trigger:invoke()`
+after the Reaction is mounted. On an Auto tree, `invoke` runs the first block synchronously. On a
+Manual tree, flush once after `SpokeTree.spawn_manual` to mount the parent and Reaction, then call
+`boot_trigger:invoke()`, and run the block on the next `tree:flush()`. After that first run, `s:d`
+tracks dynamic dependency changes normally.
 
 ### 5.7 Memo
 

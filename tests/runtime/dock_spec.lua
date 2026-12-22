@@ -1,5 +1,6 @@
 local Dock = require("common.packages.spoke.runtime.dock")
 local LambdaEpoch = require("common.packages.spoke.runtime.lambda_epoch")
+local SpokeError = require("common.packages.spoke.runtime.spoke_error")
 local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 local State = require("common.packages.spoke.reactive.state")
@@ -636,6 +637,275 @@ describe("Dock", function()
     assert.are.same(log, { "first-cleanup", "replacement-init", "replacement-cleanup" })
 
     tree:dispose()
+  end)
+
+  describe("overflow warning", function()
+    local function new_logger()
+      local logger = { messages = {} }
+      function logger:log(message)
+        self.messages[#self.messages + 1] = message
+      end
+      return logger
+    end
+
+    local function with_captured_default_log(run)
+      local previous = SpokeError.log
+      local messages = {}
+      SpokeError.log = function(message)
+        messages[#messages + 1] = tostring(message)
+      end
+      local ok, err = pcall(run, messages)
+      SpokeError.log = previous
+      assert.is_true(ok, tostring(err))
+      return messages
+    end
+
+    it("does_not_warn_at_255_or_256_warns_once_at_257_and_keeps_400_in_order", function()
+      local logger = new_logger()
+      local ticked = {}
+      local dock
+      local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+        dock = s:call(Dock.new("WideDock"))
+        return nil
+      end), { logger = logger })
+
+      for i = 1, 400 do
+        local index = i
+        dock:call("k" .. i, LambdaEpoch.new(function()
+          return function()
+            ticked[#ticked + 1] = index
+          end
+        end))
+        if i <= 256 then
+          assert.are.equal(0, #logger.messages)
+        elseif i == 257 then
+          assert.are.equal(1, #logger.messages)
+          assert.is_truthy(logger.messages[1]:find("WideDock", 1, true))
+          assert.is_truthy(logger.messages[1]:find("257", 1, true))
+        end
+      end
+      assert.are.equal(1, #logger.messages)
+      tree:flush()
+      assert.is_nil(tree.fault)
+      assert.are.equal(400, #ticked)
+      for i = 1, 400 do
+        assert.are.equal(i, ticked[i])
+      end
+      tree:dispose()
+    end)
+
+    it("uses_nearest_scope_logger_over_service_logger", function()
+      local outer_logger = new_logger()
+      local custom_logger = new_logger()
+      local inner_dock, root_dock
+      local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+        root_dock = s:call(Dock.new("RootDock"))
+        s:call(LambdaEpoch.new(function(s2)
+          s2:export("logger", custom_logger)
+          inner_dock = s2:call(Dock.new("ScopedDock"))
+          return nil
+        end))
+        return nil
+      end), { logger = outer_logger })
+
+      for i = 1, 257 do
+        inner_dock:call("k" .. i, LambdaEpoch.new(function() end))
+      end
+      assert.are.equal(1, #custom_logger.messages)
+      assert.is_truthy(custom_logger.messages[1]:find("ScopedDock", 1, true))
+      assert.are.equal(0, #outer_logger.messages)
+
+      for i = 1, 257 do
+        root_dock:call("k" .. i, LambdaEpoch.new(function() end))
+      end
+      assert.are.equal(1, #outer_logger.messages)
+      assert.is_truthy(outer_logger.messages[1]:find("RootDock", 1, true))
+      tree:dispose()
+    end)
+
+    it("attaches the overflowing child before the logger can drop it", function()
+      local dock = Dock.new("WideDock")
+      local cleanups = 0
+      local tree = SpokeTree.spawn_manual(dock, {
+        logger = { log = function() dock:drop("overflow") end },
+      })
+      for i = 1, 256 do
+        dock:call("k" .. i, LambdaEpoch.new(function() end))
+      end
+      local child = dock:call("overflow", LambdaEpoch.new(function(s)
+        s:on_cleanup(function() cleanups = cleanups + 1 end)
+      end))
+      assert.is_true(child.is_detached)
+      assert.are.equal(1, cleanups)
+      tree:dispose()
+      assert.are.equal(1, cleanups)
+    end)
+
+    it("falls_back_to_default_logger_when_missing_logger_or_log_method", function()
+      local no_logger_tree_dock
+      local tree_no_logger = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+        no_logger_tree_dock = s:call(Dock.new("NoServiceDock"))
+        return nil
+      end))
+      local messages1 = with_captured_default_log(function()
+        for i = 1, 257 do
+          no_logger_tree_dock:call("k" .. i, LambdaEpoch.new(function() end))
+        end
+      end)
+      assert.are.equal(1, #messages1)
+      assert.is_truthy(messages1[1]:find("NoServiceDock", 1, true))
+      assert.is_truthy(messages1[1]:find("257", 1, true))
+      tree_no_logger:dispose()
+
+      local error_only_calls = {}
+      local scoped_dock
+      local tree_error_only = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+        s:call(LambdaEpoch.new(function(s2)
+          s2:export("logger", {
+            error = function(_, msg)
+              error_only_calls[#error_only_calls + 1] = msg
+            end,
+          })
+          scoped_dock = s2:call(Dock.new("ErrorOnlyDock"))
+          return nil
+        end))
+        return nil
+      end), { logger = { error = function() end } })
+      local messages2 = with_captured_default_log(function()
+        for i = 1, 257 do
+          scoped_dock:call("k" .. i, LambdaEpoch.new(function() end))
+        end
+      end)
+      assert.are.equal(0, #error_only_calls)
+      assert.are.equal(1, #messages2)
+      assert.is_truthy(messages2[1]:find("ErrorOnlyDock", 1, true))
+      assert.is_nil(tree_error_only.fault)
+      tree_error_only:dispose()
+    end)
+
+    it("survives_throwing_logger_log_and_throwing_default_logger", function()
+      local attempts = 0
+      local dock
+      local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+        dock = s:call(Dock.new("ThrowingLoggerDock"))
+        return nil
+      end), {
+        logger = {
+          log = function()
+            attempts = attempts + 1
+            error("logger-boom")
+          end,
+        },
+      })
+      for i = 1, 260 do
+        dock:call("k" .. i, LambdaEpoch.new(function() end))
+      end
+      assert.are.equal(1, attempts)
+      assert.is_nil(tree.fault)
+      tree:flush()
+      assert.is_nil(tree.fault)
+      tree:dispose()
+
+      local default_dock
+      local default_tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+        default_dock = s:call(Dock.new("ThrowingDefaultDock"))
+        return nil
+      end))
+      local previous = SpokeError.log
+      SpokeError.log = function()
+        error("default-logger-boom")
+      end
+      local ok, err = pcall(function()
+        for i = 1, 257 do
+          default_dock:call("k" .. i, LambdaEpoch.new(function() end))
+        end
+      end)
+      SpokeError.log = previous
+      assert.is_true(ok, tostring(err))
+      assert.is_nil(default_tree.fault)
+      default_tree:dispose()
+    end)
+
+    it("rearms_after_compact_and_warns_again_past_256", function()
+      local logger = new_logger()
+      local dock
+      local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+        dock = s:call(Dock.new("CompactDock"))
+        return nil
+      end), { logger = logger })
+
+      for i = 1, 257 do
+        dock:call("k" .. i, LambdaEpoch.new(function() end))
+      end
+      assert.are.equal(1, #logger.messages)
+
+      -- 130 tombstones leave 127 live; next append auto-compacts to 128 slots.
+      for i = 1, 130 do
+        dock:drop("k" .. i)
+      end
+      dock:call("after-compact", LambdaEpoch.new(function() end))
+      for i = 1, 100 do
+        dock:call("r" .. i, LambdaEpoch.new(function() end))
+      end
+      assert.are.equal(1, #logger.messages)
+
+      for i = 101, 129 do
+        dock:call("r" .. i, LambdaEpoch.new(function() end))
+      end
+      assert.are.equal(2, #logger.messages)
+      assert.is_truthy(logger.messages[2]:find("CompactDock", 1, true))
+      tree:dispose()
+    end)
+
+    it("rearms_after_all_drop_truncation", function()
+      local logger = new_logger()
+      local dock
+      local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+        dock = s:call(Dock.new("DropAllDock"))
+        return nil
+      end), { logger = logger })
+
+      for i = 1, 257 do
+        dock:call("k" .. i, LambdaEpoch.new(function() end))
+      end
+      assert.are.equal(1, #logger.messages)
+
+      for i = 1, 257 do
+        dock:drop("k" .. i)
+      end
+      for i = 1, 256 do
+        dock:call("n" .. i, LambdaEpoch.new(function() end))
+      end
+      assert.are.equal(1, #logger.messages)
+
+      dock:call("n257", LambdaEpoch.new(function() end))
+      assert.are.equal(2, #logger.messages)
+      assert.is_truthy(logger.messages[2]:find("DropAllDock", 1, true))
+      tree:dispose()
+    end)
+
+    it("rearms_when_compacted_slot_total_is_exactly_256", function()
+      local logger = new_logger()
+      local dock
+      local tree = SpokeTree.spawn_manual(LambdaEpoch.new(function(s)
+        dock = s:call(Dock.new("BoundaryDock"))
+        return nil
+      end), { logger = logger })
+
+      for i = 1, 300 do
+        dock:call("k" .. i, LambdaEpoch.new(function() end))
+      end
+      assert.are.equal(1, #logger.messages)
+      for i = 1, 44 do
+        dock:drop("k" .. i)
+      end
+      dock:_refresh_coords()
+      assert.are.equal(256, #dock._child_slots)
+
+      dock:call("k300b", LambdaEpoch.new(function() end))
+      assert.are.equal(2, #logger.messages)
+      tree:dispose()
+    end)
   end)
 
 end)
