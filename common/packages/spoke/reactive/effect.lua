@@ -27,6 +27,7 @@ local collect_triggers = Computation._collect_triggers
 ---@field package _current_signal Spoke.Signal<any>?
 ---@field package _forward_output (fun(value: any))?
 ---@field package _deferred_init Spoke.LambdaInitFn?
+---@field package _effect_builder Spoke.EffectBuilder?
 
 ---@param self Spoke.EffectImpl
 ---@return Spoke.State<any>
@@ -75,7 +76,14 @@ local Effect = Computation.extend("Effect", {
       return
     end
     self._current_signal = nil
-    local builder = EffectBuilder.new(nil, s, self._tracker)
+    local builder = self._effect_builder
+    if builder == nil then
+      builder = EffectBuilder.new(nil, s, self._tracker)
+      self._effect_builder = builder
+    else
+      builder._s = s
+      builder._tracker = self._tracker
+    end
     local result = block(builder)
 
     if is_signal(result) then

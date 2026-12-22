@@ -5,6 +5,20 @@ local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 local State = require("common.packages.spoke.reactive.state")
 local Trigger = require("common.packages.spoke.reactive.trigger")
 
+local SEALED_TEXT = "sealed for further changes"
+
+local function assert_wrapper_sealed(s, signal, trigger)
+  local function check(fn)
+    local ok, err = pcall(fn)
+    assert.is_false(ok)
+    assert.is_truthy(tostring(err):find(SEALED_TEXT, 1, true), tostring(err))
+  end
+  check(function() s:d(signal) end)
+  check(function() s:on_cleanup(function() end) end)
+  check(function() s:subscribe(trigger, function() end) end)
+  check(function() s:call(nil) end)
+end
+
 describe("Effect", function()
 
   it("runs_on_mount", function()
@@ -566,6 +580,128 @@ describe("Effect", function()
     local eff = Effect.new("nil-with-trigger", nil, t1)
     assert.are.same(#eff._triggers, 1)
     assert.are.equal(eff._triggers[1], t1)
+  end)
+
+  it("wrapper_builder_is_reused_per_effect_and_sealed_between_runs", function()
+    local trigger = Trigger.new()
+    local state = State.new(1)
+    local builders_a = {}
+    local builders_b = {}
+    local runs_b = 0
+
+    local tree_a = SpokeTree.spawn(Effect.new(function(s)
+      builders_a[#builders_a + 1] = s
+      local _ = s:d(state)
+      s:on_cleanup(function() end)
+    end, trigger))
+    local tree_b = SpokeTree.spawn(Effect.new(function(s)
+      builders_b[#builders_b + 1] = s
+      runs_b = runs_b + 1
+    end, trigger))
+
+    assert.are.same(#builders_a, 1)
+    assert.are.same(#builders_b, 1)
+    assert_wrapper_sealed(builders_a[1], state, trigger)
+
+    trigger:invoke()
+    trigger:invoke()
+
+    assert.are.same(#builders_a, 3)
+    assert.are.same(runs_b, 3)
+    assert.is_true(rawequal(builders_a[1], builders_a[2]))
+    assert.is_true(rawequal(builders_a[2], builders_a[3]))
+    assert.is_false(rawequal(builders_a[1], builders_b[1]))
+    assert_wrapper_sealed(builders_a[1], state, trigger)
+
+    tree_a:dispose()
+    tree_b:dispose()
+    assert_wrapper_sealed(builders_a[1], state, trigger)
+  end)
+
+  it("signal_effect_reuses_wrapper_and_runs_post_block_attachments", function()
+    local selector = State.new(true)
+    local a = State.new(1)
+    local b = State.new(100)
+    local builders = {}
+    local disposed_resources = 0
+    local derived = Effect.new(function(s)
+      builders[#builders + 1] = s
+      local _ = s:d(selector)
+      s:use(function()
+        disposed_resources = disposed_resources + 1
+      end)
+      s:effect(function(inner)
+        inner:on_cleanup(function() end)
+      end)
+      if selector:now() then
+        return a
+      end
+      return b
+    end)
+    local tree = SpokeTree.spawn(derived)
+
+    assert.are.same(derived:now(), 1)
+    a:set(2)
+    assert.are.same(derived:now(), 2)
+
+    selector:set(false)
+    assert.are.same(derived:now(), 100)
+    b:set(200)
+    assert.are.same(derived:now(), 200)
+    a:set(3)
+    assert.are.same(derived:now(), 200)
+
+    assert.are.same(#builders, 2)
+    assert.is_true(rawequal(builders[1], builders[2]))
+    assert.are.same(disposed_resources, 1)
+    assert_wrapper_sealed(builders[2], a, selector)
+    tree:dispose()
+    assert.are.same(disposed_resources, 2)
+  end)
+
+  it("block_error_seals_wrapper_and_cleans_dropped_dynamic_dependency", function()
+    local trigger = Trigger.new()
+    local src = State.new(0)
+    local extra = State.new(0)
+    local should_fail = false
+    local captured
+    local disposed_extra = 0
+    local real_subscribe = extra.subscribe
+    extra.subscribe = function(self, fn)
+      local handle = real_subscribe(self, fn)
+      local real_dispose = handle.dispose
+      return {
+        dispose = function()
+          disposed_extra = disposed_extra + 1
+          real_dispose(handle)
+        end,
+      }
+    end
+
+    local eff = Effect.new(function(s)
+      captured = s
+      local _ = s:d(src)
+      if should_fail then
+        error("effect-block-boom")
+      end
+      local _ = s:d(extra)
+    end, trigger)
+    local tree = SpokeTree.spawn_manual(eff)
+    tree:flush()
+    assert.are.same(disposed_extra, 0)
+    assert_wrapper_sealed(captured, src, trigger)
+
+    tree._log_error = function() end
+    should_fail = true
+    trigger:invoke()
+    tree:flush()
+
+    assert.is_not_nil(eff.fault)
+    assert.is_truthy(tostring(eff.fault.cause):find("effect-block-boom", 1, true))
+    assert.is_not_nil(tree.fault)
+    assert.are.same(disposed_extra, 1)
+    assert_wrapper_sealed(captured, src, trigger)
+    tree:dispose()
   end)
 
 end)

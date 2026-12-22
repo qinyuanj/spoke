@@ -6,6 +6,7 @@ local collect_triggers = Computation._collect_triggers
 ---@class Spoke.Phase: Spoke.Computation
 ---@field package _mount_when Spoke.Signal<boolean>
 ---@field package _block (fun(s: Spoke.EffectBuilder))?
+---@field package _effect_builder Spoke.EffectBuilder?
 
 ---@class Spoke.PhaseClass
 local Phase = Computation.extend("Phase", {
@@ -33,7 +34,15 @@ local Phase = Computation.extend("Phase", {
   ---@param s Spoke.EpochBuilder
   on_run = function(self, s)
     if self._mount_when:now() and self._block ~= nil then
-      self._block(EffectBuilder.new(nil, s, self._tracker))
+      local builder = self._effect_builder
+      if builder == nil then
+        builder = EffectBuilder.new(nil, s, self._tracker)
+        self._effect_builder = builder
+      else
+        builder._s = s
+        builder._tracker = self._tracker
+      end
+      self._block(builder)
     end
   end,
 })

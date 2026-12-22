@@ -41,6 +41,7 @@ methods.__index = methods
 ---@field _tick_index integer
 ---@field _frame_depth integer
 ---@field _frame_handle Spoke.FrameHandle?
+---@field _tick_builder table?
 ---@field _reusable_handle Spoke.FrameHandle?
 ---@field _reusable_frame Spoke.Frame?
 ---@field _epoch_ports Spoke.Ports?
