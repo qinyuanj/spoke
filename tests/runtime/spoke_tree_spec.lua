@@ -942,7 +942,10 @@ describe("SpokeTree", function()
     local function new_root()
       return Root.new()
     end
-    local bad_configs = { nil, "config", 123, true, function() end }
+    local nil_ok, nil_err = pcall(SpokeTree.create, nil)
+    assert.is_false(nil_ok)
+    assert.is_truthy(tostring(nil_err):find("config", 1, true), tostring(nil_err))
+    local bad_configs = { "config", 123, true, function() end }
     for _, bad in ipairs(bad_configs) do
       local ok, err = pcall(SpokeTree.create, bad)
       assert.is_false(ok, "bad config " .. type(bad))
@@ -1145,6 +1148,127 @@ describe("SpokeTree", function()
     assert.is_true(tree.main.is_detached)
     assert.are.same(events, { "late-resource", "late-cleanup", "early-cleanup" })
     assert.is_true(logged_dispose_failure(logged))
+  end)
+
+  it("create_rollback_detaches_root_and_finishes_lifo_when_tostring_throws", function()
+    local events = {}
+    local resource, fail_lookup = dispose_lookup_resource(events)
+    local Root = Epoch.extend("BadTostringRoot", {
+      __tostring = function()
+        error("tostring-boom")
+      end,
+      init = function(_, s)
+        s:on_cleanup(function()
+          events[#events + 1] = "early-cleanup"
+        end)
+        s:use(resource)
+        s:on_cleanup(function()
+          events[#events + 1] = "late-cleanup"
+        end)
+        s:use(tracked_resource("late-resource", events))
+        fail_lookup()
+        error("root-boot-boom")
+      end,
+    })
+    local ok, results = pcall(function()
+      return table.pack(SpokeTree.create({
+        root = Root.new(),
+        services = { logger = { error = function() end } },
+        options = { rollback_on_error = true },
+      }))
+    end)
+    assert.is_true(ok, tostring(results))
+    local tree, err = results[1], results[2]
+    assert.are.same(results.n, 2)
+    assert.are.same(err, tree.fault)
+    assert.is_true(tree.is_detached)
+    assert.is_true(tree.main.is_detached)
+    assert.are.same(events, { "late-resource", "late-cleanup", "early-cleanup" })
+    tree:dispose()
+    assert.are.same(events, { "late-resource", "late-cleanup", "early-cleanup" })
+  end)
+
+  it("create_default_returns_faulted_tree_when_logger_error_lookup_throws", function()
+    local modes = { { label = "auto default" }, { label = "auto explicit", mode = "Auto" }, { label = "manual", mode = "Manual" } }
+    for _, case in ipairs(modes) do
+      local events = {}
+      local logger = setmetatable({}, {
+        __index = function()
+          error("logger-error-lookup-boom")
+        end,
+      })
+      local ok, results = pcall(function()
+        return table.pack(SpokeTree.create({
+          root = failing_root(events, "default-logger-boom").new(),
+          mode = case.mode,
+          services = { logger = logger },
+        }))
+      end)
+      assert.is_true(ok, case.label .. ": " .. tostring(results))
+      assert.are.same(results.n, 1, case.label)
+      assert.is_nil(results[2], case.label)
+      local tree = results[1]
+      assert.is_true(SpokeException.is(tree.fault), case.label)
+      assert.is_false(tree.is_detached, case.label)
+      assert.is_false(tree.main.is_detached, case.label)
+      assert.are.same(events, {}, case.label)
+      tree:dispose()
+      assert.are.same(events, { "res2", "cleanup", "res1" }, case.label)
+    end
+  end)
+
+  it("create_config_validation_uses_raw_keys_and_single_field_snapshot", function()
+    local init_calls = 0
+    local Root = Epoch.extend("MetaConfigRoot", {
+      init = function()
+        init_calls = init_calls + 1
+      end,
+    })
+    local hidden = setmetatable({
+      root = Root.new(),
+      rollback_on_error = true,
+    }, {
+      __pairs = function()
+        return next, {}, nil
+      end,
+    })
+    local hidden_ok, hidden_err = pcall(SpokeTree.create, hidden)
+    assert.is_false(hidden_ok)
+    assert.is_truthy(tostring(hidden_err):find("unknown config field", 1, true), tostring(hidden_err))
+    assert.is_truthy(tostring(hidden_err):find("rollback_on_error", 1, true), tostring(hidden_err))
+
+    local mode_reads = 0
+    local dynamic = setmetatable({ root = Root.new() }, {
+      __index = function(_, key)
+        if key == "mode" then
+          mode_reads = mode_reads + 1
+          return mode_reads == 1 and "Manual" or "Invalid"
+        end
+        return nil
+      end,
+    })
+    local dynamic_tree = SpokeTree.create(dynamic)
+    assert.are.same(mode_reads, 1)
+    assert.are.same(dynamic_tree.flush_mode, "Manual")
+    assert.are.same(dynamic_tree.flush_layer, -math.maxinteger)
+    assert.is_nil(dynamic_tree.fault)
+    dynamic_tree:dispose()
+
+    local defaults = setmetatable({ root = Root.new() }, {
+      __index = function(_, key)
+        if key == "name" then return "MetaDefault" end
+        if key == "mode" then return "Manual" end
+        if key == "layer" then return 6 end
+        return nil
+      end,
+    })
+    local defaults_tree = SpokeTree.create(defaults)
+    assert.are.same(tostring(defaults_tree), "MetaDefault")
+    assert.are.same(defaults_tree.flush_mode, "Manual")
+    assert.are.same(defaults_tree.flush_layer, 6)
+    assert.is_nil(defaults_tree.fault)
+    defaults_tree:dispose()
+    assert.are.same(init_calls, 2)
   end)
 
 end)

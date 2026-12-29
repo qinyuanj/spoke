@@ -108,11 +108,9 @@ local function create(name, root, mode, layer, services, options)
     services)
   local ok, error_value = run_bootstrap(tree, mode, services)
   if not ok then
+    pcall(tree._log_error, tree, "[SpokeTree] uncaught error in bootstrap", error_value)
     if rollback then
-      pcall(tree._log_error, tree, "[SpokeTree] uncaught error in bootstrap", error_value)
       tree:dispose()
-    else
-      tree:_log_error("[SpokeTree] uncaught error in bootstrap", error_value)
     end
   end
   if mode == "Auto" then
@@ -138,6 +136,7 @@ local function named_args(default_name, first, second, third)
   return default_name, first, second
 end
 
+---@type table<any, boolean?>
 local CONFIG_KEYS = {
   name = true,
   root = true,
@@ -146,38 +145,6 @@ local CONFIG_KEYS = {
   services = true,
   options = true,
 }
-
----@param config Spoke.SpokeTreeConfig
-local function validate_config(config)
-  if type(config) ~= "table" then
-    error("SpokeTree.create expects a config table, got " .. type(config), 3)
-  end
-  for key in pairs(config) do
-    if not CONFIG_KEYS[key] then
-      error("SpokeTree.create: unknown config field '" .. tostring(key) .. "'", 3)
-    end
-  end
-  local name = config.name
-  if name ~= nil and type(name) ~= "string" then
-    error("SpokeTree.create: name must be a string or nil, got " .. type(name), 3)
-  end
-  local mode = config.mode
-  if mode ~= nil and mode ~= "Auto" and mode ~= "Manual" then
-    error("SpokeTree.create: mode must be \"Auto\" or \"Manual\", got " .. tostring(mode), 3)
-  end
-  local layer = config.layer
-  if layer ~= nil and math.type(layer) ~= "integer" then
-    error("SpokeTree.create: layer must be an integer or nil, got " .. type(layer), 3)
-  end
-  local services = config.services
-  if services ~= nil and type(services) ~= "table" then
-    error("SpokeTree.create: services must be a table or nil, got " .. type(services), 3)
-  end
-  local options = config.options
-  if options ~= nil and type(options) ~= "table" then
-    error("options must be a table or nil, got " .. type(options), 3)
-  end
-end
 
 ---@param root Spoke.Epoch
 ---@param mode? Spoke.FlushMode
@@ -214,7 +181,8 @@ function SpokeTree.new(first, second, third, fourth, fifth)
   else
     name, root, mode, layer, services = "SpokeTree", first, second, third, fourth
   end
-  return create(name, root, mode or "Auto", layer or 0, services)
+  local tree = create(name, root, mode or "Auto", layer or 0, services)
+  return tree
 end
 
 ---@overload fun(name: string, root: Spoke.Epoch, services?: table<string, any>): Spoke.SpokeTree
@@ -225,7 +193,8 @@ end
 ---@return Spoke.SpokeTree
 function SpokeTree.spawn(first, second, third)
   local name, root, services = named_args("SpokeTree", first, second, third)
-  return create(name, root, "Auto", 0, services)
+  local tree = create(name, root, "Auto", 0, services)
+  return tree
 end
 
 ---@overload fun(name: string, root: Spoke.Epoch, services?: table<string, any>): Spoke.SpokeTree
@@ -236,7 +205,8 @@ end
 ---@return Spoke.SpokeTree
 function SpokeTree.spawn_eager(first, second, third)
   local name, root, services = named_args("SpokeTree (Eager)", first, second, third)
-  return create(name, root, "Auto", -1, services)
+  local tree = create(name, root, "Auto", -1, services)
+  return tree
 end
 
 ---@overload fun(name: string, root: Spoke.Epoch, services?: table<string, any>): Spoke.SpokeTree
@@ -247,20 +217,49 @@ end
 ---@return Spoke.SpokeTree
 function SpokeTree.spawn_manual(first, second, third)
   local name, root, services = named_args("SpokeTree (Manual)", first, second, third)
-  return create(name, root, "Manual", -math.maxinteger, services)
+  local tree = create(name, root, "Manual", -math.maxinteger, services)
+  return tree
 end
 
 ---@param config Spoke.SpokeTreeConfig
 ---@return Spoke.SpokeTree
 ---@return Spoke.SpokeException? err
 function SpokeTree.create(config)
-  validate_config(config)
-  local mode = config.mode or "Auto"
-  local layer = config.layer
+  if type(config) ~= "table" then
+    error("SpokeTree.create expects a config table, got " .. type(config), 2)
+  end
+  local raw = config --[[@as table<any, any>]]
+  for key in next, raw do
+    if not CONFIG_KEYS[key] then
+      error("SpokeTree.create: unknown config field '" .. tostring(key) .. "'", 2)
+    end
+  end
+  local name = raw.name
+  if name ~= nil and type(name) ~= "string" then
+    error("SpokeTree.create: name must be a string or nil, got " .. type(name), 2)
+  end
+  local mode = raw.mode
+  if mode ~= nil and mode ~= "Auto" and mode ~= "Manual" then
+    error("SpokeTree.create: mode must be \"Auto\" or \"Manual\", got " .. tostring(mode), 2)
+  end
+  local layer = raw.layer
+  if layer ~= nil and math.type(layer) ~= "integer" then
+    error("SpokeTree.create: layer must be an integer or nil, got " .. type(layer), 2)
+  end
+  local services = raw.services
+  if services ~= nil and type(services) ~= "table" then
+    error("SpokeTree.create: services must be a table or nil, got " .. type(services), 2)
+  end
+  local options = raw.options
+  if options ~= nil and type(options) ~= "table" then
+    error("options must be a table or nil, got " .. type(options), 2)
+  end
+  local root = raw.root
+  mode = mode or "Auto"
   if layer == nil then
     layer = mode == "Manual" and -math.maxinteger or 0
   end
-  return create(config.name or "SpokeTree", config.root, mode, layer, config.services, config.options)
+  return create(name or "SpokeTree", root, mode --[[@as Spoke.FlushMode]], layer, services, options)
 end
 
 ---@param s Spoke.TickerBuilder

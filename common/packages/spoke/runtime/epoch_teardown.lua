@@ -10,7 +10,7 @@ local function release_disposable(record)
     return pcall(value)
   end
   return pcall(function()
-    return value.dispose(value)
+    return value:dispose()
   end)
 end
 
@@ -31,7 +31,7 @@ local RELEASERS = {
     release = function(record)
       local child = record.value
       return pcall(function()
-        return child.detach(child)
+        return child:detach()
       end)
     end,
   },
@@ -43,6 +43,7 @@ local RELEASERS = {
 ---@param error_value any
 ---@param fallback_log fun(message: string, error_value: any)
 local function report(epoch, message, error_value, fallback_log)
+  message = message:format(tostring(epoch))
   local tree = epoch._tree
   if tree and tree._is_tree and tree ~= epoch and type((tree --[[@as Spoke.SpokeTreeInternal]])._log_error) == "function" then
     (tree --[[@as Spoke.SpokeTreeInternal]]):_log_error(message, error_value)
@@ -62,7 +63,7 @@ function EpochTeardown.release_from(epoch, index, fallback_log)
     if releaser then
       local ok, error_value = releaser.release(record)
       if not ok then
-        pcall(report, epoch, releaser.message:format(tostring(epoch)), error_value, fallback_log)
+        pcall(report, epoch, releaser.message, error_value, fallback_log)
       end
     end
   end
