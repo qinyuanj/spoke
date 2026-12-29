@@ -1,21 +1,11 @@
+local Epoch = require("common.packages.spoke.runtime.epoch")
 local Reaction = require("common.packages.spoke.reactive.reaction")
 local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 local State = require("common.packages.spoke.reactive.state")
 local Trigger = require("common.packages.spoke.reactive.trigger")
+local BuilderSealing = require("tests.support.builder_sealing")
 
-local SEALED_TEXT = "sealed for further changes"
-
-local function assert_wrapper_sealed(s, signal, trigger)
-  local function check(fn)
-    local ok, err = pcall(fn)
-    assert.is_false(ok)
-    assert.is_truthy(tostring(err):find(SEALED_TEXT, 1, true), tostring(err))
-  end
-  check(function() s:d(signal) end)
-  check(function() s:on_cleanup(function() end) end)
-  check(function() s:subscribe(trigger, function() end) end)
-  check(function() s:call(nil) end)
-end
+local assert_sealed = BuilderSealing.assert_sealed
 
 describe("Reaction", function()
 
@@ -244,42 +234,91 @@ describe("Reaction", function()
     tree:dispose()
   end)
 
-  it("wrapper_builder_is_reused_per_reaction_and_sealed_outside_runs", function()
+  it("tick_builder_from_run_1_is_sealed_during_run_2_without_mutations", function()
     local trigger = Trigger.new()
     local state = State.new(0)
-    local builders_a = {}
-    local builders_b = {}
-    local seen = {}
-
-    local tree_a = SpokeTree.spawn(Reaction.new(function(s)
-      builders_a[#builders_a + 1] = s
-      seen[#seen + 1] = s:d(state)
-      s:on_cleanup(function() end)
-    end, trigger))
-    local tree_b = SpokeTree.spawn(Reaction.new(function(s)
-      builders_b[#builders_b + 1] = s
-    end, trigger))
-    assert.are.same(#builders_a, 0)
-
+    local builders = {}
+    local observed = {}
+    local reaction
+    reaction = Reaction.new(function(s)
+      builders[#builders + 1] = s
+      local _ = s:d(state)
+      if #builders == 2 then
+        local first = builders[1]
+        local probe_state = State.new(4)
+        local probe_trigger = Trigger.new()
+        local child = Epoch.new("late-reaction-child")
+        local attachments_before = #reaction._attachments
+        assert_sealed(function() first:d(probe_state) end)
+        assert_sealed(function() first:on_cleanup(function() end) end)
+        assert_sealed(function() first:subscribe(probe_trigger, function() end) end)
+        assert_sealed(function() first:call(child) end)
+        assert_sealed(function() first:use(function() end) end)
+        assert_sealed(function() first:export("late", 1) end)
+        assert_sealed(function() first:import("missing") end)
+        observed.no_state_subscription = #probe_state._trigger._subs == 0
+        observed.no_trigger_subscription = #probe_trigger._subs == 0
+        observed.child_unattached = child._attached == false
+        observed.attachments_unchanged = #reaction._attachments == attachments_before
+      end
+    end, trigger)
+    local tree = SpokeTree.spawn(reaction)
+    assert.are.same(#builders, 0)
     trigger:invoke()
-    assert_wrapper_sealed(builders_a[1], state, trigger)
-    state:set(5)
+    assert.are.same(#builders, 1)
+    assert_sealed(function() builders[1]:on_cleanup(function() end) end)
     trigger:invoke()
-
-    assert.are.same(seen, { 0, 5, 5 })
-    assert.are.same(#builders_a, 3)
-    assert.are.same(#builders_b, 2)
-    assert.is_true(rawequal(builders_b[1], builders_b[2]))
-    assert.is_true(rawequal(builders_a[1], builders_a[2]))
-    assert.is_true(rawequal(builders_a[2], builders_a[3]))
-    assert.is_false(rawequal(builders_a[1], builders_b[1]))
-    assert_wrapper_sealed(builders_a[3], state, trigger)
-
-    tree_a:dispose()
-    tree_b:dispose()
+    assert.are.same(#builders, 2)
+    assert.is_true(observed.no_state_subscription)
+    assert.is_true(observed.no_trigger_subscription)
+    assert.is_true(observed.child_unattached)
+    assert.is_true(observed.attachments_unchanged)
+    assert_sealed(function() builders[2]:on_cleanup(function() end) end)
+    tree:dispose()
   end)
 
-  it("keeps the outer wrapper sealed during a nested Tick and restores it afterward", function()
+  it("tick_builder_is_sealed_after_block_error", function()
+    local trigger = Trigger.new()
+    local state = State.new(0)
+    local should_fail = false
+    local builders = {}
+    local reaction
+    reaction = Reaction.new(function(s)
+      builders[#builders + 1] = s
+      local _ = s:d(state)
+      if should_fail then
+        error("reaction-block-boom")
+      end
+    end, trigger)
+    local tree = SpokeTree.spawn_manual(reaction)
+    trigger:invoke()
+    tree:flush()
+    assert.are.same(#builders, 1)
+    tree._log_error = function() end
+    should_fail = true
+    local probe_state = State.new(3)
+    local probe_trigger = Trigger.new()
+    local attachments_before = #reaction._attachments
+    trigger:invoke()
+    tree:flush()
+    assert.is_not_nil(reaction.fault)
+    assert.is_truthy(tostring(reaction.fault.cause):find("reaction-block-boom", 1, true))
+    assert.is_not_nil(tree.fault)
+    local failing = builders[2]
+    assert.is_not_nil(failing)
+    assert_sealed(function() failing:d(probe_state) end)
+    assert_sealed(function() failing:on_cleanup(function() end) end)
+    assert_sealed(function() failing:subscribe(probe_trigger, function() end) end)
+    assert_sealed(function() failing:call(Epoch.new("after-error")) end)
+    assert_sealed(function() failing:use(function() end) end)
+    assert_sealed(function() failing:export("k", 1) end)
+    assert.are.same(#probe_state._trigger._subs, 0)
+    assert.are.same(#probe_trigger._subs, 0)
+    assert.are.same(#reaction._attachments, attachments_before)
+    tree:dispose()
+  end)
+
+  it("keeps_outer_wrapper_sealed_during_nested_tick_and_restores_it", function()
     local reaction, outer, inner
     local resumed = false
     reaction = Reaction.new(function(s)
@@ -295,10 +334,19 @@ describe("Reaction", function()
     end)
     local tree = SpokeTree.spawn_manual(reaction)
     reaction:_tick()
+    assert.is_not_nil(outer)
+    assert.is_not_nil(inner)
     assert.is_false(rawequal(outer, inner))
-    local state, trigger = State.new(0), Trigger.new()
-    assert_wrapper_sealed(inner, state, trigger)
-    assert_wrapper_sealed(outer, state, trigger)
+    local probe_state = State.new(0)
+    local probe_trigger = Trigger.new()
+    assert_sealed(function() outer:d(probe_state) end)
+    assert_sealed(function() outer:on_cleanup(function() end) end)
+    assert_sealed(function() outer:subscribe(probe_trigger, function() end) end)
+    assert_sealed(function() outer:call(Epoch.new("after-outer")) end)
+    assert_sealed(function() inner:d(probe_state) end)
+    assert_sealed(function() inner:on_cleanup(function() end) end)
+    assert.are.same(#probe_state._trigger._subs, 0)
+    assert.are.same(#probe_trigger._subs, 0)
     tree:dispose()
     assert.is_true(resumed)
   end)

@@ -1,19 +1,14 @@
 local Computation = require("common.packages.spoke.reactive.computation")
 local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
+local EpochFrame = require("common.packages.spoke.runtime.epoch_frame")
 local Memo = require("common.packages.spoke.reactive.memo")
+local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 local State = require("common.packages.spoke.reactive.state")
 local Trigger = require("common.packages.spoke.reactive.trigger")
-local EpochFrame = require("common.packages.spoke.runtime.epoch_frame")
-local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
+local BuilderSealing = require("tests.support.builder_sealing")
 
-local SEALED_TEXT = "sealed for further changes"
-
-local function assert_sealed(fn)
-  local ok, err = pcall(fn)
-  assert.is_false(ok)
-  assert.is_truthy(tostring(err):find(SEALED_TEXT, 1, true), tostring(err))
-end
+local assert_sealed = BuilderSealing.assert_sealed
 
 -- Minimal Computation subclass driving an EffectBuilder, standing in for
 -- Effect (ported later).
@@ -70,6 +65,41 @@ describe("Memo", function()
     assert.are.same(sum:now(), 30)
 
     tree:dispose()
+  end)
+
+  it("recompute_switches_dynamic_dependencies", function()
+    local gate = State.new(true)
+    local a = State.new(1)
+    local b = State.new(10)
+    local runs = 0
+    local cleanups = {}
+
+    local memo = Memo.new(function(m)
+      runs = runs + 1
+      local value = m:d(gate) and m:d(a) or m:d(b)
+      m:on_cleanup(function()
+        cleanups[#cleanups + 1] = value
+      end)
+      return value
+    end)
+    local tree = SpokeTree.spawn(memo)
+
+    assert.are.same(memo:now(), 1)
+    gate:set(false)
+    assert.are.same(memo:now(), 10)
+    assert.are.same(runs, 2)
+
+    a:set(99)
+    assert.are.same(runs, 2)
+    assert.are.same(memo:now(), 10)
+
+    b:set(20)
+    assert.are.same(memo:now(), 20)
+    assert.are.same(runs, 3)
+    assert.are.same(cleanups, { 1, 10 })
+
+    tree:dispose()
+    assert.are.same(cleanups, { 1, 10, 20 })
   end)
 
   it("same_computed_value_does_not_propagate", function()
@@ -315,107 +345,70 @@ describe("Memo", function()
     tree:dispose()
   end)
 
-  it("tick_builder_is_direct_single_table_and_reused", function()
+  it("tick_builder_from_run_1_is_sealed_during_run_2_without_mutations", function()
     local src = State.new(1)
     local builders = {}
-    local active_in_window = {}
-    local s_fields_nil = {}
-    local tracker_bound = {}
+    local observed = {}
     local memo
     memo = Memo.new(function(m)
       builders[#builders + 1] = m
-      active_in_window[#active_in_window + 1] = m._active
-      s_fields_nil[#s_fields_nil + 1] = (m._s == nil)
-      tracker_bound[#tracker_bound + 1] = (m._tracker == memo._tracker)
-      return m:d(src)
-    end)
-    local tree = SpokeTree.spawn(memo)
-
-    src:set(2)
-    src:set(3)
-
-    assert.are.same(#builders, 3)
-    assert.is_true(rawequal(builders[1], builders[2]))
-    assert.is_true(rawequal(builders[2], builders[3]))
-    for i = 1, 3 do
-      assert.is_true(active_in_window[i])
-      assert.is_true(s_fields_nil[i])
-      assert.is_true(tracker_bound[i])
-      assert.are.equal(builders[i]._owner, memo)
-      assert.is_not_nil(builders[i]._frame_handle)
-    end
-
-    -- Reused builder is sealed outside every active Tick window.
-    assert.is_false(builders[3]._active)
-    assert_sealed(function() builders[3]:d(src) end)
-    assert_sealed(function() builders[3]:on_cleanup(function() end) end)
-    tree:dispose()
-    assert_sealed(function() builders[1]:on_cleanup(function() end) end)
-  end)
-
-  it("recompute_switches_dynamic_deps_and_runs_cleanup_with_reused_builder", function()
-    local gate = State.new(true)
-    local a = State.new(1)
-    local b = State.new(10)
-    local builders = {}
-    local cleanups = {}
-    local runs = 0
-
-    local memo = Memo.new(function(m)
-      runs = runs + 1
-      builders[#builders + 1] = m
-      local value = m:d(gate) and m:d(a) or m:d(b)
-      m:on_cleanup(function()
-        cleanups[#cleanups + 1] = value
-      end)
+      local value = m:d(src)
+      if #builders == 2 then
+        local first = builders[1]
+        local probe_src = State.new(7)
+        local attachments_before = #memo._attachments
+        assert_sealed(function() first:d(probe_src) end)
+        assert_sealed(function() first:on_cleanup(function() end) end)
+        observed.no_subscription = #probe_src._trigger._subs == 0
+        observed.attachments_unchanged = #memo._attachments == attachments_before
+      end
       return value
     end)
     local tree = SpokeTree.spawn(memo)
-
-    assert.are.same(memo:now(), 1)
-    gate:set(false)
-    assert.are.same(memo:now(), 10)
-    a:set(99)
-    assert.are.same(runs, 2)
-    assert.are.same(memo:now(), 10)
-    b:set(20)
-    assert.are.same(memo:now(), 20)
-    assert.are.same(runs, 3)
-    assert.are.same(cleanups, { 1, 10 })
-    assert.is_true(rawequal(builders[1], builders[2]))
-    assert.is_true(rawequal(builders[2], builders[3]))
-    assert_sealed(function() builders[1]:d(a) end)
+    assert.are.same(#builders, 1)
+    assert_sealed(function() builders[1]:d(src) end)
     assert_sealed(function() builders[1]:on_cleanup(function() end) end)
-
+    src:set(2)
+    assert.are.same(#builders, 2)
+    assert.is_true(observed.no_subscription)
+    assert.is_true(observed.attachments_unchanged)
+    assert.are.same(memo:now(), 2)
+    assert_sealed(function() builders[2]:on_cleanup(function() end) end)
     tree:dispose()
-    assert.are.same(cleanups, { 1, 10, 20 })
   end)
 
   it("selector_error_seals_memo_builder_and_preserves_fault", function()
     local src = State.new(1)
     local should_fail = false
-    local captured
-    local memo = Memo.new(function(m)
-      captured = m
-      local v = m:d(src)
+    local builders = {}
+    local memo
+    memo = Memo.new(function(m)
+      builders[#builders + 1] = m
+      local value = m:d(src)
       if should_fail then
         error("memo-selector-boom")
       end
-      return v
+      return value
     end)
     local tree = SpokeTree.spawn_manual(memo)
     tree:flush()
     assert.is_nil(memo.fault)
-
+    assert.are.same(#builders, 1)
     tree._log_error = function() end
     should_fail = true
+    local probe_src = State.new(2)
+    local attachments_before = #memo._attachments
     src:set(2)
     tree:flush()
-
     assert.is_not_nil(memo.fault)
     assert.is_truthy(tostring(memo.fault.cause):find("memo-selector-boom", 1, true))
-    assert_sealed(function() captured:d(src) end)
-    assert_sealed(function() captured:on_cleanup(function() end) end)
+    assert.is_not_nil(tree.fault)
+    local failing = builders[2]
+    assert.is_not_nil(failing)
+    assert_sealed(function() failing:d(probe_src) end)
+    assert_sealed(function() failing:on_cleanup(function() end) end)
+    assert.are.same(#probe_src._trigger._subs, 0)
+    assert.are.same(#memo._attachments, attachments_before)
     tree:dispose()
   end)
 
@@ -436,19 +429,16 @@ describe("Memo", function()
         return v
       end
       outer_seen = m
-
       local inner_ok = EpochFrame.run(memo, "Tick", function(inner_m)
         inner_seen = inner_m
         outer_in_inner_ok = pcall(function() m:d(src) end)
         inner_m:on_cleanup(function() end)
       end)
       assert.is_true(inner_ok)
-      -- Pop inner frame after checking inner builder sealed before pop.
-      local sealed_before_pop = pcall(function() inner_m:on_cleanup(function() end) end)
+      local sealed_before_pop = pcall(function() inner_seen:on_cleanup(function() end) end)
       assert.is_false(sealed_before_pop)
       SpokeRuntime.pop()
       outer_mutated_after_pop = pcall(function() m:on_cleanup(function() end) end)
-
       local inner_err_builder
       local ok2, err2 = EpochFrame.run(memo, "Tick", function(in_b)
         inner_err_builder = in_b
@@ -464,15 +454,14 @@ describe("Memo", function()
     end)
     local tree = SpokeTree.spawn(memo)
     tree:dispose()
-
     assert.is_not_nil(outer_seen)
     assert.is_not_nil(inner_seen)
     assert.is_false(rawequal(outer_seen, inner_seen))
-    assert.is_false(outer_in_inner_ok, "outer MemoBuilder must be sealed while inner window on top")
-    assert.is_true(outer_mutated_after_pop, "outer MemoBuilder mutability restored after inner pop")
+    assert.is_false(outer_in_inner_ok)
+    assert.is_true(outer_mutated_after_pop)
     assert.is_false(inner_err_ok)
     assert.is_truthy(tostring(inner_after_err_result):find("inner-memo-boom", 1, true))
-    assert.is_true(outer_after_inner_err, "outer MemoBuilder usable after inner error window pops")
+    assert.is_true(outer_after_inner_err)
     assert.is_not_nil(inner_err_seen)
     assert.is_false(rawequal(inner_err_seen, outer_seen))
     assert_sealed(function() outer_seen:d(src) end)

@@ -262,7 +262,10 @@ describe("SE sandbox lane", function()
           count = select("#", ...)
           tree, err = ...
         end
-        capture(spoke.SpokeTree.spawn(Root.new(), nil, { rollback_on_error = true }))
+        capture(spoke.SpokeTree.create({
+          root = Root.new(),
+          options = { rollback_on_error = true },
+        }))
       end)
       return {
         ok = ok,
