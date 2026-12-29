@@ -1,16 +1,11 @@
 local Epoch = require("common.packages.spoke.runtime.epoch")
 local EpochFrame = require("common.packages.spoke.runtime.epoch_frame")
-local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 local SpokeHandle = require("common.packages.spoke.runtime.spoke_handle")
 local SpokeException = require("common.packages.spoke.runtime.spoke_exception")
+local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
+local BuilderSealing = require("tests.support.builder_sealing")
 
-local SEALED_TEXT = "sealed for further changes"
-
-local function assert_sealed(fn)
-  local ok, err = pcall(fn)
-  assert.is_false(ok)
-  assert.is_truthy(tostring(err):find(SEALED_TEXT, 1, true), tostring(err))
-end
+local assert_sealed = BuilderSealing.assert_sealed
 
 local function attach_root(epoch, services, tree)
   epoch:_attach(nil, 0, nil, services, tree or epoch)
@@ -278,200 +273,6 @@ describe("Epoch", function()
       captured:on_cleanup(function() end)
     end)
     assert.is_false(ok)
-  end)
-
-  it("consecutive_non_nested_ticks_reuse_builder_per_owner_only", function()
-    local init_builders = {}
-    local tick_builders = {}
-    local definition = {
-      init = function(_, s)
-        init_builders[#init_builders + 1] = s
-        return function(tick_s)
-          tick_builders[#tick_builders + 1] = tick_s
-        end
-      end,
-    }
-    local Root = Epoch.extend("Root", definition)
-    local Other = Epoch.extend("Other", definition)
-
-    local first = attach_root(Root.new())
-    local second = attach_root(Other.new())
-    first:_tick()
-    first:_tick()
-    second:_tick()
-
-    -- tick_builders holds first tick 1, first tick 2, second tick 1.
-    assert.are.same(#tick_builders, 3)
-    assert.is_true(rawequal(tick_builders[1], tick_builders[2]))
-    assert.is_false(rawequal(tick_builders[1], tick_builders[3]))
-    assert.is_false(rawequal(init_builders[1], tick_builders[1]))
-    assert.is_false(rawequal(init_builders[1], tick_builders[2]))
-    assert.is_false(rawequal(init_builders[2], tick_builders[3]))
-
-    local init_s = init_builders[1]
-    assert_sealed(function() init_s:on_cleanup(function() end) end)
-    assert_sealed(function() init_s:call(Epoch.new("late-child")) end)
-
-    first:detach()
-    second:detach()
-  end)
-
-  it("init_builder_stays_sealed_during_later_tick", function()
-    local init_s
-    local tick_s
-    local sealed_during_tick = {}
-    local Root = Epoch.extend("Root", {
-      init = function(_, s)
-        init_s = s
-        return function(tick_builder)
-          tick_s = tick_builder
-          sealed_during_tick.cleanup = pcall(function()
-            init_s:on_cleanup(function() end)
-          end)
-          sealed_during_tick.call = pcall(function()
-            init_s:call(Epoch.new("child"))
-          end)
-          sealed_during_tick.use = pcall(function()
-            init_s:use(function() end)
-          end)
-        end
-      end,
-    })
-    local root = attach_root(Root.new())
-    root:_tick()
-
-    assert.is_false(rawequal(init_s, tick_s))
-    assert.is_false(sealed_during_tick.cleanup)
-    assert.is_false(sealed_during_tick.call)
-    assert.is_false(sealed_during_tick.use)
-    root:detach()
-  end)
-
-  it("nested_tick_window_blocks_outer_and_restores_outer_frame_after_pop", function()
-    local scheduler = { calls = 0 }
-    function scheduler:_schedule()
-      self.calls = self.calls + 1
-    end
-    local ports
-    local outer_builders = {}
-    local inner_builder
-    local outer_handle
-    local blocked_in_inner = {}
-    local blocked_after_inner_run = {}
-    local restore_ok_before_pop
-    local outer_mutate_ok_after_pop = {}
-    local scheduler_calls_before_outer_pop
-    local nested_once = true
-    local root
-
-    local Root = Epoch.extend("Root", {
-      auto_arm_tick_after_init = false,
-      init = function(_, s)
-        ports = s:ports()
-        return function(tick_s)
-          outer_builders[#outer_builders + 1] = tick_s
-          if not nested_once then
-            return
-          end
-          nested_once = false
-          outer_handle = root._frame_handle
-
-          local ok = EpochFrame.run(root, "Tick", function(inner_s)
-            inner_builder = inner_s
-            blocked_in_inner.cleanup = pcall(function()
-              tick_s:on_cleanup(function() end)
-            end)
-            blocked_in_inner.use = pcall(function()
-              tick_s:use(function() end)
-            end)
-            blocked_in_inner.export = pcall(function()
-              tick_s:export("inner-key", 1)
-            end)
-            blocked_in_inner.ports = pcall(function()
-              tick_s:ports()
-            end)
-          end)
-          assert.is_true(ok)
-          blocked_after_inner_run.inner_cleanup = pcall(function()
-            inner_s:on_cleanup(function() end)
-          end)
-          blocked_after_inner_run.inner_export = pcall(function()
-            inner_s:export("k", 2)
-          end)
-          blocked_after_inner_run.outer_cleanup = pcall(function()
-            tick_s:on_cleanup(function() end)
-          end)
-          restore_ok_before_pop = (root._frame_handle == outer_handle)
-
-          SpokeRuntime.pop()
-          outer_mutate_ok_after_pop.cleanup = pcall(function()
-            tick_s:on_cleanup(function() end)
-          end)
-          outer_mutate_ok_after_pop.export = pcall(function()
-            tick_s:export("after-inner", true)
-          end)
-          outer_mutate_ok_after_pop.use = pcall(function()
-            tick_s:use(function() end)
-          end)
-          ports:request_tick()
-          scheduler_calls_before_outer_pop = scheduler.calls
-        end
-      end,
-    })
-
-    root = attach_root(Root.new(), nil, scheduler)
-    assert.are.same(scheduler.calls, 0)
-
-    root:_tick()
-    assert.is_false(blocked_in_inner.cleanup)
-    assert.is_false(blocked_in_inner.use)
-    assert.is_false(blocked_in_inner.export)
-    assert.is_false(blocked_in_inner.ports)
-    assert.is_false(blocked_after_inner_run.inner_cleanup)
-    assert.is_false(blocked_after_inner_run.inner_export)
-    assert.is_false(blocked_after_inner_run.outer_cleanup)
-    assert.is_true(restore_ok_before_pop)
-    assert.is_true(outer_mutate_ok_after_pop.cleanup)
-    assert.is_true(outer_mutate_ok_after_pop.export)
-    assert.is_true(outer_mutate_ok_after_pop.use)
-    assert.are.same(scheduler_calls_before_outer_pop, 0)
-    assert.are.same(scheduler.calls, 1)
-
-    local outer_b = outer_builders[1]
-    assert.is_false(rawequal(outer_b, inner_builder))
-    assert_sealed(function() outer_b:on_cleanup(function() end) end)
-    assert_sealed(function() outer_b:use(function() end) end)
-    assert_sealed(function() inner_builder:on_cleanup(function() end) end)
-    assert_sealed(function() inner_builder:call(Epoch.new("inner-child")) end)
-
-    -- Outer cached Tick builder survives the nested window and is reused next Tick.
-    root:_tick()
-    assert.is_true(rawequal(outer_builders[2], outer_b))
-    root:detach()
-  end)
-
-  it("tick_builder_is_sealed_after_user_block_error", function()
-    local captured
-    local Root = Epoch.extend("Root", {
-      auto_arm_tick_after_init = false,
-      init = function()
-        return function(tick_s)
-          captured = tick_s
-          error("tick-window-boom")
-        end
-      end,
-    })
-    local root = attach_root(Root.new())
-    local ok, err = pcall(function() root:_tick() end)
-
-    assert.is_false(ok)
-    assert.is_true(SpokeException.is(root.fault))
-    assert.is_truthy(tostring(err):find("tick-window-boom", 1, true))
-    assert_sealed(function() captured:on_cleanup(function() end) end)
-    assert_sealed(function() captured:use(function() end) end)
-    assert_sealed(function() captured:call(Epoch.new("after-error")) end)
-    assert_sealed(function() captured:export("k", 1) end)
-    root:detach()
   end)
 
   it("captured_ports_request_ticks_and_coalesces_until_tick", function()
@@ -1022,6 +823,243 @@ describe("Epoch", function()
     root:_tick()
     assert.is_true(root.is_detached)
     assert.are.same(scheduler.calls, 1)
+  end)
+
+  it("tick_builder_from_run_1_is_sealed_during_run_2_and_blocks_mutations", function()
+    local scheduler = { calls = 0 }
+    function scheduler:_schedule()
+      self.calls = self.calls + 1
+    end
+    local owner
+    local ports
+    local builders = {}
+    local observed = {}
+    local Root = Epoch.extend("Root", {
+      auto_arm_tick_after_init = false,
+      init = function(self, s)
+        owner = self
+        ports = s:ports()
+        return function(tick_s)
+          builders[#builders + 1] = tick_s
+          if #builders == 2 then
+            local first = builders[1]
+            local child = Epoch.new("late-child")
+            local probe_resource_disposed = false
+            local cleanup_ran = false
+            local attachments_before = #owner._attachments
+            assert_sealed(function() first:call(child) end)
+            assert_sealed(function()
+              first:use({
+                dispose = function()
+                  probe_resource_disposed = true
+                end,
+              })
+            end)
+            assert_sealed(function()
+              first:on_cleanup(function()
+                cleanup_ran = true
+              end)
+            end)
+            assert_sealed(function() first:export("late-key", 1) end)
+            assert_sealed(function() first:ports() end)
+            observed.child_unattached = child._attached == false
+            observed.attachments_unchanged = #owner._attachments == attachments_before
+            observed.resource_not_disposed = not probe_resource_disposed
+            observed.cleanup_not_run = not cleanup_ran
+          end
+        end
+      end,
+    })
+    local root = attach_root(Root.new(), nil, scheduler)
+    root:_tick()
+    assert.are.same(#builders, 1)
+    assert_sealed(function() builders[1]:on_cleanup(function() end) end)
+    root:_tick()
+    assert.are.same(#builders, 2)
+    assert.is_true(observed.child_unattached)
+    assert.is_true(observed.attachments_unchanged)
+    assert.is_true(observed.resource_not_disposed)
+    assert.is_true(observed.cleanup_not_run)
+    assert_sealed(function() builders[2]:on_cleanup(function() end) end)
+    assert_sealed(function() builders[1]:use(function() end) end)
+    ports:request_tick()
+    assert.are.same(scheduler.calls, 1)
+    root:detach()
+    ports:request_tick()
+    assert.are.same(scheduler.calls, 1)
+  end)
+
+  it("tick_builder_is_sealed_after_tick_error", function()
+    local captured
+    local owner
+    local Root = Epoch.extend("Root", {
+      auto_arm_tick_after_init = false,
+      init = function(self)
+        owner = self
+        return function(tick_s)
+          captured = tick_s
+          error("tick-window-boom")
+        end
+      end,
+    })
+    local root = attach_root(Root.new())
+    local ok, err = pcall(function() root:_tick() end)
+    assert.is_false(ok)
+    assert.is_true(SpokeException.is(root.fault))
+    assert.is_truthy(tostring(err):find("tick-window-boom", 1, true))
+    local attachments_before = #owner._attachments
+    assert_sealed(function() captured:on_cleanup(function() end) end)
+    assert_sealed(function() captured:use(function() end) end)
+    assert_sealed(function() captured:call(Epoch.new("after-error")) end)
+    assert_sealed(function() captured:export("k", 1) end)
+    assert_sealed(function() captured:ports() end)
+    assert.are.same(#owner._attachments, attachments_before)
+    root:detach()
+  end)
+
+  it("nested_tick_window_blocks_outer_and_restores_outer_frame_after_pop", function()
+    local scheduler = { calls = 0 }
+    function scheduler:_schedule()
+      self.calls = self.calls + 1
+    end
+    local ports
+    local outer_builders = {}
+    local inner_builder
+    local outer_handle
+    local blocked_in_inner = {}
+    local blocked_after_inner_run = {}
+    local restore_ok_before_pop
+    local outer_mutate_ok_after_pop = {}
+    local scheduler_calls_before_outer_pop
+    local nested_once = true
+    local root
+    local Root = Epoch.extend("Root", {
+      auto_arm_tick_after_init = false,
+      init = function(_, s)
+        ports = s:ports()
+        return function(tick_s)
+          outer_builders[#outer_builders + 1] = tick_s
+          if not nested_once then
+            return
+          end
+          nested_once = false
+          outer_handle = root._frame_handle
+
+          local ok = EpochFrame.run(root, "Tick", function(inner_s)
+            inner_builder = inner_s
+            blocked_in_inner.cleanup = pcall(function()
+              tick_s:on_cleanup(function() end)
+            end)
+            blocked_in_inner.use = pcall(function()
+              tick_s:use(function() end)
+            end)
+            blocked_in_inner.export = pcall(function()
+              tick_s:export("inner-key", 1)
+            end)
+            blocked_in_inner.ports = pcall(function()
+              tick_s:ports()
+            end)
+          end)
+          assert.is_true(ok)
+          blocked_after_inner_run.inner_cleanup = pcall(function()
+            inner_builder:on_cleanup(function() end)
+          end)
+          blocked_after_inner_run.inner_export = pcall(function()
+            inner_builder:export("k", 2)
+          end)
+          blocked_after_inner_run.outer_cleanup = pcall(function()
+            tick_s:on_cleanup(function() end)
+          end)
+          restore_ok_before_pop = (root._frame_handle == outer_handle)
+
+          SpokeRuntime.pop()
+          outer_mutate_ok_after_pop.cleanup = pcall(function()
+            tick_s:on_cleanup(function() end)
+          end)
+          outer_mutate_ok_after_pop.export = pcall(function()
+            tick_s:export("after-inner", true)
+          end)
+          outer_mutate_ok_after_pop.use = pcall(function()
+            tick_s:use(function() end)
+          end)
+          ports:request_tick()
+          scheduler_calls_before_outer_pop = scheduler.calls
+        end
+      end,
+    })
+    root = attach_root(Root.new(), nil, scheduler)
+    assert.are.same(scheduler.calls, 0)
+
+    root:_tick()
+    assert.is_false(blocked_in_inner.cleanup)
+    assert.is_false(blocked_in_inner.use)
+    assert.is_false(blocked_in_inner.export)
+    assert.is_false(blocked_in_inner.ports)
+    assert.is_false(blocked_after_inner_run.inner_cleanup)
+    assert.is_false(blocked_after_inner_run.inner_export)
+    assert.is_false(blocked_after_inner_run.outer_cleanup)
+    assert.is_true(restore_ok_before_pop)
+    assert.is_true(outer_mutate_ok_after_pop.cleanup)
+    assert.is_true(outer_mutate_ok_after_pop.export)
+    assert.is_true(outer_mutate_ok_after_pop.use)
+    assert.are.same(scheduler_calls_before_outer_pop, 0)
+    assert.are.same(scheduler.calls, 1)
+
+    local outer_b = outer_builders[1]
+    assert.is_false(rawequal(outer_b, inner_builder))
+    assert_sealed(function() outer_b:on_cleanup(function() end) end)
+    assert_sealed(function() outer_b:use(function() end) end)
+    assert_sealed(function() inner_builder:on_cleanup(function() end) end)
+    assert_sealed(function() inner_builder:call(Epoch.new("inner-child")) end)
+
+    root:_tick()
+    assert_sealed(function() outer_b:on_cleanup(function() end) end)
+    ports:request_tick()
+    assert.are.same(scheduler.calls, 2)
+    root:detach()
+  end)
+
+  it("child_detach_lookup_error_is_reported_and_remaining_attachments_run", function()
+    local events = {}
+    local Child = Epoch.extend("Child", {
+      init = function(_, s)
+        s:on_cleanup(function()
+          events[#events + 1] = "child-cleanup"
+        end)
+      end,
+    })
+    local child = Child.new()
+    local Root = Epoch.extend("Root", {
+      init = function(_, s)
+        s:on_cleanup(function()
+          events[#events + 1] = "root-cleanup"
+        end)
+        s:call(child)
+      end,
+    })
+    local captured = {}
+    local previous_logger = Epoch._log_error
+    Epoch._log_error = function(message, error_value)
+      captured[#captured + 1] = { message = message, error_value = error_value }
+    end
+    local root = attach_root(Root.new())
+    local child_mt = getmetatable(child)
+    setmetatable(child, {
+      __index = function(_, key)
+        if key == "detach" then
+          error("detach-lookup-boom")
+        end
+        return child_mt.__index[key]
+      end,
+    })
+    local ok, err = pcall(function() root:detach() end)
+    Epoch._log_error = previous_logger
+    assert.is_true(ok, tostring(err))
+    assert.is_true(root.is_detached)
+    assert.are.same(events, { "root-cleanup" })
+    assert.are.same(#captured, 1)
+    assert.is_truthy(captured[1].message:find("Failed to cleanup child", 1, true))
+    assert.is_truthy(tostring(captured[1].error_value):find("detach-lookup-boom", 1, true))
   end)
 
 end)

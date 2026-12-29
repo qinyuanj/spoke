@@ -1,23 +1,15 @@
 local Effect = require("common.packages.spoke.reactive.effect")
 local EffectBuilder = require("common.packages.spoke.reactive.effect_builder")
+local Epoch = require("common.packages.spoke.runtime.epoch")
+local EpochFrame = require("common.packages.spoke.runtime.epoch_frame")
 local SpokeError = require("common.packages.spoke.runtime.spoke_error")
+local SpokeRuntime = require("common.packages.spoke.runtime.spoke_runtime")
 local SpokeTree = require("common.packages.spoke.runtime.spoke_tree")
 local State = require("common.packages.spoke.reactive.state")
 local Trigger = require("common.packages.spoke.reactive.trigger")
+local BuilderSealing = require("tests.support.builder_sealing")
 
-local SEALED_TEXT = "sealed for further changes"
-
-local function assert_wrapper_sealed(s, signal, trigger)
-  local function check(fn)
-    local ok, err = pcall(fn)
-    assert.is_false(ok)
-    assert.is_truthy(tostring(err):find(SEALED_TEXT, 1, true), tostring(err))
-  end
-  check(function() s:d(signal) end)
-  check(function() s:on_cleanup(function() end) end)
-  check(function() s:subscribe(trigger, function() end) end)
-  check(function() s:call(nil) end)
-end
+local assert_sealed = BuilderSealing.assert_sealed
 
 describe("Effect", function()
 
@@ -582,130 +574,129 @@ describe("Effect", function()
     assert.are.equal(eff._triggers[1], t1)
   end)
 
-  it("wrapper_builder_is_reused_per_effect_and_sealed_between_runs", function()
+  it("tick_builder_from_run_1_is_sealed_during_run_2_without_mutations", function()
     local trigger = Trigger.new()
     local state = State.new(1)
-    local builders_a = {}
-    local builders_b = {}
-    local runs_b = 0
-    local cleanup_can_mutate
-
-    local tree_a = SpokeTree.spawn(Effect.new(function(s)
-      builders_a[#builders_a + 1] = s
-      local _ = s:d(state)
-      s:on_cleanup(function()
-        cleanup_can_mutate = pcall(s.use, s, function() end)
-      end)
-    end, trigger))
-    local tree_b = SpokeTree.spawn(Effect.new(function(s)
-      builders_b[#builders_b + 1] = s
-      runs_b = runs_b + 1
-    end, trigger))
-
-    assert.are.same(#builders_a, 1)
-    assert.are.same(#builders_b, 1)
-    assert_wrapper_sealed(builders_a[1], state, trigger)
-
-    trigger:invoke()
-    trigger:invoke()
-
-    assert.are.same(#builders_a, 3)
-    assert.are.same(runs_b, 3)
-    assert.is_false(cleanup_can_mutate)
-    assert.is_true(rawequal(builders_a[1], builders_a[2]))
-    assert.is_true(rawequal(builders_a[2], builders_a[3]))
-    assert.is_false(rawequal(builders_a[1], builders_b[1]))
-    assert_wrapper_sealed(builders_a[1], state, trigger)
-
-    tree_a:dispose()
-    tree_b:dispose()
-    assert_wrapper_sealed(builders_a[1], state, trigger)
-  end)
-
-  it("signal_effect_reuses_wrapper_and_runs_post_block_attachments", function()
-    local selector = State.new(true)
-    local a = State.new(1)
-    local b = State.new(100)
     local builders = {}
-    local disposed_resources = 0
-    local derived = Effect.new(function(s)
+    local observed = {}
+    local effect
+    effect = Effect.new(function(s)
       builders[#builders + 1] = s
-      local _ = s:d(selector)
-      s:use(function()
-        disposed_resources = disposed_resources + 1
-      end)
-      s:effect(function(inner)
-        inner:on_cleanup(function() end)
-      end)
-      if selector:now() then
-        return a
+      local _ = s:d(state)
+      if #builders == 2 then
+        local first = builders[1]
+        local probe_state = State.new(5)
+        local probe_trigger = Trigger.new()
+        local child = Epoch.new("late-effect-child")
+        local attachments_before = #effect._attachments
+        assert_sealed(function() first:d(probe_state) end)
+        assert_sealed(function() first:on_cleanup(function() end) end)
+        assert_sealed(function() first:subscribe(probe_trigger, function() end) end)
+        assert_sealed(function() first:call(child) end)
+        assert_sealed(function() first:use(function() end) end)
+        assert_sealed(function() first:export("late", 1) end)
+        assert_sealed(function() first:import("missing") end)
+        assert_sealed(function() first:log("late log") end)
+        assert_sealed(function() first:memo(function() return 1 end) end)
+        assert_sealed(function() first:effect(function() end) end)
+        assert_sealed(function() first:dock("late-dock") end)
+        observed.no_dynamic_subscription = #probe_state._trigger._subs == 0
+        observed.no_trigger_subscription = #probe_trigger._subs == 0
+        observed.child_unattached = child._attached == false
+        observed.attachments_unchanged = #effect._attachments == attachments_before
       end
-      return b
-    end)
-    local tree = SpokeTree.spawn(derived)
-
-    assert.are.same(derived:now(), 1)
-    a:set(2)
-    assert.are.same(derived:now(), 2)
-
-    selector:set(false)
-    assert.are.same(derived:now(), 100)
-    b:set(200)
-    assert.are.same(derived:now(), 200)
-    a:set(3)
-    assert.are.same(derived:now(), 200)
-
+    end, trigger)
+    local tree = SpokeTree.spawn(effect)
+    assert.are.same(#builders, 1)
+    assert_sealed(function() builders[1]:on_cleanup(function() end) end)
+    trigger:invoke()
     assert.are.same(#builders, 2)
-    assert.is_true(rawequal(builders[1], builders[2]))
-    assert.are.same(disposed_resources, 1)
-    assert_wrapper_sealed(builders[2], a, selector)
+    assert.is_true(observed.no_dynamic_subscription)
+    assert.is_true(observed.no_trigger_subscription)
+    assert.is_true(observed.child_unattached)
+    assert.is_true(observed.attachments_unchanged)
+    assert_sealed(function() builders[2]:on_cleanup(function() end) end)
+    assert_sealed(function() builders[1]:use(function() end) end)
     tree:dispose()
-    assert.are.same(disposed_resources, 2)
   end)
 
-  it("block_error_seals_wrapper_and_cleans_dropped_dynamic_dependency", function()
+  it("tick_builder_is_sealed_after_block_error", function()
     local trigger = Trigger.new()
-    local src = State.new(0)
-    local extra = State.new(0)
+    local state = State.new(0)
     local should_fail = false
-    local captured
-    local disposed_extra = 0
-    local real_subscribe = extra.subscribe
-    extra.subscribe = function(self, fn)
-      local handle = real_subscribe(self, fn)
-      local real_dispose = handle.dispose
-      return {
-        dispose = function()
-          disposed_extra = disposed_extra + 1
-          real_dispose(handle)
-        end,
-      }
-    end
-
-    local eff = Effect.new(function(s)
-      captured = s
-      local _ = s:d(src)
+    local builders = {}
+    local effect
+    effect = Effect.new(function(s)
+      builders[#builders + 1] = s
+      local _ = s:d(state)
       if should_fail then
         error("effect-block-boom")
       end
-      local _ = s:d(extra)
     end, trigger)
-    local tree = SpokeTree.spawn_manual(eff)
+    local tree = SpokeTree.spawn_manual(effect)
     tree:flush()
-    assert.are.same(disposed_extra, 0)
-    assert_wrapper_sealed(captured, src, trigger)
-
+    assert.are.same(#builders, 1)
+    assert_sealed(function() builders[1]:d(state) end)
     tree._log_error = function() end
+    local probe_state = State.new(9)
+    local probe_trigger = Trigger.new()
+    local attachments_before = #effect._attachments
     should_fail = true
     trigger:invoke()
     tree:flush()
-
-    assert.is_not_nil(eff.fault)
-    assert.is_truthy(tostring(eff.fault.cause):find("effect-block-boom", 1, true))
+    assert.is_not_nil(effect.fault)
+    assert.is_truthy(tostring(effect.fault.cause):find("effect-block-boom", 1, true))
     assert.is_not_nil(tree.fault)
-    assert.are.same(disposed_extra, 1)
-    assert_wrapper_sealed(captured, src, trigger)
+    local failing = builders[2]
+    assert.is_not_nil(failing)
+    assert_sealed(function() failing:d(probe_state) end)
+    assert_sealed(function() failing:on_cleanup(function() end) end)
+    assert_sealed(function() failing:subscribe(probe_trigger, function() end) end)
+    assert_sealed(function() failing:call(Epoch.new("after-error")) end)
+    assert_sealed(function() failing:use(function() end) end)
+    assert_sealed(function() failing:export("k", 1) end)
+    assert.are.same(#probe_state._trigger._subs, 0)
+    assert.are.same(#probe_trigger._subs, 0)
+    assert.are.same(#effect._attachments, attachments_before)
+    assert_sealed(function() builders[1]:on_cleanup(function() end) end)
     tree:dispose()
+  end)
+
+  it("nested_tick_window_keeps_outer_effect_builder_blocked_then_restores_it", function()
+    local trigger = Trigger.new()
+    local effect
+    local outer_builder
+    local inner_builder
+    local observed = {}
+    local cleanup_registered = false
+    effect = Effect.new(function(s)
+      if outer_builder ~= nil then
+        return
+      end
+      outer_builder = s
+      local ok = EpochFrame.run(effect, "Tick", function(inner_tick)
+        inner_builder = inner_tick
+        observed.outer_blocked_inner = pcall(function() s:on_cleanup(function() end) end)
+        observed.d_blocked_inner = pcall(function() s:d(State.new(0)) end)
+      end)
+      assert.is_true(ok)
+      observed.outer_blocked_before_pop = pcall(function() s:export("between", 1) end)
+      SpokeRuntime.pop()
+      observed.outer_restored_after_pop = pcall(function()
+        s:on_cleanup(function() cleanup_registered = true end)
+      end)
+    end, trigger)
+    local tree = SpokeTree.spawn(effect)
+    assert.is_not_nil(outer_builder)
+    assert.is_not_nil(inner_builder)
+    assert.is_false(observed.outer_blocked_inner)
+    assert.is_false(observed.d_blocked_inner)
+    assert.is_false(observed.outer_blocked_before_pop)
+    assert.is_true(observed.outer_restored_after_pop)
+    assert_sealed(function() outer_builder:on_cleanup(function() end) end)
+    assert_sealed(function() inner_builder:on_cleanup(function() end) end)
+    tree:dispose()
+    assert.is_true(cleanup_registered)
   end)
 
 end)
