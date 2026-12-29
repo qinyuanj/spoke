@@ -121,10 +121,7 @@ end
 ```
 
 `s` is valid only while the callback is executing. A captured builder used after its mutation
-window has ended raises while the builder is sealed. A later, non-nested Tick of the same owner
-can reuse the same builder table, so an older alias is indistinguishable from the callback's
-current `s` during that Tick. Do not retain the builder. Capture `s:ports()` instead if you need
-to request a later Tick. Init and overlapping Tick windows use separate builders.
+window has ended must raise an error instead of mutating the tree.
 
 An epoch records the attachment index at the end of Init. Before every Tick, the runtime
 detaches every attachment created at or after that index, in reverse order, and then invokes the
@@ -284,26 +281,49 @@ its pending descendants.
 `SpokeTree` is the root ticker and the public tree entrypoint:
 
 ```lua
-SpokeTree.spawn(root [, services [, options]])
-SpokeTree.spawn(name, root [, services [, options]])
+SpokeTree.spawn(root [, services])
+SpokeTree.spawn(name, root [, services])
 
-SpokeTree.spawn_eager(root [, services [, options]])
-SpokeTree.spawn_eager(name, root [, services [, options]])
+SpokeTree.spawn_eager(root [, services])
+SpokeTree.spawn_eager(name, root [, services])
 
-SpokeTree.spawn_manual(root [, services [, options]])
-SpokeTree.spawn_manual(name, root [, services [, options]])
+SpokeTree.spawn_manual(root [, services])
+SpokeTree.spawn_manual(name, root [, services])
 
-SpokeTree.new(root [, mode [, layer [, services [, options]]]])
-SpokeTree.new(name, root [, mode [, layer [, services [, options]]]])
+SpokeTree.new(root [, mode [, layer [, services]]])
+SpokeTree.new(name, root [, mode [, layer [, services]]])
+
+SpokeTree.create(config)
 ```
 
 `root` must be an unattached epoch. `services`, when supplied, is a table keyed by string;
 each entry is exported before the root Init callback runs. For example,
-`{ logger = logger }` is available through `s:try_import("logger")`. `options` is an
-optional positional table after `services`, with shape
-`{ rollback_on_error: boolean? }`. Pass `nil` for `services` when supplying only `options`.
-Constructors never inspect `services` keys to infer `options`. If `options` is neither
-`nil` nor a table, the constructor raises an argument type error before bootstrap runs.
+`{ logger = logger }` is available through `s:try_import("logger")`. The positional
+constructors end at `services` and take no trailing options argument.
+
+`SpokeTree.create(config)` is the unambiguous entrypoint for options. `config` is a table with
+this shape:
+
+```lua
+{
+  name = "SpokeTree",        -- optional string, defaults to "SpokeTree"
+  root = root_epoch,         -- required unattached Epoch
+  mode = "Auto",             -- optional "Auto" | "Manual", defaults to "Auto"
+  layer = 0,                 -- optional integer; defaults to 0, or -math.maxinteger when
+                             -- mode == "Manual" and layer is omitted
+  services = { ... },        -- optional table<string, any>
+  options = { rollback_on_error = true }, -- optional SpokeTreeOptions table
+}
+```
+
+`create` validates at the boundary before bootstrap: `config` must be a table; only `name`,
+`root`, `mode`, `layer`, `services`, and `options` are allowed, and unknown keys (including a
+top-level `rollback_on_error`) raise; `name` must be a string or nil; `mode` must be `Auto` or
+`Manual`; `layer` must be an integer or nil; `services` must be a table or nil; `options` must
+be a table or nil (the error text is `options must be a table or nil, got <type>`). `root` is
+validated by the shared internal create path. `services = require("some.module")` works in a
+config field because a table field keeps only the first return value. Service keys are never
+inspected to infer options.
 
 The convenience modes have these fixed scheduler settings:
 
@@ -312,6 +332,8 @@ The convenience modes have these fixed scheduler settings:
 | `spawn` | Auto | `0` | `SpokeRuntime` |
 | `spawn_eager` | Auto | `-1` | `SpokeRuntime` |
 | `spawn_manual` | Manual | minimum integer | caller |
+| `new` | `mode` (default `Auto`) | `layer` (default `0`) | mode |
+| `create` | `config.mode` (default `Auto`) | `config.layer` (default `0`, or minimum integer for Manual when omitted) | mode |
 
 Tree observables are `main`, `flush_mode`, `flush_layer`, `fault`, and
 `tree:has_pending()`.
@@ -335,24 +357,27 @@ the initiating call returns.
 
 Construction runs root Init synchronously. A bootstrap/attachment error is recorded, logged, and
 leaves the tree faulted rather than crashing the host. The tree remains faulted and does not
-automatically revive. This default error boundary follows ADR 0002. Without `options`, or when
-`options.rollback_on_error` is not `true`, a failed bootstrap returns only `tree`. The tree
-and `tree.main` stay attached, and partial attachments stay registered until the caller calls
-`tree:dispose()`. Callers of default constructors check `tree.fault` to detect bootstrap failure.
+automatically revive. This default error boundary follows ADR 0002. The positional
+constructors and `SpokeTree.create` without `options.rollback_on_error == true` return only
+`tree`; the tree and `tree.main` stay attached, and partial attachments stay registered until
+the caller calls `tree:dispose()`. Callers of the default path check `tree.fault` to detect
+bootstrap failure. Only `options.rollback_on_error == true` enables rollback; `false`, `nil`,
+or any other value disables it.
 
-When `options.rollback_on_error == true` and an error escapes bootstrap, such as a root Init
-error or a nested `s:call` child Init error not caught by user `pcall`, the constructor rolls
-back the whole tree. It waits until the Bootstrap and Init virtual frames have popped and the
-runtime frame depth has returned to its pre-bootstrap value. It logs the fault and sets
-`tree.fault` as in the default path, then calls `tree:dispose()` once without rethrowing.
-It returns two values, `tree` and `err`, where `err == tree.fault`. After rollback,
-`tree.is_detached` and `tree.main.is_detached` are `true`, partially initialized child epochs
-are detached, and registered `s:use` and `on_cleanup` attachments run once in LIFO order.
-Calling `tree:dispose()` again does nothing. A bootstrap that succeeds with
-`rollback_on_error = true` returns only `tree` and behaves like the default path. An error
-caught by a `pcall` inside user Init code and not rethrown does not roll back the tree.
-Tick faults, including the first synchronous Tick of an Auto tree, do not trigger bootstrap
-rollback. Check `tree.fault` before using a newly mounted tree even when `err` is nil.
+When rollback is enabled and an error escapes bootstrap, such as a root Init error or a nested
+`s:call` child Init error not caught by user `pcall`, the constructor rolls back the whole tree.
+It snapshots the rollback flag before Init runs, waits until the Bootstrap and Init virtual
+frames have popped and the runtime frame depth has returned to its pre-bootstrap value, logs
+the fault (pcall-wrapped so a logger failure cannot skip cleanup), sets `tree.fault`, and calls
+`tree:dispose()` once without rethrowing. It returns two values, `tree` and `err`, where
+`err == tree.fault`. After rollback, `tree.is_detached` and `tree.main.is_detached` are `true`,
+partially initialized child epochs are detached, and registered `s:use` and `on_cleanup`
+attachments run once in LIFO order. Calling `tree:dispose()` again does nothing. A bootstrap
+that succeeds with rollback enabled returns only `tree` (the second result is nil) and behaves
+like the default path. An error caught by a `pcall` inside user Init code and not rethrown does
+not roll back the tree. Tick faults, including the first synchronous Tick of an Auto tree, do
+not trigger bootstrap rollback. Check `tree.fault` before using a newly mounted tree even when
+`err` is nil.
 
 ### 3.7 SpokeRuntime
 

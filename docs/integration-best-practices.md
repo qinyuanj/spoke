@@ -154,8 +154,8 @@ tree:dispose()
   首个 Tick；不补的话早于首帧的宿主事件会撞上未挂载的结构（nil dock）。
 - **退出/换场景要显式 `tree:dispose()`**：宿主不会替你拆树（上游对应物：
   MonoBehaviour `OnDestroy → Dispose`，场景卸载也要手动通知）。玩法结束、面板销毁时
-   dispose 对应的树，detach 会逆序清理整棵子树。
-- **需要在 Init 失败时自动清理时**，传 `options.rollback_on_error = true`。用法见下一节。
+  dispose 对应的树，detach 会逆序清理整棵子树。
+- **需要在 Init 失败时自动清理时**，用 `SpokeTree.create({ root = root, options = { rollback_on_error = true } })`。用法见下一节。
 
 ## 错误边界
 
@@ -168,12 +168,16 @@ SpokeRuntime `xpcall` 兜底记日志不 rethrow，见 ADR 0002）。宿主侧**
 留到调用方手动 `tree:dispose()` 才释放。用默认构造挂载时必须检查 `tree.fault`，非空则
 自行 `tree:dispose()`。
 
-需要在 bootstrap 失败时回滚整棵树，在 `services` 之后传
-`options = { rollback_on_error = true }`。参数只按位置区分，不会根据 table 键名把
-`services` 当成 `options`。不传 `services` 也要占位的写法是传 `nil`：
+需要在 bootstrap 失败时回滚整棵树，使用 `SpokeTree.create(config)` 并在 `config.options`
+中传 `{ rollback_on_error = true }`。位置参数构造 `new`/`spawn`/`spawn_eager`/`spawn_manual`
+保持原签名，不接收尾部 `options`：
 
 ```lua
-local tree, err = spoke.SpokeTree.spawn(root, services, { rollback_on_error = true })
+local tree, err = spoke.SpokeTree.create({
+  root = root,
+  services = services, -- 可省略；`services = require("...")` 只取第一个返回值
+  options = { rollback_on_error = true },
+})
 if err then
   return false, err -- bootstrap 已自动回滚
 end
@@ -183,12 +187,13 @@ if tree.fault then
 end
 ```
 
-- 各入口的 `options` 位置：`SpokeTree.spawn([name,] root [, services [, options]])`、
-  `spawn_eager`、`spawn_manual` 相同。`SpokeTree.new` 为
-  `SpokeTree.new([name,] root [, mode [, layer [, services [, options]]]])`，`options`
-  仍是尾部最后一个参数（无 `name` 时第 5 个，有 `name` 时第 6 个）。
-- `options` 传了值就必须是 table 或 `nil`，其他类型会在 bootstrap 前抛参数类型错误。
-  只有 `rollback_on_error == true` 启用回滚，`false`、`nil` 或缺省都走默认路径。
+- `config` 必须是 table，只允许 `name`、`root`、`mode`、`layer`、`services`、`options`
+  这几个字段（未知字段，包括顶层的 `rollback_on_error`，都会在 bootstrap 前抛错）。
+  `name` 为 string 或 nil（默认 `"SpokeTree"`），`mode` 为 `"Auto"` 或 `"Manual"`（默认
+  `"Auto"`），`layer` 为 integer 或 nil（`Auto` 默认 `0`；`Manual` 省略时默认
+  `-math.maxinteger`），`services` 为 table 或 nil，`options` 为 table 或 nil（否则抛
+  `options must be a table or nil, got <type>`）。`root` 必须是未挂载的 Epoch。
+- 只有 `options.rollback_on_error == true` 启用回滚，`false`、`nil`、其他值或缺省都走默认路径。
 - 开启回滚后，只有逃逸出 root `Init` 的错误才触发回滚，包括未被用户内部 `pcall`
   吞掉的嵌套 `s:call` 子 Epoch Init 错误。错误仍会记日志并写入 `tree.fault`，不会重抛。
   回滚在 `Bootstrap` 与 `Init` 虚拟帧全部弹出、帧栈深度恢复后执行一次 `tree:dispose()`，
@@ -196,3 +201,4 @@ end
 - 若用户在 Init 内部用 `pcall` 捕获子 Epoch 挂载错误且不再抛出，bootstrap 视为成功，
   只返回单个健康的 `tree`，不会触发整树回滚。开启 `rollback_on_error` 但 bootstrap
   成功时同样只返回单个 `tree`（第二返回值为 `nil`），后续 `flush` 与 `dispose` 照常。
+  Auto 树首次 Tick 失败不在 bootstrap 回滚范围内，仍检查 `tree.fault`。
