@@ -9,7 +9,9 @@ local function release_disposable(record)
   if type(value) == "function" then
     return pcall(value)
   end
-  return pcall(value.dispose, value)
+  return pcall(function()
+    return value.dispose(value)
+  end)
 end
 
 ---@class Spoke.AttachmentReleaser
@@ -28,7 +30,9 @@ local RELEASERS = {
     message = "Failed to cleanup child of '%s'",
     release = function(record)
       local child = record.value
-      return pcall(child.detach, child)
+      return pcall(function()
+        return child.detach(child)
+      end)
     end,
   },
   use = { message = "Dispose failed in '%s'", release = release_disposable },
