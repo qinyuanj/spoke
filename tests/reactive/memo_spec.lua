@@ -67,6 +67,41 @@ describe("Memo", function()
     tree:dispose()
   end)
 
+  it("recompute_switches_dynamic_dependencies", function()
+    local gate = State.new(true)
+    local a = State.new(1)
+    local b = State.new(10)
+    local runs = 0
+    local cleanups = {}
+
+    local memo = Memo.new(function(m)
+      runs = runs + 1
+      local value = m:d(gate) and m:d(a) or m:d(b)
+      m:on_cleanup(function()
+        cleanups[#cleanups + 1] = value
+      end)
+      return value
+    end)
+    local tree = SpokeTree.spawn(memo)
+
+    assert.are.same(memo:now(), 1)
+    gate:set(false)
+    assert.are.same(memo:now(), 10)
+    assert.are.same(runs, 2)
+
+    a:set(99)
+    assert.are.same(runs, 2)
+    assert.are.same(memo:now(), 10)
+
+    b:set(20)
+    assert.are.same(memo:now(), 20)
+    assert.are.same(runs, 3)
+    assert.are.same(cleanups, { 1, 10 })
+
+    tree:dispose()
+    assert.are.same(cleanups, { 1, 10, 20 })
+  end)
+
   it("same_computed_value_does_not_propagate", function()
     local input = State.new(1)
     local capped

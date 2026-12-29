@@ -662,6 +662,50 @@ describe("Effect", function()
     tree:dispose()
   end)
 
+  it("block_error_unsubscribes_dynamic_dependency_dropped_by_failing_run", function()
+    local trigger = Trigger.new()
+    local src = State.new(0)
+    local extra = State.new(0)
+    local should_fail = false
+    local runs = 0
+    local disposed_extra = 0
+    local real_subscribe = extra.subscribe
+    extra.subscribe = function(self, fn)
+      local handle = real_subscribe(self, fn)
+      local real_dispose = handle.dispose
+      return {
+        dispose = function()
+          disposed_extra = disposed_extra + 1
+          real_dispose(handle)
+        end,
+      }
+    end
+
+    local eff = Effect.new(function(s)
+      runs = runs + 1
+      local _ = s:d(src)
+      if should_fail then
+        error("effect-block-boom")
+      end
+      local _ = s:d(extra)
+    end, trigger)
+    local tree = SpokeTree.spawn_manual(eff)
+    tree:flush()
+    assert.are.same(runs, 1)
+    assert.are.same(disposed_extra, 0)
+
+    tree._log_error = function() end
+    should_fail = true
+    trigger:invoke()
+    tree:flush()
+
+    assert.are.same(runs, 2)
+    assert.is_not_nil(eff.fault)
+    assert.is_truthy(tostring(eff.fault.cause):find("effect-block-boom", 1, true))
+    assert.are.same(disposed_extra, 1)
+    tree:dispose()
+  end)
+
   it("nested_tick_window_keeps_outer_effect_builder_blocked_then_restores_it", function()
     local trigger = Trigger.new()
     local effect

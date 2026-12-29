@@ -50,6 +50,16 @@ function EffectBuilder.new(add_dynamic, epoch_builder, tracker)
   }, methods)
 end
 
+---@param epoch_builder Spoke.EpochBuilder
+---@param tracker Spoke.DependencyTracker
+---@return Spoke.EffectBuilder
+function EffectBuilder.for_tick(epoch_builder, tracker)
+  return setmetatable({
+    _s = epoch_builder,
+    _tracker = tracker,
+  }, methods)
+end
+
 ---@generic T
 ---@param signal Spoke.Signal<T>
 ---@return T

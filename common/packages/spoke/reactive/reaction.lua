@@ -23,7 +23,7 @@ local Reaction = Computation.extend("Reaction", {
   ---@param s Spoke.EpochBuilder
   on_run = function(self, s)
     if self._block ~= nil then
-      self._block(EffectBuilder.new(nil, s, self._tracker))
+      self._block(EffectBuilder.for_tick(s, self._tracker))
     end
   end,
 })

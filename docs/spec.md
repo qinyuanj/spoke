@@ -331,9 +331,9 @@ The convenience modes have these fixed scheduler settings:
 | --- | --- | ---: | --- |
 | `spawn` | Auto | `0` | `SpokeRuntime` |
 | `spawn_eager` | Auto | `-1` | `SpokeRuntime` |
-| `spawn_manual` | Manual | minimum integer | caller |
+| `spawn_manual` | Manual | `-math.maxinteger` | caller |
 | `new` | `mode` (default `Auto`) | `layer` (default `0`) | mode |
-| `create` | `config.mode` (default `Auto`) | `config.layer` (default `0`, or minimum integer for Manual when omitted) | mode |
+| `create` | `config.mode` (default `Auto`) | `config.layer` (default `0`, or `-math.maxinteger` for Manual when omitted) | mode |
 
 Tree observables are `main`, `flush_mode`, `flush_layer`, `fault`, and
 `tree:has_pending()`.
